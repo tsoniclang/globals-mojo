@@ -27,6 +27,7 @@ The complete list. A file is added here first.
     form.json                  the commit of globals-js and the copied files
     docs/
       HLD.md                   this file
+      state.md                 where the work stands
       lld/                     console, math, date, uri, core, text, url, performance
     scripts/
       take-form.mjs            copies the files of form.json
