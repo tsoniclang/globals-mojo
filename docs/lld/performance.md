@@ -2,6 +2,8 @@
 
 `performance.ts` has the class and its entries; `performance.mojo` has the clock and keeps the timeline. It is native to this library, because it needs a state.
 
+`performance.ts` has static methods with one name, such as `mark`. The compiler refuses that today (BIND01), so the file was not compiled in this form; it was compiled with the methods renamed.
+
 ## State
 
 `Timeline` is a state of the backend (part 5, section 9 of its design): one for each thread, made at the first call, released with the loop. It holds the recorded entries and the two origins of the thread's times.

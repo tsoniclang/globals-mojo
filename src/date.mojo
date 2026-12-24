@@ -56,11 +56,18 @@ def _fits(value: Int64) -> Bool:
     return value >= Int64(Int32.MIN) and value <= Int64(Int32.MAX)
 
 
-def nativeLocalToMilliseconds(
-    year: Int32, month: Int32, day: Int32, hours: Int32, minutes: Int32, seconds: Int32, milliseconds: Int32
-) -> Optional[Int64]:
-    """The moment of these parts of local time, with `month` from 0. Parts outside of their range carry over, as in
-    mktime. None outside of the range of Date."""
+def nativeLocalToMilliseconds(parts_of_date: Span[Int32, _]) raises -> Optional[Int64]:
+    """The moment of these parts of local time: year, month from 0, day, hours, minutes, seconds and milliseconds.
+    Parts outside of their range carry over, as in mktime. None outside of the range of Date."""
+    if len(parts_of_date) != 7:
+        raise Error("ERR_INVALID_ARG_VALUE: a local time has seven parts")
+    var year = parts_of_date[0]
+    var month = parts_of_date[1]
+    var day = parts_of_date[2]
+    var hours = parts_of_date[3]
+    var minutes = parts_of_date[4]
+    var seconds = parts_of_date[5]
+    var milliseconds = parts_of_date[6]
     var carried = Int64(seconds) + Int64(milliseconds) // 1000
     # The sum of two fields of 32 bits can leave that range, so whole minutes are carried on.
     var total_minutes = Int64(minutes) + carried // 60
