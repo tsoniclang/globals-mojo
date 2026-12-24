@@ -1,0 +1,31 @@
+# TextEncoder and TextDecoder
+
+All of it is written in the language; there is no native file. A string of Mojo is UTF-8, so encoding copies bytes.
+
+| File | Content |
+| --- | --- |
+| `text.ts` | `TextEncoder`, `TextEncodeIntoResult`, `TextDecoderOptions`, `TextDecodeOptions` |
+| `text/label.ts` | `encodingOf(label)`: `utf-8`, `utf-16le`, `utf-16be` or `windows-1252` for the labels of the Encoding standard; another label is an error `ERR_ENCODING_NOT_SUPPORTED` |
+| `text/utf8.ts`, `text/utf16.ts` | decoders that keep an unfinished character between two pieces; wrong input gives U+FFFD, or an error `ERR_ENCODING_INVALID_ENCODED_DATA` with `fatal` |
+| `text/singlebyte.ts` | windows-1252 |
+
+`TextEncodeIntoResult.read` counts units of UTF-16 and `written` counts bytes, as in the standard.
+
+## TextDecoder
+
+Not written yet: it has two constructors, which the compiler does not have yet.
+
+```ts
+export class TextDecoder {
+    readonly encoding: string;
+    readonly fatal: boolean;
+    readonly ignoreBOM: boolean;
+    constructor(label: string);
+    constructor(label: string, options: TextDecoderOptions);
+    decode(this: mut<TextDecoder>): string;
+    decode(this: mut<TextDecoder>, input: Slice<uint8>): string;
+    decode(this: mut<TextDecoder>, input: Slice<uint8>, options: TextDecodeOptions): string;
+}
+```
+
+The object holds the state of the decoder of its encoding and whether a byte order mark has been seen. `decode` with `stream` keeps the state; without it, it ends the text and starts again.

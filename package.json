@@ -1,0 +1,22 @@
+{
+  "name": "@tsonic/globals-mojo",
+  "version": "0.1.0",
+  "description": "The library js:globals for programs in Tsonic that are compiled with Mojo.",
+  "license": "MIT",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tsoniclang/globals-mojo.git"
+  },
+  "files": [
+    "src",
+    "tsonic.json"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "take-form": "node scripts/take-form.mjs",
+    "test": "node test/form.mjs && node test/native.mjs && node test/language.mjs"
+  }
+}

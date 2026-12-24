@@ -1,0 +1,5 @@
+{
+  "nativeNow": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [] },
+  "nativeLocalOffset": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}] },
+  "nativeLocalToMilliseconds": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}, {}, {}, {}, {}, {}] }
+}

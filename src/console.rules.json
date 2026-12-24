@@ -1,0 +1,4 @@
+{
+  "nativeLog": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}] },
+  "nativeError": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}] }
+}

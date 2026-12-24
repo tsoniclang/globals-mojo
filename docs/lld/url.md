@@ -1,0 +1,38 @@
+# URL and URLSearchParams
+
+The parser of the URL Standard is written in the language in `url/`. One native function gives the ASCII form of a domain.
+
+## Parsing
+
+`parseUrl(text, base)` gives a `UrlRecord` or null. `url/authority` removes tabs, line ends and the outer spaces, and reads the scheme and the authority; `url/parser` has the states for relative URLs and files; `url/path` the path, the query and the fragment; `url/host`, `ipv4` and `ipv6` the hosts. The query of a record is always UTF-8.
+
+`url/setters` has the changes that the setters of the standard make. `url/record` gives the text of a record and its origin.
+
+`url/query` reads and writes `application/x-www-form-urlencoded`. `url/list` removes, sets and sorts entries; the order of names is that of their UTF-16 units.
+
+## Domains
+
+`url/host` lowercases a domain that is ASCII and has no label that begins with `xn--`. Every other domain goes to `nativeDomainToAscii(domain): string | null`, which is `idn2_to_ascii_8z` of libidn2 with NFC and UTS 46 without transitional mappings. The library is loaded at the first such name and stays loaded. Without `libidn2.so.0` the call raises.
+
+libidn2 refuses invalid punycode, such as `xn--a`, which the standard asks for and Node 26 accepts.
+
+## Classes
+
+Not written yet: they have several constructors, which the compiler does not have yet.
+
+```ts
+export class URLSearchParams {
+    constructor();
+    constructor(init: string);                            // a leading "?" is left out
+    constructor(init: Slice<URLSearchParamsEntry>);
+    // and the methods of the form
+}
+
+export class URL {
+    constructor(input: string);                           // ERR_INVALID_URL if it is none
+    constructor(input: string, base: string);
+    // and the methods of the form
+}
+```
+
+A `URL` owns its record and its `URLSearchParams`. `searchParams(this: mut<URL>): mut<URLSearchParams, this>` returns a loan of it. The parameters keep whether they were changed: the query of the URL is their text if so, and otherwise that of the record. `setSearch` and `setHref` write the record and make the parameters anew.

@@ -1,0 +1,12 @@
+{
+  "source": "globals-js",
+  "commit": "4745022c083533d40dd2bce39d33282ad2f9ec44",
+  "files": [
+    "src/console.ts",
+    "src/date.ts",
+    "src/date/calendar.ts",
+    "src/date/iso.ts",
+    "src/math.ts",
+    "src/uri.ts"
+  ]
+}

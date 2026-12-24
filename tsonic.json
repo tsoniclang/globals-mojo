@@ -1,0 +1,1 @@
+{ "name": "js:", "targets": ["mojo"], "internal": ["text/utf8", "text/utf16", "text/singlebyte", "text/hex", "text/label", "url/record", "url/parser", "url/authority", "url/setters", "url/path", "url/host", "url/ipv4", "url/ipv6", "url/percent", "url/query", "url/list"] }
