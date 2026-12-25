@@ -31,15 +31,18 @@ valid Linux clock id and writes to a local timespec.
 ## Output
 
 `src/pipe.mojo` owns the Linux write operation, also copied by node-mojo.
-Every non-socket write uses `pwritev2` with offset −1 and `RWF_NOSIGNAL`
+Every non-socket cursor write uses `pwritev2` with offset −1 and `RWF_NOSIGNAL`
 (0x100). Linux [6.18 defines the flag](https://github.com/torvalds/linux/blob/v6.18/include/uapi/linux/fs.h#L400-L406)
 and [applies it to pipe writes](https://github.com/torvalds/linux/blob/v6.18/fs/pipe.c#L428-L432).
 This preserves the descriptor cursor behavior of `write` and
 suppresses SIGPIPE on a closed reader. Use the same operation for regular
 files and pipes without checking descriptor kind. A socket uses
 `MSG_NOSIGNAL`. Write directly from borrowed UTF-8 or byte spans.
-Continue at the first unwritten byte on a short result and retry EINTR.
-Keep the original descriptor open.
+`write_once` returns the transferred count or the negative saved errno.
+The console and whole-file writer continue at the first unwritten byte
+on a short result. A file handle can return that short count. Both
+clients retry EINTR and keep the original descriptor open. Check a short
+write to a nonblocking pipe and a positioned write rejected with ESPIPE.
 
 EOPNOTSUPP writes nothing. Only on this result use a guarded write for
 that attempt. Never cache support. Save the calling thread's signal mask,
