@@ -19,6 +19,15 @@ EAI codes and capture errno immediately for EAI_SYSTEM. The service's
 Tsonic wrapper owns ordering and first-result selection. No unbounded
 cache of results. A late result releases all its storage.
 
+`NativeAddress` is immutable after construction. A copy keeps one
+binary address alive. Its family, port and scope are fixed-width fields,
+so their accessors cannot fail. Formatting an IP address can fail in
+inet_ntop. A Unix path has at most 107 pathname bytes plus the trailing
+zero, or one initial zero and at most 107 further bytes in the Linux
+abstract namespace. The abstract marker is part of the address.
+For a scoped IPv6 literal, separate the zone before inet_pton. Resolve a
+name with if_nametoindex and retain the index. Unknown zones fail.
+
 ## Socket operations
 
 `socket.ts` owns the addresses, operations and options exposed to
@@ -59,3 +68,10 @@ a refused connect, half-close, zero-byte datagram, reset and descriptor
 reuse after cancellation. Compare IPv4 and IPv6 numeric conversions and
 resolver errors. A worker completing after cancellation has no remaining
 socket or address storage.
+
+The native test runner uses the runtime built alongside the selected
+`TSONIC_DRIVER`, just like an installed client. It adds a private package
+initializer in its own temporary directory. The source runtime and the
+installed library stay unchanged. The address tests in
+`test/network/socket.mojo` include IPv6 scope, the abstract Unix namespace,
+ordered lookup results and the service name returned by a reverse lookup.
