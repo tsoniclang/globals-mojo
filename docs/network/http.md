@@ -42,7 +42,10 @@ another field list. The public request still receives its own values.
 ## Framing
 
 The Tsonic `Decoder` consumes an owned input at a time. Keep a byte
-cursor and scan a split line once. Deliver each head before reading
+cursor and scan a split line once. Reserve 64 bytes for the first
+line and reuse the same allocation across fields and split reads.
+This covers a method, a short target and a host field without growing
+from one byte at a time. A longer line grows under the same limit. Deliver each head before reading
 body framing. Expose the parser's buffered-byte test separately from
 the test for a complete, persistent and reusable connection. Only the
 former determines whether the server can read ahead. Parse the upgrade
