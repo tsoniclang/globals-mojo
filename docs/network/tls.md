@@ -12,16 +12,48 @@ handle stores the resolved operations it needs for use and cleanup.
 
 `tls.ts` owns role, server name, verification policy, trusted authorities,
 client credentials, protocol versions and ALPN bytes. The native context
-in `tls.mojo` configures OpenSSL 3 and owns every reference it acquires.
-Use system trust roots unless the caller supplies authorities. Install
+in `context.mojo` configures OpenSSL 3 and owns every reference it acquires.
+The default client verifies the chain, validity dates and peer identity.
+Use [SSL_CTX_set_default_verify_paths](https://docs.openssl.org/3.5/man3/SSL_CTX_load_verify_locations/)
+when no authority is supplied. SSL_CERT_FILE and SSL_CERT_DIR participate
+in that lookup. An explicit `ca` replaces the trust store. Install
 the certificate chain and matching private key before accepting a peer.
-A client verifies the chain and sets the verification name with
-[SSL_set1_host](https://docs.openssl.org/3.5/man3/SSL_set1_host/).
+Set the [verification name](https://docs.openssl.org/3.5/man3/SSL_set1_host/)
+on the session's X509 verification parameters with
+X509_VERIFY_PARAM_set1_host for DNS or X509_VERIFY_PARAM_set1_ip_asc
+for a numeric address. Do not send SNI for an address.
+Use TLS 1.2 or 1.3 with compression and renegotiation disabled.
+[Verification](https://docs.openssl.org/3.5/man3/SSL_CTX_set_verify/)
+is mandatory by default. With `rejectUnauthorized` false keep the
+verification result and reason on the session even if the handshake
+can proceed. The Node wrapper reports false from `authorized()` for
+such a failure. Server client-certificate request and rejection are
+independent settings.
 Reject an empty required name. SNI for a DNS name and the verification
 name have separate roles. An IP literal uses address verification.
 Keep ALPN in wire order, reject an empty or overlong entry and return
 the selected protocol. Server selection uses only the retained native
 list in the handshake. A C callback catches errors before returning to C.
+
+## Server selection
+
+`selection.mojo` handles the OpenSSL ClientHello and ALPN calls.
+Each SSL keeps its own selection state. If a Tsonic server needs to
+choose a context or protocol, the
+[ClientHello callback](https://docs.openssl.org/3.5/man3/SSL_CTX_set_client_hello_cb/)
+copies only the offered name and protocol extensions and returns
+SSL_CLIENT_HELLO_RETRY. Tsonic can now run its selector on the loop,
+including waiting for the selected context. No application code runs
+on a C stack. The second callback continues with the recorded answer.
+Never allow an unoffered protocol to be chosen.
+
+SSL_set_SSL_CTX changes the certificate. Explicitly install the selected
+trust store, client-certificate request and verification policy, minimum
+and maximum versions, options and ALPN selection on that SSL. The session
+retains its initial and selected contexts until OpenSSL has released
+all references. An ALPN callback reads only the negotiated server list
+and the client's offered bytes and returns a matching protocol or the
+configured refusal. Callback failures return through the C status.
 
 ## One driver per connection
 
@@ -50,10 +82,14 @@ and shutdown. The driver uses no outstanding loan while waiting.
    outstanding data and final tickets until the peer's close_notify.
    SSL_ERROR_ZERO_RETURN ends TLS input. A transport EOF without the
    alert is truncation, reported by OpenSSL 3 as SSL_ERROR_SSL with
-   SSL_R_UNEXPECTED_EOF_WHILE_READING. Do not enable IGNORE_UNEXPECTED_EOF.
+   SSL_R_UNEXPECTED_EOF_WHILE_READING. Report ECONNRESET to the reader.
+   HTTP alone knows whether its message is already complete.
+   Do not enable IGNORE_UNEXPECTED_EOF.
    Follow [SSL_shutdown](https://docs.openssl.org/3.5/man3/SSL_shutdown/)
    and [SSL_get_error](https://docs.openssl.org/3.5/man3/SSL_get_error/).
 
+A failed handshake drains and sends any queued alert before closing.
+An alert write failure never hides the original handshake error.
 Abort cancels waits and releases ownership without awaiting the peer.
 Never attempt shutdown after a fatal TLS error. Free SSL, any unattached
 BIO, certificates and context once, including failed setup paths.
@@ -69,5 +105,11 @@ change the result. They are total. No borrowed buffer survives a call.
 Use an ephemeral local certificate to test success, wrong name, missing
 trust, explicit rejection settings, split records, ALPN, session tickets
 on a writer, short writes with retries, alert EOF, abrupt EOF and abort
-during handshake. Verify that failure releases the listener, connection,
+during handshake. Test each role against Node and against the local
+OpenSSL s_server and s_client peers with TLS 1.2 and 1.3. Cover expiry,
+self-signing, explicit trust, client certificates, ALPN with and without
+a match, a suspended selector, and switching between contexts with
+different client-certificate policies. Exercise one byte and 16 KiB
+records and close after each handshake flight.
+Verify that failure releases the listener, connection,
 BIOs and credentials.

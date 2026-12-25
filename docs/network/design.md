@@ -13,6 +13,8 @@ Neither package uses the other at run time.
 | `address.ts`, `address.mojo`, `address.rules.json` | Address records, numeric addresses, forward and reverse lookup |
 | `socket.ts`, `socket.mojo`, `socket.rules.json` | Descriptor, ownership, native operations, readiness and socket options |
 | `connection.ts` | Transport, ordered writes, close and abort |
+| `context.ts`, `context.mojo`, `context.rules.json` | OpenSSL contexts, protocol bounds, trust and credentials |
+| `selection.mojo` | ClientHello suspension, chosen context and ALPN callbacks |
 | `tls.ts`, `tls.mojo`, `tls.rules.json` | TLS settings, handshake, records and shutdown |
 | `openssl.mojo` | Versioned OpenSSL access shared with crypto |
 | `http.ts` | Request, response, body stream, upgrade and keep-alive |
@@ -125,6 +127,8 @@ reuse, symbol errors and the empty queue following an error.
 
 The common clients check fetch, WebSocket, DNS, TCP, UDP, TLS and HTTP.
 `test/network/socket.mojo` checks readiness, cancellation and descriptor
-reuse. `test/network/tls.mojo` checks the native session. The Tsonic
+reuse. `test/network/tls.mojo` checks the native session.
+`test/network/peers.mjs` creates local certificate fixtures and compares
+connections with the OpenSSL tools and Node. It starts no remote service. The Tsonic
 client `test/network/framing.ts` checks every byte boundary of HTTP/1
 messages without relying on segmentation by the kernel.
