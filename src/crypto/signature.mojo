@@ -120,10 +120,14 @@ struct _Signing(Movable):
 
     def start(self, lib: OwnedDLHandle, ctx: Int, init: String) raises:
         var begin = lib.get_function[Int32](init)
-        var name = self.hash.replace("-", "") + "\0"
         var pk = 0
+        var code: Int32
         clear_errors(lib)
-        var code = begin(ctx, Pointer(to=pk), Int(name.as_bytes().unsafe_ptr()) if self.hash else 0, Int(0), Int(0), address(self.key), Int(0))
+        if self.hash:
+            var name = self.hash.replace("-", "") + "\0"
+            code = begin(ctx, Pointer(to=pk), name.as_bytes().unsafe_ptr(), Int(0), Int(0), address(self.key), Int(0))
+        else:
+            code = begin(ctx, Pointer(to=pk), Int(0), Int(0), Int(0), address(self.key), Int(0))
         require_success(lib, code, "Signature initialization")
         if self.key.key[].info.name == "RSA-PSS":
             var set_padding = lib.get_function[Int32]("EVP_PKEY_CTX_set_rsa_padding")

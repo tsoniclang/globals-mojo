@@ -67,6 +67,12 @@ loop and optional state before its declared inputs. A state has a
 default constructor, is local to one thread, and ends with the loop.
 A native function takes no loan past the call.
 
+Pass a local value's address to C as a pointer carrying the origin of
+the loan. Conversion to an integer loses the origin. Use an integer
+address only when the owner remains in use after the last call that
+reads the address. This also applies to text stored inline and to
+buffers kept by a builder until a later call.
+
 The only retained function at the native scheduling boundary has type
 `() => void`. Its trait refines the runtime's `Callback`. A loop handler
 owns it, calls `invoke` on the owning loop and calls `end` once on
