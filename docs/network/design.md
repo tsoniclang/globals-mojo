@@ -95,7 +95,9 @@ or failed TLS initialization owns its partial state until it is released.
 
 The Linux x86-64 host supplies libc. OpenSSL is loaded only on demand.
 Every system error retains its structured code. `errors.mojo` owns
-`errno`, `clear_errno`, `copied`, `describe` and `failure(call, code)`.
+`errno`, `clear_errno`, `copied`, `c_string`, `describe` and `failure(call, code)`.
+Use `c_string` on a span of a caller-owned buffer to keep the loan
+through conversion. Use `copied` for an external null-terminated pointer.
 The saved number belongs to the calling thread. Capture it before
 allocation, conversion or cleanup. A message begins with the symbolic
 name and a colon. File-specific path context belongs to node-mojo.
