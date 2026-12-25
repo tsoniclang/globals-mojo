@@ -73,6 +73,15 @@ broadcast, multicast loop, TTL and group membership use the corresponding
 Linux socket options. These are fallible operations, even if a setting
 is already in effect.
 
+## Idle check
+
+`socketIdle` runs only on the owning loop. It peeks at one byte on a
+stream descriptor using Linux MSG_PEEK and MSG_DONTWAIT. Retry EINTR.
+Only EAGAIN means no readable data. A closed descriptor, end of input,
+readable byte or any other error returns false. A negative probe
+disqualifies the connection from reuse and never raises. It consumes
+no bytes and registers no wait.
+
 ## Attempt and close limits
 
 Try the resolved addresses in order. Give each attempt except the last

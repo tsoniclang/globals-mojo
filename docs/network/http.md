@@ -134,3 +134,7 @@ producer outstanding. A failed output following the head must leave
 the response body readable. Check cancellation, close and the release
 of the owned producer on all paths. With the peer silent and open
 after its response, deliver the last bytes and EOF in under 100 ms.
+Send 100 requests to a local TLS 1.3 server. Check that an old alias
+cannot close a restored connection and count actual transports used.
+Check the first-byte counter for no reply and for a partial reply.
+A readable or closed descriptor must not enter the idle pool.

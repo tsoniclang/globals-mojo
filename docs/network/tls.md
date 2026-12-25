@@ -138,6 +138,17 @@ would corrupt the stream. Do not send a shutdown alert on that path.
 Never attempt shutdown after a fatal TLS error. Free SSL, any unattached
 BIO, certificates and context once, including failed setup paths.
 
+## Connection reuse
+
+`tlsIdle` checks that the handshake has finished without failure.
+Require no shutdown flags, no SSL_has_pending result and no pending
+bytes in either memory BIO. Use the session's already resolved
+operations on the owning thread. None of these inspections can fail.
+Even a delayed TLS 1.3 session ticket or KeyUpdate can make the
+transport appear busy. Discard such a candidate. Never
+process records during the probe. Retain the existing session and
+BIOs through an accepted transfer.
+
 ## Native rules and proof
 
 The session and context belong to one loop. No application callback

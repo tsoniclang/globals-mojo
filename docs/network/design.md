@@ -46,6 +46,31 @@ interrupts both directions. Dropping the last holder closes its socket
 even during a handshake. No pending operation or handler owns that
 last holder by a cycle.
 
+## Idle transports
+
+`bytesRead(): uint64` counts plaintext bytes yielded by this connection,
+before parsing or user callbacks. The count starts at zero for each
+lease and survives failure. A failed exchange which advanced the
+count saw part of a response, including any informational answer.
+The caller decides whether retry is permitted. It cannot replay after
+any such byte.
+
+`idle(): boolean` checks for a connected transport without an active
+reader or writer, retired output, a [pending TLS record](tls.md),
+or [a readable descriptor](socket.md). It cannot guarantee that an
+idle peer will remain open after the check.
+
+Only after a completed reusable exchange may a pool call
+`detach(): Idle | null`. It checks `idle` and invalidates every alias
+before returning the pair of `socket: NativeSocket` and
+`session: NativeSession | null`. A failed check closes the connection
+and returns null. No other operation can start between the check
+and handoff on this thread. Store the idle pair on this thread.
+`Connection.restore(idle: owned<Idle>): Connection` gives the pair
+a fresh local reader and writer without a handshake. Check for stale
+input again before sending the next request. End a stale connection
+without consuming or echoing that input.
+
 ## HTTP clients
 
 `Header(name: string, value: string)` is an ordered field. Preserve
