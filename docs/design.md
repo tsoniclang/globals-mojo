@@ -34,6 +34,7 @@ grouped under the same names.
 | delivery | performance | Clock, timeline and observers | runtime loop, subscriptions, timers | [performance](web/performance.md) |
 | services | streams | Byte streams and transforms | subscriptions, abort, events/wake, zlib, Brotli | [streams](web/streams.md) |
 | services | fetch | HTTP requests, responses, body lifetime and form data | streams, text, abort, url, network, crypto | [fetch](web/fetch.md) |
+| services | websocket | Connection, framing and listener lifetime | url, subscriptions, timers, network, crypto, text | [WebSocket](web/websocket.md) |
 | services | crypto | Key ownership, Web Crypto operations and random bytes | OpenSSL, runtime loop | [crypto](web/crypto.md) |
 | services | console | Output and groups | pipe | [console](web/console.md) |
 | exports | globals | Re-exports only | public modules except Intl | [entry](HLD.md) |
@@ -92,6 +93,8 @@ calling program code. Tsonic owns listener arguments and dispatch.
 | `subscriptions/report.mojo` | A failed listener scheduled on the current loop |
 | `timers/__init__.mojo` and `timers/handles.mojo` | Loop registration with the runtime timer token |
 | `console/__init__.mojo` | Backtrace and monotonic clock |
+| `websocket/lifetime.mojo` | Starts and retains a WebSocket activity on the loop |
+| `websocket/frames.mojo` | Frames and masks a borrowed payload in one allocation |
 | `performance.mojo` | Process start from `/proc/self/stat`, `CLOCK_BOOTTIME` and `sysconf` |
 | `date.mojo` | glibc calendar, 64-bit time and real-time clock |
 | `intl/icu.mojo` | Versioned `libicuuc.so`, matching `libicui18n.so` for Intl and `RTLD_NODELETE` |

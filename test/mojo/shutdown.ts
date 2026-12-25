@@ -1,4 +1,4 @@
-import { console, setTimeout, setImmediate, setInterval, queueMicrotask } from "js:globals";
+import { WebSocket, WebSocketCloseEvent, console, setTimeout, setImmediate, setInterval, queueMicrotask } from "js:globals";
 class Trace {
     readonly name: string;
     constructor(name: string) { this.name = name; }
@@ -23,5 +23,11 @@ export function main(): void {
     if (!other.cancelled() || other.hasRef()) throw new Error("cancel");
     setImmediate((): void => { console.log("immediate"); });
     queueMicrotask((): void => { console.log("microtask"); });
+    const socket = new Shared<WebSocket>(new WebSocket("ws://127.0.0.1:0/"));
+    const active = copy(socket);
+    const last = new Trace("socket");
+    socket.value.onClose(move((event: WebSocketCloseEvent): void => {
+        if (active.value.readyState() === WebSocket.CLOSED) last.run();
+    }));
     console.log("returned");
 }

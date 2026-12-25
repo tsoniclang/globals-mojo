@@ -1,14 +1,1 @@
-[
-    ["websocket", [
-        "WebSocket: bufferedAmount(): int64", "WebSocket: close(): void", "WebSocket: close(code: int32, reason: string): void",
-        "WebSocket: constructor(url: string)", "WebSocket: constructor(url: string, protocols: Slice<string>)", "WebSocket: extensions(): string",
-        "WebSocket: onClose(listener: owned<(event: WebSocketCloseEvent) => void>): EventSubscription", "WebSocket: onError(listener: owned<(error: Error) => void>): EventSubscription", "WebSocket: onMessage(listener: owned<(message: WebSocketMessage) => void>): EventSubscription",
-        "WebSocket: onOpen(listener: owned<() => void>): EventSubscription", "WebSocket: protocol(): string", "WebSocket: readonly url: string",
-        "WebSocket: readyState(): uint8", "WebSocket: send(data: Slice<uint8>): void", "WebSocket: send(data: string): void",
-        "WebSocket: static readonly CLOSED: uint8 = 3", "WebSocket: static readonly CLOSING: uint8 = 2", "WebSocket: static readonly CONNECTING: uint8 = 0",
-        "WebSocket: static readonly OPEN: uint8 = 1", "WebSocketCloseEvent: constructor(code: int32, reason: string, wasClean: boolean)", "WebSocketCloseEvent: readonly code: int32",
-        "WebSocketCloseEvent: readonly reason: string", "WebSocketCloseEvent: readonly wasClean: boolean", "WebSocketMessage: constructor(data: Slice<uint8>)",
-        "WebSocketMessage: constructor(data: string)", "WebSocketMessage: readonly data: string | uint8[]", "class WebSocket",
-        "class WebSocketCloseEvent", "class WebSocketMessage"
-    ]]
-]
+[]

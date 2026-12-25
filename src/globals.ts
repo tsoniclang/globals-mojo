@@ -37,3 +37,4 @@ export {
     HkdfParams, Pbkdf2Params, Ed25519Params, X25519Params, X25519KeyDeriveParams, SubtleCrypto
 } from "./crypto";
 export type { ImportKeyAlgorithm } from "./crypto";
+export { WebSocket, WebSocketMessage, WebSocketCloseEvent } from "./websocket";

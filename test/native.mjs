@@ -7,6 +7,7 @@ import { dirname, join, resolve } from "node:path";
 import { domainToASCII, domainToUnicode } from "node:url";
 import { checkExchange } from "./network/exchange.mjs";
 import { checkFetch } from "./network/fetch.mjs";
+import { checkWebSocket } from "./network/websocket.mjs";
 import { installed } from "./network/check.mjs";
 import { preparePeers, checkPeers } from "./network/peers.mjs";
 import { checkIntl } from "./contract/intl.mjs";
@@ -67,6 +68,7 @@ const programs = {
     compression: [{ expected: "" }],
     join: [{ expected: "" }],
     pool: [{ expected: "" }],
+    frames: [{ expected: "" }],
     number: [{ args: numbers, expected: "" }],
     pipe: [{ expected: "" }],
     openssl: [{ expected: "" }],
@@ -110,7 +112,7 @@ const selected = name => process.argv.length < 3 || process.argv.includes(name);
 const names = Object.keys(programs).filter(selected);
 mkdirSync(join(root, ".temp"), { recursive: true });
 const folder = mkdtempSync(join(root, ".temp/native-")), failed = [];
-if (names.includes("tls") || selected("exchange") || selected("fetch")) {
+if (names.includes("tls") || selected("exchange") || selected("fetch") || selected("websocket")) {
     await preparePeers((command, args, cwd) => run(launcher, [...prefix, command, ...args], {}, cwd), folder);
 }
 if (names.includes("socket") || names.includes("tls") || names.includes("performance") || names.includes("pool")) {
@@ -153,6 +155,10 @@ if (selected("framing")) {
 if (selected("fetch")) {
     await checkFetch(folder, [launcher, ...prefix]);
     names.push("fetch");
+}
+if (selected("websocket")) {
+    await checkWebSocket(folder, [launcher, ...prefix]);
+    names.push("websocket");
 }
 if (selected("exchange")) {
     await checkExchange(folder, [launcher, ...prefix]);
