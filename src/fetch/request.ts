@@ -1,5 +1,5 @@
 import type { AbortSignal } from "../abort";
-import type { ReadableStream } from "../streams";
+import { ReadableStream } from "../streams";
 import { URL } from "../url";
 import { Blob } from "./blob";
 import { BodyHold } from "./body";
@@ -48,9 +48,15 @@ function address(text: string): string {
     return url.href();
 }
 
-function requestBody(base: Request | null, init: RequestInit | null, method: string): BodyHold {
+function requestBody(
+    base: Request | null, init: RequestInit | null, method: string, bytes: owned<uint8[] | null>
+): BodyHold {
     if (base !== null && base.bodyUsed()) throw new Error("ERR_BODY_USED: The body is already in use");
     const get = method === "GET" || method === "HEAD";
+    if (bytes !== null) {
+        if (get) throw new Error("ERR_INVALID_ARG_VALUE: A GET or HEAD cannot have a body");
+        return new BodyHold(ReadableStream.from(move(bytes)), "");
+    }
     if (init === null || init.body === null) {
         if (base === null) return new BodyHold();
         const handle = original(base);
@@ -81,7 +87,7 @@ function fields(base: Request | null, init: RequestInit | null, body: BodyHold):
     return move(out);
 }
 
-class RequestHead {
+export class RequestHead {
     readonly url: string;
     readonly method: string;
     readonly headers: Headers;
@@ -97,7 +103,24 @@ class RequestHead {
     readonly signal: AbortSignal;
     readonly handle: NativeRequest;
 
-    constructor(text: string, base: Request | null, init: RequestInit | null) {
+    constructor(source: Request) {
+        this.url = source.url;
+        this.method = source.method;
+        this.headers = copy(source.headers);
+        this.redirect = source.redirect;
+        this.mode = source.mode;
+        this.credentials = source.credentials;
+        this.cache = source.cache;
+        this.integrity = source.integrity;
+        this.keepalive = source.keepalive;
+        this.destination = source.destination;
+        this.referrer = source.referrer;
+        this.referrerPolicy = source.referrerPolicy;
+        this.signal = copy(source.signal);
+        this.handle = original(source);
+    }
+
+    constructor(text: string, base: Request | null, init: RequestInit | null, bytes: owned<uint8[] | null>) {
         this.url = address(text);
         const method = init === null ? null : init.method;
         this.method = methodName(method ?? (base === null ? "GET" : base.method));
@@ -126,13 +149,22 @@ class RequestHead {
             throw new Error("ERR_INVALID_ARG_VALUE: Incompatible request mode");
         }
         this.signal = signalFor(base, init);
-        const body = requestBody(base, init, this.method);
+        const transferred = bytes !== null;
+        const body = requestBody(base, init, this.method, move(bytes));
         this.headers = fields(base, init, body);
         let replayable = true;
         if (init !== null && init.body !== null) replayable = !is<ReadableStream>(init.body);
-        else if (base !== null) replayable = original(base).replayable;
+        else if (!transferred && base !== null) replayable = original(base).replayable;
         this.handle = new NativeRequest(move(body), replayable);
     }
+}
+
+export function prepare(text: string, base: Request | null, init: owned<RequestInit>): RequestHead {
+    let options = move(init);
+    const body = replace(options.body, null);
+    if (is<uint8[]>(body)) return new RequestHead(text, base, options, move(body));
+    options.body = move(body);
+    return new RequestHead(text, base, options, null);
 }
 
 export class Request implements Copyable {
@@ -152,7 +184,7 @@ export class Request implements Copyable {
     readonly signal: AbortSignal;
 
     constructor(input: string) {
-        const head = new RequestHead(input, null, null);
+        const head = new RequestHead(input, null, null, null);
         this.url = head.url;
         this.method = head.method;
         this.headers = copy(head.headers);
@@ -169,7 +201,7 @@ export class Request implements Copyable {
         this.handle = copy(head.handle);
     }
     constructor(input: string, init: RequestInit) {
-        const head = new RequestHead(input, null, init);
+        const head = new RequestHead(input, null, init, null);
         this.url = head.url;
         this.method = head.method;
         this.headers = copy(head.headers);
@@ -186,7 +218,7 @@ export class Request implements Copyable {
         this.handle = copy(head.handle);
     }
     constructor(input: URL) {
-        const head = new RequestHead(input.href(), null, null);
+        const head = new RequestHead(input.href(), null, null, null);
         this.url = head.url;
         this.method = head.method;
         this.headers = copy(head.headers);
@@ -203,7 +235,7 @@ export class Request implements Copyable {
         this.handle = copy(head.handle);
     }
     constructor(input: URL, init: RequestInit) {
-        const head = new RequestHead(input.href(), null, init);
+        const head = new RequestHead(input.href(), null, init, null);
         this.url = head.url;
         this.method = head.method;
         this.headers = copy(head.headers);
@@ -220,7 +252,7 @@ export class Request implements Copyable {
         this.handle = copy(head.handle);
     }
     constructor(input: Request) {
-        const head = new RequestHead(input.url, input, null);
+        const head = new RequestHead(input.url, input, null, null);
         this.url = head.url;
         this.method = head.method;
         this.headers = copy(head.headers);
@@ -237,7 +269,7 @@ export class Request implements Copyable {
         this.handle = copy(head.handle);
     }
     constructor(input: Request, init: RequestInit) {
-        const head = new RequestHead(input.url, input, init);
+        const head = new RequestHead(input.url, input, init, null);
         this.url = head.url;
         this.method = head.method;
         this.headers = copy(head.headers);

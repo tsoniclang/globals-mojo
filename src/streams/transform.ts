@@ -86,13 +86,12 @@ class Transform implements Sink {
     }
 }
 
-class NativeTransformStream implements Copyable {
+export class NativeTransformStream implements Copyable {
     readonly input: NativeWritableStream;
     readonly output: NativeReadableStream;
 
-    constructor(transformer: owned<TransformStreamTransformer>, writable: int64, readable: int64) {
+    constructor(transformer: owned<TransformStreamTransformer>, writable: int64, reader: NativeReadableStreamDefaultController) {
         const writer = new NativeWritableStreamDefaultController(writable);
-        const reader = new NativeReadableStreamDefaultController(readable);
         const controller = new NativeTransformStreamDefaultController(writer, reader);
         this.input = serve(writer, new Transform(controller, move(transformer)), reader);
         this.output = new NativeReadableStream(reader, this.input.driver, writer);
@@ -102,17 +101,17 @@ class NativeTransformStream implements Copyable {
 export class TransformStream implements Copyable {
     private readonly handle: NativeTransformStream;
     constructor() {
-        this.handle = new NativeTransformStream(new TransformStreamTransformer(), 1, 0);
+        this.handle = new NativeTransformStream(new TransformStreamTransformer(), 1, new NativeReadableStreamDefaultController(0));
     }
     constructor(transformer: owned<TransformStreamTransformer>) {
-        this.handle = new NativeTransformStream(move(transformer), 1, 0);
+        this.handle = new NativeTransformStream(move(transformer), 1, new NativeReadableStreamDefaultController(0));
     }
     constructor(
         transformer: owned<TransformStreamTransformer>,
         writableStrategy: StreamStrategy, readableStrategy: StreamStrategy
     ) {
         this.handle = new NativeTransformStream(
-            move(transformer), writableStrategy.highWaterMark, readableStrategy.highWaterMark
+            move(transformer), writableStrategy.highWaterMark, new NativeReadableStreamDefaultController(readableStrategy.highWaterMark)
         );
     }
     readable(): ReadableStream { return new ReadableStream(this.handle.output); }

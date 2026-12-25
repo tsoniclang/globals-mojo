@@ -3,6 +3,7 @@ from std.ffi import OwnedDLHandle, RTLD
 from std.memory import ArcPointer
 from std.os import abort
 from std.sys import size_of
+from .input import CodecInput
 
 
 @fieldwise_init
@@ -33,10 +34,9 @@ struct _Codec(Movable):
     var library: OwnedDLHandle
     var stream: ArcPointer[_Stream]
     var decompress: Bool
-    var finished: Bool
-    var limit: Optional[Int64]
+    var input: CodecInput
 
-    def __init__(out self, window: Int32, decompress: Bool, bounded: Bool) raises:
+    def __init__(out self, window: Int32, decompress: Bool) raises:
         var library = OwnedDLHandle("libz.so.1", RTLD.NOW)
         var version = library.get_function[Int]("zlibVersion")
         var name = String("inflate" if decompress else "deflate")
@@ -57,8 +57,7 @@ struct _Codec(Movable):
         self.stream = stream^
         self.library = library^
         self.decompress = decompress
-        self.finished = False
-        self.limit = Optional[Int64](4_294_967_295) if bounded else None
+        self.input = CodecInput()
 
     def __deinit__(deinit self):
         try:
@@ -73,49 +72,49 @@ struct _Codec(Movable):
         # An unfinished deflate reports discarded data even on ordinary cancellation.
         _ = end(Pointer(to=self.stream[]))
 
-    def process(mut self, bytes: List[UInt8], finish: Bool) raises -> List[List[UInt8]]:
-        var result = List[List[UInt8]]()
-        if self.finished:
-            if len(bytes) > 0:
-                raise Error("Unexpected bytes after compressed data")
-            return result^
+    def next(mut self) raises -> Optional[List[UInt8]]:
+        if not self.input.ready():
+            return None
+        try:
+            return self._pull()
+        except problem:
+            self.input.fail(String(problem))
+            raise problem^
+
+    def _pull(mut self) raises -> Optional[List[UInt8]]:
         var name = String("inflate" if self.decompress else "deflate")
         var call = self.library.get_function[Int32](name)
         ref stream = self.stream[]
-        stream.next_in = Int(bytes.unsafe_ptr())
-        stream.avail_in = UInt32(len(bytes))
-        var mode = _FINISH if finish else Int32(0)
-        try:
-            while True:
-                var out = List[UInt8](length=_SIZE, fill=0)
-                stream.next_out = Int(out.unsafe_ptr())
-                stream.avail_out = UInt32(_SIZE)
-                var before = stream.avail_in
-                var status = call(Pointer(to=stream), mode)
-                var count = _SIZE - Int(stream.avail_out)
-                stream.next_out = 0
-                if count > 0:
-                    if self.limit:
-                        if Int64(count) > self.limit.value():
-                            raise Error("ERR_OUT_OF_RANGE: The buffer is too large")
-                        self.limit.value() -= Int64(count)
-                    out.resize(count, 0)
-                    result.append(out^)
-                if status == _END:
-                    if stream.avail_in:
-                        raise Error("Unexpected bytes after compressed data")
-                    self.finished = True
-                    break
-                if status != 0 and status != _BUFFER:
-                    raise Error(String("Invalid compressed data: ", status))
-                if stream.avail_in == 0 and not finish and count < _SIZE:
-                    break
-                if before == stream.avail_in and count == 0:
-                    raise Error("Incomplete compressed data")
-        finally:
+        ref input = self.input
+        var mode = _FINISH if input.final else Int32(0)
+        var block = List[UInt8](unsafe_uninit_length=_SIZE)
+        while True:
+            var before = len(input.data) - input.offset
+            stream.next_in = Int(input.data.unsafe_ptr().unsafe_offset(input.offset)) if before else 0
+            stream.avail_in = UInt32(before)
+            stream.next_out = Int(block.unsafe_ptr())
+            stream.avail_out = UInt32(_SIZE)
+            var status = call(Pointer(to=stream), mode)
             stream.next_in = 0
             stream.next_out = 0
-        return result^
+            var count = _SIZE - Int(stream.avail_out)
+            var consumed = before - Int(stream.avail_in)
+            input.offset += consumed
+            if status == _END:
+                if stream.avail_in:
+                    raise Error("Unexpected bytes after compressed data")
+                input.consumed(True)
+            elif status != 0 and status != _BUFFER:
+                raise Error(String("Invalid compressed data: ", status))
+            elif stream.avail_in == 0 and not input.final and count < _SIZE:
+                input.consumed(False)
+            elif not consumed and not count:
+                raise Error("Incomplete compressed data")
+            if count:
+                block.shrink(count)
+                return block^
+            if not input.pending:
+                return None
 
 
 @fieldwise_init
@@ -126,9 +125,13 @@ struct NativeCodec(ImplicitlyCopyable, Identifiable):
         return self.state is other.state
 
 
-def nativeCodec(window: Int32, decompress: Bool, bounded: Bool) raises -> NativeCodec:
-    return NativeCodec(ArcPointer(_Codec(window, decompress, bounded)))
+def nativeCodec(window: Int32, decompress: Bool) raises -> NativeCodec:
+    return NativeCodec(ArcPointer(_Codec(window, decompress)))
 
 
-def nativeProcess(codec: NativeCodec, data: List[UInt8], finish: Bool) raises -> List[List[UInt8]]:
-    return codec.state[].process(data, finish)
+def nativePut(codec: NativeCodec, var data: List[UInt8], finish: Bool) raises:
+    codec.state[].input.put(data^, finish)
+
+
+def nativeNext(codec: NativeCodec) raises -> Optional[List[UInt8]]:
+    return codec.state[].next()

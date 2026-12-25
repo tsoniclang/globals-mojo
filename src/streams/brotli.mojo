@@ -2,18 +2,18 @@
 from std.ffi import OwnedDLHandle, RTLD
 from std.memory import ArcPointer
 from std.os import abort
+from .input import CodecInput
 
 
 struct BrotliDecoder(Movable):
     var library: OwnedDLHandle
     var state: Int
     var chunk: Int
-    var remaining: Int64
-    var done: Bool
+    var input: CodecInput
 
-    def __init__(out self, chunkSize: UInt32, maxOutputLength: Int64) raises:
-        if chunkSize == 0 or maxOutputLength < 0:
-            raise Error("ERR_OUT_OF_RANGE: Invalid Brotli output limit")
+    def __init__(out self, chunkSize: UInt32) raises:
+        if chunkSize == 0:
+            raise Error("ERR_OUT_OF_RANGE: Invalid Brotli chunk size")
         var owner: OwnedDLHandle
         try:
             owner = OwnedDLHandle("libbrotlidec.so.1", RTLD.NOW)
@@ -28,8 +28,7 @@ struct BrotliDecoder(Movable):
         self.library = owner^
         self.state = state
         self.chunk = Int(chunkSize)
-        self.remaining = maxOutputLength
-        self.done = False
+        self.input = CodecInput()
 
     def __deinit__(deinit self):
         try:
@@ -41,43 +40,46 @@ struct BrotliDecoder(Movable):
         var release = self.library.get_function[NoneType]("BrotliDecoderDestroyInstance")
         release(self.state)
 
-    def process(mut self, data: Span[UInt8, _], finish: Bool) raises -> List[List[UInt8]]:
-        var result = List[List[UInt8]]()
-        if self.done:
-            if len(data):
-                raise Error("Unexpected bytes after Brotli data")
-            return result^
+    def put(mut self, var data: List[UInt8], finish: Bool) raises:
+        self.input.put(data^, finish)
+
+    def next(mut self) raises -> Optional[List[UInt8]]:
+        if not self.input.ready():
+            return None
+        try:
+            return self._pull()
+        except problem:
+            self.input.fail(String(problem))
+            raise problem^
+
+    def _pull(mut self) raises -> Optional[List[UInt8]]:
         var decode = self.library.get_function[Int32]("BrotliDecoderDecompressStream")
-        var available = len(data)
-        var source = data.unsafe_ptr()
-        while True:
-            var capacity = min(self.chunk, Int(self.remaining) + 1)
-            var buffer = List[UInt8](unsafe_uninit_length=capacity)
-            var room = capacity
-            var dest = buffer.unsafe_ptr()
-            var status = decode(self.state, Pointer(to=available), Pointer(to=source),
-                                Pointer(to=room), Pointer(to=dest), Int(0))
-            if status == 0:
-                raise Error("Invalid Brotli data")
-            var written = capacity - room
-            if Int64(written) > self.remaining:
-                raise Error("ERR_OUT_OF_RANGE: The buffer is too large")
-            if written:
-                self.remaining -= Int64(written)
-                buffer.shrink(written)
-                result.append(buffer^)
-            if status == 1:
-                if available:
-                    raise Error("Unexpected bytes after Brotli data")
-                self.done = True
-                break
-            if status == 2:
-                if finish:
-                    raise Error("Incomplete Brotli data")
-                break
-            if status != 3 or written == 0:
-                raise Error("Brotli decoder made no progress")
-        return result^
+        ref input = self.input
+        var available = len(input.data) - input.offset
+        var source = input.data.unsafe_ptr().unsafe_offset(input.offset)
+        var buffer = List[UInt8](unsafe_uninit_length=self.chunk)
+        var room = self.chunk
+        var dest = buffer.unsafe_ptr()
+        var status = decode(self.state, Pointer(to=available), Pointer(to=source),
+                            Pointer(to=room), Pointer(to=dest), Int(0))
+        var written = self.chunk - room
+        input.offset = len(input.data) - available
+        if status == 0:
+            raise Error("Invalid Brotli data")
+        if status == 1:
+            if available:
+                raise Error("Unexpected bytes after Brotli data")
+            input.consumed(True)
+        elif status == 2:
+            if input.final:
+                raise Error("Incomplete Brotli data")
+            input.consumed(False)
+        elif status != 3 or written == 0:
+            raise Error("Brotli decoder made no progress")
+        if not written:
+            return None
+        buffer.shrink(written)
+        return buffer^
 
 
 @fieldwise_init
@@ -89,8 +91,12 @@ struct NativeBrotli(ImplicitlyCopyable, Identifiable):
 
 
 def nativeBrotli() raises -> NativeBrotli:
-    return NativeBrotli(ArcPointer(BrotliDecoder(65536, 4294967295)))
+    return NativeBrotli(ArcPointer(BrotliDecoder(65536)))
 
 
-def decodeBrotli(decoder: NativeBrotli, data: List[UInt8], finish: Bool) raises -> List[List[UInt8]]:
-    return decoder.decoder[].process(Span(data), finish)
+def putBrotli(decoder: NativeBrotli, var data: List[UInt8], finish: Bool) raises:
+    decoder.decoder[].put(data^, finish)
+
+
+def nextBrotli(decoder: NativeBrotli) raises -> Optional[List[UInt8]]:
+    return decoder.decoder[].next()

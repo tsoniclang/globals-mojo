@@ -3,4 +3,5 @@ export declare class NativeBrotli implements ImplicitlyCopyable {
 }
 
 export declare function nativeBrotli(): NativeBrotli;
-export declare function decodeBrotli(decoder: NativeBrotli, data: uint8[], finish: boolean): uint8[][];
+export declare function putBrotli(decoder: NativeBrotli, data: owned<uint8[]>, finish: boolean): void;
+export declare function nextBrotli(decoder: NativeBrotli): uint8[] | null;

@@ -64,6 +64,7 @@ const programs = {
     blob: [{ expected: "" }],
     base64: [{ expected: "" }],
     brotli: [{ expected: "" }],
+    compression: [{ expected: "" }],
     join: [{ expected: "" }],
     pool: [{ expected: "" }],
     number: [{ args: numbers, expected: "" }],

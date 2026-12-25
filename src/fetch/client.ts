@@ -11,8 +11,7 @@ import { URL } from "../url";
 import { BodyHold } from "./body";
 import { dataResponse } from "./data";
 import { Headers } from "./headers";
-import { NativeRequest, Request } from "./request";
-import { FetchInput } from "./handles";
+import { RequestHead } from "./request";
 import { checkout, store } from "./pool";
 import { NativeResponse, Response } from "./response";
 
@@ -75,8 +74,13 @@ function outgoing(url: URL, headers: Headers, size: uint32 | null): Header[] {
     return move(out);
 }
 
-async function* payload(bytes: owned<uint8[]>): AsyncSequence<uint8[]> {
-    yield move(bytes);
+async function* payload(bytes: owned<Shared<uint8[]>>): AsyncSequence<uint8[]> {
+    let offset: uint32 = 0;
+    while (offset < bytes.value.count) {
+        const end = bytes.value.count - offset > 65536 ? offset + 65536 : bytes.value.count;
+        yield [...bytes.value.slice(offset, end)];
+        offset = end;
+    }
 }
 
 function idempotent(method: string): boolean {
@@ -107,31 +111,25 @@ class Route {
     method: string;
     headers: Headers;
     redirects: uint32;
-    saved: uint8[] | null;
+    saved: Shared<uint8[]> | null;
 
-    constructor(input: Request, address: owned<URL>, saved: owned<uint8[] | null>) {
+    constructor(input: RequestHead, address: owned<URL>, saved: owned<uint8[] | null>) {
         this.url = move(address);
         this.method = input.method;
         this.headers = new Headers(input.headers);
         this.redirects = 0;
-        this.saved = move(saved);
+        this.saved = saved === null ? null : new Shared<uint8[]>(move(saved));
     }
 
-    message(this: mut<Route>, keep: boolean, source: owned<AsyncSequence<uint8[]> | null>): Message {
-        let stream = move(source);
-        const saved = replace(this.saved, null);
-        const size = saved === null ? null : saved.count;
-        if (saved !== null) {
-            if (keep) {
-                stream = payload([...saved]);
-                this.saved = move(saved);
-            } else stream = payload(move(saved));
-        }
+    message(source: owned<AsyncSequence<uint8[]> | null>): Message {
         const target = this.url.pathname() + this.url.search();
-        return new Message(this.method, target, outgoing(this.url, this.headers, size), move(stream));
+        const saved = copy(this.saved);
+        if (saved === null) return new Message(this.method, target, outgoing(this.url, this.headers, null), move(source));
+        const headers = outgoing(this.url, this.headers, saved.value.count);
+        return new Message(this.method, target, move(headers), payload(move(saved)));
     }
 
-    follow(this: mut<Route>, input: Request, replayable: boolean, status: uint32, fields: Headers): boolean {
+    follow(this: mut<Route>, input: RequestHead, replayable: boolean, status: uint32, fields: Headers): boolean {
         if (!redirect(status) || input.redirect === "manual") return false;
         if (input.redirect === "error") throw new Error("fetch failed");
         const location = fields.get("location");
@@ -155,12 +153,12 @@ class Route {
     }
 }
 
-async function exchange(input: owned<Request>, address: owned<URL>, handle: owned<NativeRequest>): Task<Response> {
+async function exchange(input: owned<RequestHead>, address: owned<URL>): Task<Response> {
     let saved: uint8[] | null = null;
     let stream: AsyncSequence<uint8[]> | null = null;
-    if (handle.body.present) {
-        if (handle.replayable) saved = await handle.body.bytes();
-        else stream = handle.body.values();
+    if (input.handle.body.present) {
+        if (input.handle.replayable) saved = await input.handle.body.bytes();
+        else stream = input.handle.body.values();
     }
     let route = new Route(input, move(address), move(saved));
     let retry = false;
@@ -174,7 +172,7 @@ async function exchange(input: owned<Request>, address: owned<URL>, handle: owne
         const connection = move(available) ?? new Connection();
         const lifetime = new Lifetime(connection, input.signal);
         const canRetry = reused && stream === null && idempotent(route.method);
-        const message = route.message(canRetry || input.redirect === "follow", replace(stream, null));
+        const message = route.message(replace(stream, null));
         try {
             if (!reused) {
                 const host = hostName(route.url);
@@ -188,7 +186,7 @@ async function exchange(input: owned<Request>, address: owned<URL>, handle: owne
             if (status === 101) throw new Error("fetch failed");
             let fields = new Headers();
             for (const line of headers) fields.append(line.name, line.value);
-            if (route.follow(input, handle.replayable, status, fields)) {
+            if (route.follow(input, input.handle.replayable, status, fields)) {
                 retry = false;
                 continue;
             }
@@ -209,15 +207,13 @@ async function exchange(input: owned<Request>, address: owned<URL>, handle: owne
     }
 }
 
-export async function send(input: owned<Request>): Task<Response> {
-    if (input.bodyUsed()) throw new Error("ERR_BODY_USED: The body is already in use");
+export async function send(input: owned<RequestHead>): Task<Response> {
+    if (input.handle.body.used()) throw new Error("ERR_BODY_USED: The body is already in use");
     input.signal.throwIfAborted();
     let url = new URL(input.url);
     url.setHash("");
     const metadata = input.integrity;
     if (url.protocol() === "data:") return await verified(dataResponse(url, input.signal), metadata);
-    let hold = new FetchInput<NativeRequest>();
-    input.prepare(hold);
-    const answer = await exchange(move(input), move(url), hold.get());
+    const answer = await exchange(move(input), move(url));
     return await verified(move(answer), metadata);
 }

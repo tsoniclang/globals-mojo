@@ -105,11 +105,20 @@ URL, remove credentials on an origin change and refuse credentials in
 a redirect URL. A 303 changes methods other than GET and HEAD to GET.
 A 301 or 302 does so for POST. Clear the body and its headers on that
 change. A redirect preserving a body needs a replayable input. Reject
-a second send of a one-shot stream. Apply content codings in reverse
+a second send of a one-shot stream. A replayable body owns one
+shared byte array. Each send reads it from the start and copies at most
+64 KiB into the next chunk. Borrowed request construction copies a byte
+input while the Fetch overloads that own the options can transfer it. Apply content codings in reverse
 order before integrity verification and body delivery. Advertise
 `gzip, deflate` by default. Accept Brotli when a server sends it.
 Only then load `libbrotlidec.so.1`. Name the library on failure.
-Every decoding stage bounds its own output to the array limit.
+Decoding advances with the reader. An empty encoded response is empty.
+After the first payload byte require a complete encoding. For HTTP
+Node 26.13.1 can instead return the decoded prefix of a truncated body.
+deflate select zlib framing when the first byte has compression method
+eight in its low four bits, otherwise use raw deflate. Each decoding
+stage produces at most 64 KiB per pull. A continuous stream has no
+cumulative array limit. A request for the whole body must fit an array.
 If the request includes integrity metadata, select the strongest supported
 digest named there. Require a match with a digest of that strength before
 returning a new unread response over the decoded bytes.

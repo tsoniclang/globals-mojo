@@ -1,4 +1,4 @@
-import { ReadableStreamSource, ReadableStream, WritableStream, DecompressionStream } from "js:globals";
+import { ReadableStreamSource, ReadableStream, WritableStream, CompressionStream, DecompressionStream } from "js:globals";
 
 async function cancelBranches(): Task<void> {
     const count = new Shared<Atomic<uint32>>(new Atomic<uint32>(0));
@@ -26,6 +26,26 @@ async function releaseWaitingReader(): Task<void> {
     let rejected = false;
     try { await move(pending); } catch (error) { rejected = true; }
     if (!rejected) throw new Error("waiting read did not reject");
+}
+
+async function severalChunks(): Task<void> {
+    let data: uint8[] = [];
+    data.resize(250000, 42);
+    const source = ReadableStream.from(move(data));
+    const encoder = new CompressionStream("gzip");
+    const decoder = new DecompressionStream("gzip");
+    const compress = source.pipeTo(encoder.writable());
+    const restore = encoder.readable().pipeTo(decoder.writable());
+    let count: uint32 = 0;
+    for await (const part of decoder.readable().values()) {
+        if (part.count === 0 || part.count > 65536 || part[0] !== 42 || part[part.count - 1] !== 42) {
+            throw new Error("invalid decoded block");
+        }
+        count += part.count;
+    }
+    await move(compress);
+    await move(restore);
+    if (count !== 250000) throw new Error("decoded size");
 }
 
 async function truncatedGzip(): Task<void> {
@@ -60,6 +80,7 @@ async function reuseWriter(): Task<void> {
 export async function main(): Task<void> {
     await cancelBranches();
     await releaseWaitingReader();
+    await severalChunks();
     await truncatedGzip();
     await reuseWriter();
 }

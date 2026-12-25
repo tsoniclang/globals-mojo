@@ -154,9 +154,18 @@ closed wait does not leave a registration in the loop.
 
 The private decoder for HTTP uses the same zlib contexts as the public
 streams. The Brotli streaming decoder in `streams/brotli.mojo` owns
-its lazy library and each native state. Feed each input once and
-deliver output in chunks up to the requested size. Validate end of
-stream and enforce the output limit over all input pieces before
-returning the next block. The Node adapter uses this same decoder.
+its lazy library and each native state. Feed each owned input once with `put`. The shared native
+`streams/input.mojo` holds the input, offset and completion or failure.
+A call of `next` returns one nonempty piece or null when the input has
+been consumed. Repeating a call after a terminal result preserves that
+result. Never retain a pointer to either buffer between calls. Check
+truncation on final input. No streaming stage limits cumulative output.
+
+Fetch advances the decoder only when asked for another chunk.
+CompressionStream and DecompressionStream use the same pull interface
+with the ordinary transform backpressure. They may have one output
+piece ready while waiting for demand. This lets a write that is finished
+return without waiting for an additional read. The Node adapter uses
+the same Brotli decoder with its configured chunk size.
 This private operation leaves the formats of CompressionStream and
 DecompressionStream unchanged.

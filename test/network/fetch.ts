@@ -43,7 +43,39 @@ async function reject(url: string, init: owned<RequestInit>): Task<void> {
     throw new Error("accepted invalid redirect");
 }
 
+async function codings(root: string): Task<void> {
+    await text(await fetch(root + "/raw"), "decoded");
+    for (const encoding of ["br", "gzip", "deflate"]) {
+        await text(await fetch(root + "/empty-" + encoding), "");
+        let short = await fetch(root + "/short-" + encoding);
+        try {
+            const ignored = await short.bytes();
+        } catch (error) {
+            if (!error.message.contains("Incomplete")) throw move(error);
+            continue;
+        }
+        throw new Error("accepted short " + encoding);
+    }
+}
+
+async function large(root: string): Task<void> {
+    let response = await fetch(root + "/large");
+    const first = await response.readChunk();
+    if (first === null || first.count === 0 || first.count > 65536 || first[0] !== 42) throw new Error("Brotli chunk");
+    response.cancelBody();
+}
+
+async function upload(root: string): Task<void> {
+    let data: uint8[] = [];
+    data.resize(100000000, 42);
+    let init = new RequestInit();
+    init.method = "PUT";
+    init.body = move(data);
+    await text(await fetch(root + "/upload", move(init)), "received");
+}
+
 async function content(root: string): Task<void> {
+    await codings(root);
     await redirected(root, 302, "POST", "GET:");
     await redirected(root, 303, "POST", "GET:");
     await redirected(root, 307, "PUT", "PUT:payload");
@@ -72,6 +104,8 @@ export async function main(): Task<void> {
     const mode = argument(1);
     if (mode === "") return;
     const root = argument(2);
+    if (mode === "large") { await large(root); return; }
+    if (mode === "upload") { await upload(root); return; }
     if (mode === "content") {
         await content(root);
         return;

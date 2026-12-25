@@ -7,13 +7,24 @@ import { BodyHold } from "./body";
 async function* decoded(
     input: owned<AsyncSequence<uint8[]>>, format: owned<string>
 ): AsyncSequence<uint8[]> {
-    const decoder = new ContentDecoder(format);
+    let decoder: ContentDecoder | null = null;
     for await (const data of move(input)) {
-        let pieces = decoder.process(data, false);
-        for (let i: uint32 = 0; i < pieces.count; i += 1) yield replace(pieces[i], []);
+        if (data.count === 0) continue;
+        if (decoder === null) decoder = new ContentDecoder(format, data[0]);
+        decoder.put(move(data), false);
+        while (true) {
+            const chunk = decoder.next();
+            if (chunk === null) break;
+            yield move(chunk);
+        }
     }
-    let tail = decoder.process([], true);
-    for (let i: uint32 = 0; i < tail.count; i += 1) yield replace(tail[i], []);
+    if (decoder === null) return;
+    decoder.put([], true);
+    while (true) {
+        const chunk = decoder.next();
+        if (chunk === null) return;
+        yield move(chunk);
+    }
 }
 
 export function decode(input: owned<AsyncSequence<uint8[]>>, header: string | null): AsyncSequence<uint8[]> {
