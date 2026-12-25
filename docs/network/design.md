@@ -28,7 +28,9 @@ explicitly Copyable. Copies share one state. Keep a copy for cancellation
 before opening the connection. The method
 `connect(host: string, port: uint16, tls: TlsOptions | null): Task<void>`
 starts a lookup, TCP connection and optional TLS session. An overload
-accepts a fourth argument in milliseconds for address attempts. The
+takes a pending address list, TLS options and the address attempt limit
+in milliseconds. Node can supply its family-filtered resolution. Both
+forms use the same address attempts and cancellation. The
 [shared socket rules](socket.md) own attempt and close limits. The public
 operation validates a wider port once before converting. An accepted
 socket can enter the same connected state directly. TLS options include
@@ -169,7 +171,8 @@ connections with the OpenSSL tools and Node. It starts no remote service.
 `test/network/check.mjs` takes an isolated copy of the provider. Only
 that copy re-exports the private modules used by an installed test.
 `test/network/peer.ts` uses its native companion and rules for command
-arguments, the current run’s local certificate fixtures and a loop delay.
+arguments and the current run’s local certificate fixtures. It uses the
+same socket delay as the implementation.
 The same executable serves and connects. All runs have time and output
 limits. The Tsonic
 client `test/network/framing.ts` checks every byte boundary of HTTP/1
