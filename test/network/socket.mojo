@@ -1,6 +1,6 @@
 from std.ffi import external_call
 from src.network.socket import (
-    NativeSocket, socketOpen, socketClosed, socketClose, socketBind, socketName, socketListen,
+    StreamBuffer, NativeSocket, socketOpen, socketClosed, socketClose, socketBind, socketName, socketListen,
     socketAccept, socketStart, socketConnected, socketReadable, socketWritable, socketRead,
     socketWrite, socketIdle, socketEnd, socketKeepAlive, socketNoDelay, socketReuse, socketOnlyV6, socketReset,
     socketTTL, socketFlag, socketMembership, socketDisconnect, socketReceive, socketSend,
@@ -10,7 +10,8 @@ from src.network.address import (
     NativeAddress, addressFamily, addressPort, addressScope, addressText,
     numericAddress, resolveHost, resolveService, scopeIndex, unixAddress
 )
-from tsonic_runtime.loop import Loop
+from tsonic_runtime.loop import Loop, state
+from std.atomic import Atomic
 from tsonic_runtime.task import Pending
 
 
@@ -89,7 +90,7 @@ def tcp(mut loop: Loop, address: NativeAddress) raises:
     if addressFamily(address) != 0:
         socketKeepAlive(client, True, 1200)
         socketNoDelay(peer, True)
-    check(socketIdle(peer) and not socketRead(peer, 1), "would block")
+    check(socketIdle(peer) and not socketRead(state[StreamBuffer](loop, 0)[], peer, 1), "would block")
     var pending = socketReadable(loop, peer)
     var bytes = Array[UInt8, 4](fill=37)
     try:
@@ -99,39 +100,54 @@ def tcp(mut loop: Loop, address: NativeAddress) raises:
         raise error^
     finish(loop, pending^)
     check(not socketIdle(peer), "peek sees data")
-    var got = socketRead(peer, 8)
+    var got = socketRead(state[StreamBuffer](loop, 0)[], peer, 8)
     check(got and len(got.value()) == 3 and got.value()[0] == 37, "transfer")
     socketEnd(client)
     var ending = socketReadable(loop, peer)
     finish(loop, ending^)
     check(not socketIdle(peer), "peek sees EOF")
-    check(len(socketRead(peer, 8).value()) == 0, "half close")
+    check(len(socketRead(state[StreamBuffer](loop, 0)[], peer, 8).value()) == 0, "half close")
     check(socketWrite(peer, Span(bytes), 0) == 4, "opposite direction")
     var reply = socketReadable(loop, client)
     finish(loop, reply^)
-    check(len(socketRead(client, 8).value()) == 4, "reply")
+    check(len(socketRead(state[StreamBuffer](loop, 0)[], client, 8).value()) == 4, "reply")
     socketClose(loop, peer)
     check(not socketIdle(peer), "closed socket")
     socketClose(loop, client)
 
 
 def shortReads(mut loop: Loop) raises:
-    var address = unixAddress(String("\0kept-", external_call["getpid", Int32]()))
+    var address = unixAddress(String("\0kept-", external_call["gettid", Int32]()))
     var listener = server(address)
     var client = socketOpen(0, False)
     start(loop, client, address)
     var peer = socketAccept(listener).value().copy()
     var data = Array[UInt8, 10](fill=37)
     var kept = List[List[UInt8]]()
+    var storage = state[StreamBuffer](loop, 0)
+    check(not socketRead(storage[], peer, 65536), "empty read queue")
+    var first = Int(storage[].data.unsafe_ptr())
     for _ in range(10000):
         check(socketWrite(client, Span(data), 0) == 10, "ten-byte message")
-        var got = socketRead(peer, 65536)
+        var got = socketRead(state[StreamBuffer](loop, 0)[], peer, 65536)
         check(got and len(got.value()) == 10, "short socket read")
+        check(Int(storage[].data.unsafe_ptr()) == first, "same allocation after short read")
         kept.append(got.take())
     var total = 0
     for part in kept:
         total += part.capacity()
         check(part[9] == 37, "kept data")
+    check(not socketRead(storage[], peer, 65536), "would block again")
+    check(Int(storage[].data.unsafe_ptr()) == first, "same allocation after EAGAIN")
+    check(not socketRead(storage[], peer, 65537), "oversize would block")
+    check(storage[].data.capacity() == 65536, "only bounded storage retained")
+    check(not socketRead(storage[], peer, 10), "empty before full read")
+    var next = Int(storage[].data.unsafe_ptr())
+    check(socketWrite(client, Span(data), 0) == 10, "one full message")
+    var full = socketRead(storage[], peer, 10)
+    check(Int(full.value().unsafe_ptr()) == next and storage[].data.capacity() == 0, "transferred full buffer")
+    check(not socketRead(storage[], peer, 10), "next read allocates again")
+    check(Int(storage[].data.unsafe_ptr()) != next and full.value()[9] == 37, "caller still owns bytes")
     check(total == 100000, String("short-read capacity: ", total))
     socketClose(loop, peer)
     socketClose(loop, client)
@@ -191,7 +207,7 @@ def interruption(mut loop: Loop) raises:
         raise error^
     finish(loop, write^)
     try:
-        _ = socketRead(client, 1)
+        _ = socketRead(state[StreamBuffer](loop, 0)[], client, 1)
         raise Error("closed descriptor")
     except problem:
         check(String(problem).startswith("EBADF"), "old aliases")
@@ -251,6 +267,41 @@ def pathOwnership(mut loop: Loop) raises:
     check(external_call["access", Int32](name.as_bytes().unsafe_ptr(), Int32(0)) != 0, "released path")
 
 
+comptime Context = Pointer[NoneType, MutUnsafeAnyOrigin]
+
+
+def worker(context: Context) abi(.c) -> Context:
+    var ready = context.unsafe_bitcast[Atomic[Int64]]()
+    var loop = Loop()
+    ready[].store(1)
+    try:
+        try:
+            shortReads(loop)
+        finally:
+            try:
+                loop^.end()
+            except problem:
+                raise Error(problem.text)
+        ready[].store(2)
+    except:
+        ready[].store(-1)
+    return context
+
+
+def concurrentReads(mut loop: Loop) raises:
+    var ready = Atomic[Int64](0)
+    var context = Pointer(to=ready).unsafe_bitcast[NoneType]().unsafe_origin_cast[MutUnsafeAnyOrigin]()
+    var thread = UInt64(0)
+    check(external_call["pthread_create", Int32](Pointer(to=thread), Int(0), worker, context) == 0, "worker")
+    try:
+        while ready.load() == 0:
+            pass
+        shortReads(loop)
+    finally:
+        check(external_call["pthread_join", Int32](thread, Int(0)) == 0, "joined")
+    check(ready.load() == 2, "worker loop read and released its own storage")
+
+
 def main() raises:
     var loop = Loop()
     try:
@@ -263,7 +314,7 @@ def main() raises:
         pathOwnership(loop)
         refusal(loop)
         interruption(loop)
-        shortReads(loop)
+        concurrentReads(loop)
         check(loop.waiting == 0, "leaked wait")
     finally:
         try:
