@@ -73,6 +73,25 @@ broadcast, multicast loop, TTL and group membership use the corresponding
 Linux socket options. These are fallible operations, even if a setting
 is already in effect.
 
+## Attempt and close limits
+
+Try the resolved addresses in order. Give each attempt except the last
+500 ms by default, the result of `net.getDefaultAutoSelectFamilyAttemptTimeout()`
+on Node 26.13.1. The last attempt retains the system’s connect timeout.
+On a failure or timeout cancel the readiness wait and close that socket
+before beginning the next attempt. Never retry a failed TLS handshake as
+a different address. Node’s public net implementation passes the chosen
+attempt limit here after validating its own option.
+
+When the last queued write completes, close has one limit of 2,000 ms.
+Send and flush the TLS close alert if applicable, then half-close the
+descriptor with SHUT_WR. Read and discard through EOF to reduce the risk
+of a Linux reset when a request body is still arriving. Use the single
+reader queue. Re-arm readiness before each discard so even a continuously
+writing peer gives the loop a turn. At expiry release the outstanding wait
+and close the descriptor. The limit covers the whole sequence. It never
+restarts after a read. Abort closes immediately.
+
 ## Native rules and proof
 
 The address converters use local storage and are safe on any thread.
@@ -83,13 +102,18 @@ A socket can have mutable aliases, so only its loop thread uses it.
 The availability and closed queries inspect local state without failing.
 Socket operations and registration can fail. Record errno before any
 allocation or cleanup. No call retains a loan, invokes a program closure
-or uses a second event loop.
+or uses a second event loop. `socketDelay` only converts an unsigned
+millisecond count to nanoseconds and calls `loop.sleep` on this thread.
+The product fits in UInt64. There is no failing operation.
 
 Check a blocked read and a short write with opposite directions active,
 a refused connect, half-close, zero-byte datagram, reset and descriptor
 reuse after cancellation. Compare IPv4 and IPv6 numeric conversions and
 resolver errors. A worker completing after cancellation has no remaining
-socket or address storage.
+socket or address storage. The installed peer exercises an unanswered
+close, a continuous sender, and delivery of a 1 MiB response to a peer
+with an unread request body. A local queue with no more room for a
+connection tests a timeout followed by a successful address.
 
 Mojo 1.3.0 emits a release decrement and a final acquire fence on
 both ArcPointer counts before freeing storage, so a TSan report solely

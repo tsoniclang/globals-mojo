@@ -107,8 +107,12 @@ and shutdown. The driver uses no outstanding loan while waiting.
    SSL_read_ex for available records, including new session tickets,
    and preserve application bytes in read order under backpressure.
    A ticket does not constitute a read of application data.
-5. On orderly end, send close_notify and flush. Continue reading through
-   outstanding data and final tickets until the peer's close_notify.
+5. On orderly local end, send close_notify and flush. Follow the
+   [shared bounded half-close](socket.md#attempt-and-close-limits).
+   No response alert is required before abandoning the read side
+   ([RFC 8446 §6.1](https://www.rfc-editor.org/rfc/rfc8446#section-6.1)).
+   While the application still consumes input, read through outstanding
+   data and final tickets until the peer’s close_notify.
    SSL_ERROR_ZERO_RETURN ends TLS input. A transport EOF without the
    alert is truncation, reported by OpenSSL 3 as SSL_ERROR_SSL with
    SSL_R_UNEXPECTED_EOF_WHILE_READING. Report ECONNRESET to the reader.
@@ -117,7 +121,11 @@ and shutdown. The driver uses no outstanding loan while waiting.
    Follow [SSL_shutdown](https://docs.openssl.org/3.5/man3/SSL_shutdown/)
    and [SSL_get_error](https://docs.openssl.org/3.5/man3/SSL_get_error/).
 
-A failed handshake drains and sends any queued alert before closing.
+A server limits the entire handshake to 120 seconds including a
+suspended selector. This private default follows Node 26.13.1’s server
+handshake timeout. Expiry cancels establishment, aborts the connection
+and reports `ERR_TLS_HANDSHAKE_TIMEOUT`. HTTP header and request limits
+are separate. A failed handshake drains and sends any queued alert before closing.
 An alert write failure never hides the original handshake error.
 Abort cancels waits and releases ownership without awaiting the peer.
 Never attempt shutdown after a fatal TLS error. Free SSL, any unattached

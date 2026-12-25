@@ -27,7 +27,9 @@ A new `Connection()` owns no operating system resources. The handle is
 explicitly Copyable. Copies share one state. Keep a copy for cancellation
 before opening the connection. The method
 `connect(host: string, port: uint16, tls: TlsOptions | null): Task<void>`
-starts a lookup, TCP connection and optional TLS session. The public
+starts a lookup, TCP connection and optional TLS session. An overload
+accepts a fourth argument in milliseconds for address attempts. The
+[shared socket rules](socket.md) own attempt and close limits. The public
 operation validates a wider port once before converting. An accepted
 socket can enter the same connected state directly. TLS options include
 verification name, trust policy and offered ALPN protocols.
@@ -102,6 +104,12 @@ finally block. Register one signal with the abort list before starting
 the observer. Completion wakes that signal directly. A wake cannot fail
 and does not require copying or finishing a result. Abort releases the task, including a pending worker result.
 No task owns itself through the control block.
+
+`turns.ts` races a bounded operation against one sleep of the same loop.
+The first completion or failure on that thread stores its index and wakes
+one signal. Await it and drop the other task. This cancels its registrations,
+including a timer which did not expire. No callback owns the connection.
+The outer connection operation owns any final abort of the transport.
 
 A TLS operation can need both directions. After a native step release all
 loans, flush any pending output in order and acquire ciphertext only when
