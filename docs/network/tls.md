@@ -78,6 +78,11 @@ release operation first. Release partial acquisitions on all failures.
 Supply credentials from owned text or bytes in memory. Do not write
 them to intermediate files or prompt on the terminal. A private
 context receives its final settings before the first session.
+A standalone key is valid context input in Node 26.13.1. Install it
+through SSL_CTX_use_PrivateKey. If the context already carries a leaf
+certificate, also verify the pair with SSL_CTX_check_private_key. Return
+ERR_OSSL_X509_KEY_VALUES_MISMATCH for a mismatched pair. A key alone
+cannot authenticate a peer. Test it alone, paired and mismatched.
 Configuration failures include the reason reported by OpenSSL when one
 is available. In particular, truncated PKCS#12 input has a separate
 decoding failure from an invalid passphrase.
