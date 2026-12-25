@@ -2,9 +2,9 @@
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { cryptoClient } from "./contract/interchange.mjs";
-import { core } from "./language/groups.mjs";
-import { root } from "../scripts/take-form.mjs";
+import { cryptoClient } from "../contract/interchange.mjs";
+import { core } from "../language/groups.mjs";
+import { root } from "../../scripts/take-form.mjs";
 
 async function multipart(output) {
     const type = output.split("\n", 1)[0];
@@ -25,7 +25,7 @@ const driver = resolve(process.env.TSONIC_DRIVER ?? join(root, "../tsonic-mojo/t
 const { runClient } = await import(pathToFileURL(driver));
 const cases = join(root, "test/mojo");
 const selected = process.argv.slice(2);
-const names = [...readdirSync(cases), "conversions.ts", "interchange.ts"].filter(file => file.endsWith(".ts") &&
+const names = [...readdirSync(cases, { recursive: true }), "conversions.ts", "interchange.ts"].filter(file => file.endsWith(".ts") &&
     (!selected.length || selected.includes(file.slice(0, -3))));
 if (!names.length) throw new Error("No installed clients selected");
 mkdirSync(join(root, ".temp"), { recursive: true });

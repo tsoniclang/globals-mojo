@@ -1,18 +1,18 @@
 // Builds each program of test/native and test/network against the native files in src, runs it and compares its output.
-//   node test/native.mjs [NAME…]
+//   node test/support/native.mjs [NAME…]
 // MOJO is the command of Mojo 1.3.0. FORM_SOURCE is the folder of globals-js. Each build and run has a memory limit.
 import { execFile } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { domainToASCII, domainToUnicode } from "node:url";
-import { checkExchange } from "./network/exchange.mjs";
-import { checkFetch } from "./network/fetch.mjs";
-import { checkWebSocket } from "./network/websocket.mjs";
-import { installed } from "./network/check.mjs";
-import { preparePeers, checkPeers } from "./network/peers.mjs";
-import { checkIntl } from "./contract/intl.mjs";
-import { numbers } from "./language/numbers.mjs";
-import { root, taken } from "../scripts/take-form.mjs";
+import { checkExchange } from "../network/exchange.mjs";
+import { checkFetch } from "../network/fetch.mjs";
+import { checkWebSocket } from "../network/websocket.mjs";
+import { installed } from "../network/check.mjs";
+import { preparePeers, checkPeers } from "../network/peers.mjs";
+import { checkIntl } from "../contract/intl.mjs";
+import { numbers } from "../language/numbers.mjs";
+import { root, taken } from "../../scripts/take-form.mjs";
 
 const mojo = process.env.TSONIC_MOJO ?? process.env.MOJO ?? "mojo";
 const limits = ["--user", "--scope", "-q", "-p", "MemoryMax=6G", "-p", "MemorySwapMax=0", "-p", "TasksMax=200", "-p", "CPUQuota=300%", "timeout", "300"];
@@ -90,7 +90,7 @@ function run(program, inputs, environment = {}, cwd = root) {
 
 async function check(name, folder) {
     const binary = join(folder, name);
-    const source = name === "socket" || name === "tls" ? join(root, "test/network", name + ".mojo") : join(root, "test/native", `test_${name}.mojo`);
+    const source = name === "socket" || name === "tls" ? join(root, "test/network", name + ".mojo") : join(root, "test/native", name + ".mojo");
     const built = await run(launcher, [...prefix, mojo, "build", "-I", root, "-I", folder, source, "-o", binary]);
     if (!built.ok) return built.output + built.errors;
     const wrong = [];

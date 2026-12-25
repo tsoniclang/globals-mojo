@@ -17,6 +17,6 @@
   },
   "scripts": {
     "take-form": "node scripts/take-form.mjs",
-    "test": "node test/form.mjs && node test/native.mjs && node test/installed.mjs && node test/language.mjs"
+    "test": "node test/support/form.mjs && node test/support/native.mjs && node test/support/installed.mjs && node test/support/language.mjs"
   }
 }

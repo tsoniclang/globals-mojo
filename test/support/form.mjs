@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { form, root, taken } from "../scripts/take-form.mjs";
+import { form, root, taken } from "../../scripts/take-form.mjs";
 
 const reference = process.env.GLOBALS_JS ?? process.env.FORM_SOURCE ?? join(root, "..", form.source);
 const checked = (...args) => execFileSync("git", ["-C", reference, ...args], { encoding: "utf8" }).trim();

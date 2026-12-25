@@ -1,11 +1,11 @@
 // Builds the modules that are written in the language with tsonic-js and compares their results with those of Node.
-//   node test/language.mjs
+//   node test/support/language.mjs
 // TSONIC_JS is the start file of tsonic-js. FORM_SOURCE is the folder of globals-js.
 import { execFileSync, spawnSync } from "node:child_process";
 import { copyFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { root, taken } from "../scripts/take-form.mjs";
-import { groups } from "./language/groups.mjs";
+import { root, taken } from "../../scripts/take-form.mjs";
+import { groups } from "../language/groups.mjs";
 
 const compiler = resolve(process.env.TSONIC_JS ?? join(root, "..", "tsonic-js/dist/start.mjs"));
 
