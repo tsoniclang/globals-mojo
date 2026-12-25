@@ -9,7 +9,6 @@ Neither package uses the other at run time.
 
 | Module in `src/network` | Responsibility |
 | --- | --- |
-| `errors.mojo` | Linux errno and system error messages |
 | `address.ts`, `address.mojo`, `address.rules.json` | Address records, numeric addresses, forward and reverse lookup |
 | `socket.ts`, `socket.mojo`, `socket.rules.json` | Descriptor, ownership, native operations, readiness and socket options |
 | `turns.ts` | Order the operations waiting for one direction and observe cancellation |
@@ -111,6 +110,8 @@ idle pairs first. This avoids both exceeding the limit and blocking a
 different host forever behind an idle socket.
 The native test `test/native/pool.mojo` checks both policies, key
 isolation, both limits, expiry, explicit clear and loop shutdown.
+Check checkout order separately from capacity and expiry, retaining the
+same loop for the shutdown check.
 
 ## HTTP clients
 
@@ -202,7 +203,8 @@ retired output is terminal, including for TLS protocol writes.
 ## Platform boundary
 
 The Linux x86-64 host supplies libc. OpenSSL is loaded only on demand.
-Every system error retains its structured code. `errors.mojo` owns
+Every system error retains its structured code. The system module
+`src/system/errno.mojo` sits below both network and console. It owns
 `errno`, `clear_errno`, `describe` and `failure(call, code)`.
 Read and clear the calling thread’s error through `std.ffi.get_errno`
 and `std.ffi.set_errno`. For `strerror`, the C result is a pointer to
@@ -279,7 +281,6 @@ runs against the local servers of `test/network/exchange.mjs`.
 - `src/network/context.mojo`
 - `src/network/context.rules.json`
 - `src/network/context.ts`
-- `src/network/errors.mojo`
 - `src/network/framing.ts`
 - `src/network/headers.ts`
 - `src/network/http.ts`

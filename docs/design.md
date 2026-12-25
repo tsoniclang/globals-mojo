@@ -27,6 +27,7 @@ to this target and the source copier have their own rows.
 | values | intl | Locale selection, calendars, presentation and segmentation | text | `src`, `src/intl` | `src/intl.ts` | `docs/web/intl.md` | `contract/cases/intl` |
 | values | date | Calendar and time zone | intl | `src`, `src/date` | `src/date.ts` | `docs/web/date.md` | `contract/cases/date` |
 | values | url | Address and search parameter state | intl, text | `src`, `src/url` | `src/url.ts` | `docs/web/url.md` | `contract/cases/url` |
+| values | system | Thread error number and Linux error text | text | `src/system` | — | `docs/design.md` | `test/native` |
 | values | package | Native package initializer | — | `src` | — | `docs/design.md` | `test/support` |
 | delivery | events | Event dispatch, subscriptions and private task signals | abort, performance, subscriptions | `src`, `src/events` | `src/events.ts` | `docs/web/events.md` | `contract/cases/events` |
 | delivery | abort | Cancellation and linked signals | subscriptions, timers | `src`, `src/abort` | `src/abort.ts` | `docs/web/abort.md` | `contract/cases/abort` |
@@ -37,8 +38,8 @@ to this target and the source copier have their own rows.
 | services | fetch | HTTP requests, responses, body lifetime and form data | abort, crypto, events, network, streams, subscriptions, text, url | `src`, `src/fetch` | `src/fetch.ts` | `docs/web/fetch.md` | `contract/cases/fetch` |
 | services | websocket | Connection, framing and listener lifetime | crypto, network, streams, subscriptions, text, timers, url | `src`, `src/websocket` | `src/websocket.ts` | `docs/web/websocket.md` | `contract/cases/websocket` |
 | services | crypto | Key ownership, Web Crypto operations and random bytes | network, text | `src`, `src/crypto` | `src/crypto.ts` | `docs/web/crypto.md` | `contract/cases/crypto` |
-| services | console | Output and groups | network | `src`, `src/console` | `src/console.ts` | `docs/web/console.md` | `contract/cases/console` |
-| services | network | Sockets, TLS and HTTP transport | events, streams, subscriptions, text | `src/network` | — | `docs/network/design.md` | `test/network` |
+| services | console | Output and groups | system | `src`, `src/console` | `src/console.ts` | `docs/web/console.md` | `contract/cases/console` |
+| services | network | Sockets, TLS and HTTP transport | events, streams, subscriptions, system, text | `src/network` | — | `docs/network/design.md` | `test/network` |
 | exports | globals | Re-exports of global operations | abort, base64, clone, console, crypto, date, events, fetch, math, number, performance, streams, text, timers, uri, url, websocket | `src` | `src/globals.ts` | `docs/design.md` | `contract/cases/globals` |
 | tests | contract | Reference controls for Crypto and Intl | — | `test/contract` | — | `docs/design.md` | `test/contract` |
 | tests | language | Portable checks and generated input | form | `test/language` | — | `docs/design.md` | `test/language` |
@@ -108,7 +109,7 @@ using the live inventory or executing a client from it.
 ## 4. Shared platform operations
 
 This package owns the URL algorithm, byte and text helpers, Linux
-`console/pipe.mojo`, `text/cstring.mojo`, `network/errors.mojo` and `intl/icu.mojo`. It also owns the [network layer](network/design.md).
+`console/pipe.mojo`, `text/cstring.mojo`, `system/errno.mojo` and `intl/icu.mojo`. It also owns the [network layer](network/design.md).
 The private loop signal in `events/wake.mojo` serves stream and network
 waiters in both packages. The node-mojo form consumes the private modules it uses. Shared source
 fixes land here first. No process-global table bridges the packages.
@@ -140,7 +141,7 @@ calling program code. Tsonic owns listener arguments and dispatch.
 | `crypto/` | OpenSSL 3 EVP operations, RAND_bytes and secret buffer disposal |
 | `network/openssl.mojo` | Lazy OpenSSL 3 initialization before crypto or TLS, thread-local errors |
 | `text/cstring.mojo` | Copies of terminated C strings and bounded byte buffers |
-| `network/errors.mojo` | Thread-local errno, `strerrorname_np` and `strerror` |
+| `system/errno.mojo` | Thread-local errno, `strerrorname_np` and `strerror` |
 | `console/pipe.mojo` | `pwritev2`, `RWF_NOSIGNAL`, signal masks and `sigtimedwait` |
 | `subscriptions/report.mojo` | A failed listener scheduled on the current loop |
 | `timers/__init__.mojo` and `timers/handles.mojo` | Loop registration with the runtime timer token |
@@ -182,6 +183,11 @@ them with the same driver as the shared suite. Where present a
 client's companion native file and call rules supply an independent
 host observation or an ordinary sleep on the same loop. They check results and
 errors independently of the shared declaration count.
+
+### Files of system
+
+- `src/system/__init__.mojo`
+- `src/system/errno.mojo`
 
 ### Files of package
 
