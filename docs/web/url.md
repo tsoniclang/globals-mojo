@@ -1,5 +1,7 @@
 # URL and URLSearchParams
 
+In `js:`, `URL` and `URLSearchParams` have one owner and `searchParams()` lends the live parameters, while the corresponding `node:url` handles are `Copyable`.
+
 The parser of the URL Standard is written in the language in `url/`. Domain conversion is native.
 
 ## Parsing

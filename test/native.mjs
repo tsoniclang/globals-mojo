@@ -2,7 +2,7 @@
 //   node test/native.mjs [NAME…]
 // MOJO is the command of Mojo 1.3.0. FORM_SOURCE is the folder of globals-js. Each build and run has a memory limit.
 import { execFile } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { domainToASCII, domainToUnicode } from "node:url";
 import { numbers } from "./language/numbers.mjs";
@@ -11,6 +11,19 @@ import { root, taken } from "../scripts/take-form.mjs";
 const mojo = process.env.TSONIC_MOJO ?? process.env.MOJO ?? "mojo";
 const limits = ["--user", "--scope", "-q", "-p", "MemoryMax=6G", "-p", "MemorySwapMax=0", "-p", "TasksMax=200", "-p", "CPUQuota=300%", "timeout", "300"];
 const local = process.env.TSONIC_MOJO_SCOPE === "inherit";
+if (local) {
+    const path = readFileSync("/proc/self/cgroup", "utf8").trim().split("::")[1];
+    const limit = file => Number(readFileSync(join("/sys/fs/cgroup", path, file), "utf8"));
+    const affinity = readFileSync("/proc/self/status", "utf8").match(/^Cpus_allowed_list:\s*(.+)$/m)[1];
+    const cores = affinity.split(",").reduce((total, span) => {
+        const [low, high = low] = span.split("-").map(Number);
+        return total + high - low + 1;
+    }, 0);
+    if (!(limit("memory.max") <= 14 * 2 ** 30 && limit("memory.swap.max") === 0 &&
+        Number.isFinite(limit("pids.max")) && cores <= 8)) {
+        throw new Error("Inherited scope requires a task limit, no swap and at most eight cores and 14 GiB");
+    }
+}
 const launcher = local ? "timeout" : "systemd-run";
 const prefix = local ? ["300"] : limits;
 const recorded = path => taken(`contract/cases/${path}`).toString();

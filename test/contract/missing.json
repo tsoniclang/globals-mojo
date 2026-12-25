@@ -1,11 +1,4 @@
 [
-    ["abort", [
-        "AbortController: abort(this: mut<AbortController>): void", "AbortController: abort(this: mut<AbortController>, reason: string): void", "AbortController: constructor()",
-        "AbortController: readonly signal: AbortSignal", "AbortSignal: aborted(): boolean", "AbortSignal: constructor(handle: NativeAbortSignal)",
-        "AbortSignal: onAbort(this: mut<AbortSignal>, listener: owned<() => void>): EventSubscription", "AbortSignal: reason(): string | null", "AbortSignal: static abort(): AbortSignal",
-        "AbortSignal: static abort(reason: string): AbortSignal", "AbortSignal: static any(signals: Slice<AbortSignal>): AbortSignal", "AbortSignal: static timeout(milliseconds: uint32): AbortSignal",
-        "AbortSignal: throwIfAborted(): void", "class AbortController implements ImplicitlyCopyable", "class AbortSignal implements ImplicitlyCopyable"
-    ]],
     ["crypto", [
         "AesCbcParams: constructor(name: string, iv: Slice<uint8>)", "AesCbcParams: readonly iv: uint8[]", "AesCbcParams: readonly name: string",
         "AesCtrParams: constructor(name: string, counter: Slice<uint8>, length: int32)", "AesCtrParams: readonly counter: uint8[]", "AesCtrParams: readonly length: int32",
@@ -66,20 +59,6 @@
         "Date: toLocaleString(): string", "Date: toLocaleString(locales: string): string", "Date: toLocaleString(locales: string, options: DateTimeFormatOptions): string",
         "Date: toLocaleTimeString(): string", "Date: toLocaleTimeString(locales: string): string", "Date: toLocaleTimeString(locales: string, options: DateTimeFormatOptions): string"
     ]],
-    ["events", [
-        "AddEventListenerOptions: constructor()", "AddEventListenerOptions: once: boolean | null", "AddEventListenerOptions: signal: AbortSignal | null",
-        "Event: composedPath(): EventTarget[]", "Event: constructor(type: string)", "Event: constructor(type: string, init: EventInit)",
-        "Event: currentTarget(): EventTarget | null", "Event: defaultPrevented(): boolean", "Event: deliver(this: mut<Event>, delivery: Delivery): boolean",
-        "Event: preventDefault(this: mut<Event>): void", "Event: readonly bubbles: boolean", "Event: readonly cancelable: boolean",
-        "Event: readonly composed: boolean", "Event: readonly isTrusted: boolean", "Event: readonly timeStamp: float64",
-        "Event: readonly type: string", "Event: stopImmediatePropagation(this: mut<Event>): void", "Event: stopPropagation(this: mut<Event>): void",
-        "Event: target(): EventTarget | null", "EventInit: bubbles: boolean | null", "EventInit: cancelable: boolean | null",
-        "EventInit: composed: boolean | null", "EventInit: constructor()", "EventSubscription: close(this: mut<EventSubscription>): void",
-        "EventSubscription: constructor(handle: SubscriptionHandle)", "EventSubscription: isClosed(): boolean", "EventTarget: addEventListener(this: mut<EventTarget>, type: string, listener: owned<(event: mut<Event>) => void>): EventSubscription",
-        "EventTarget: addEventListener(this: mut<EventTarget>, type: string, listener: owned<(event: mut<Event>) => void>, options: AddEventListenerOptions): EventSubscription", "EventTarget: constructor()", "EventTarget: dispatchEvent(this: mut<EventTarget>, event: mut<Event>): boolean",
-        "class AddEventListenerOptions", "class Event", "class EventInit",
-        "class EventSubscription implements Copyable", "class EventTarget implements Copyable"
-    ]],
     ["fetch", [
         "Blob: bytes(): Task<uint8[]>", "Blob: constructor(data: Slice<uint8>, mediaType: string)", "Blob: constructor(handle: NativeBlob)",
         "Blob: constructor(text: string, mediaType: string)", "Blob: prepare(target: mut<FetchInput<NativeBlob>>): void", "Blob: readonly size: int64",
@@ -132,9 +111,9 @@
         "Response: readonly url: string", "Response: static error(): Response", "Response: static redirect(url: string, status: int32): Response",
         "Response: text(this: mut<Response>): Task<string>", "Response: values(this: mut<Response>): AsyncSequence<uint8[]> | null", "ResponseInit: constructor()",
         "ResponseInit: headers: Headers | null", "ResponseInit: status: int32 | null", "ResponseInit: statusText: string | null",
-        "class Blob implements ImplicitlyCopyable", "class File implements ImplicitlyCopyable", "class FormData implements ImplicitlyCopyable",
+        "class Blob implements ImplicitlyCopyable", "class File implements ImplicitlyCopyable", "class FormData implements Copyable",
         "class FormDataEntry", "class HeaderEntry", "class HeaderPair",
-        "class Headers implements ImplicitlyCopyable", "class Request implements ImplicitlyCopyable", "class RequestInit",
+        "class Headers implements Copyable", "class Request implements Copyable", "class RequestInit",
         "class Response", "class ResponseInit", "function fetch(input: Request): Task<Response>",
         "function fetch(input: Request, init: owned<RequestInit>): Task<Response>", "function fetch(input: URL): Task<Response>", "function fetch(input: URL, init: owned<RequestInit>): Task<Response>",
         "function fetch(input: string): Task<Response>", "function fetch(input: string, init: owned<RequestInit>): Task<Response>"
@@ -289,25 +268,18 @@
         "WritableStreamDefaultWriter: closed(): Task<void>", "WritableStreamDefaultWriter: constructor(handle: NativeWritableStreamDefaultWriter)", "WritableStreamDefaultWriter: desiredSize(): int64 | null",
         "WritableStreamDefaultWriter: ready(): Task<void>", "WritableStreamDefaultWriter: releaseLock(): void", "WritableStreamDefaultWriter: write(chunk: owned<uint8[]>): Task<void>",
         "WritableStreamSink: abort: ((reason: string) => Task<void>) | null", "WritableStreamSink: close: (() => Task<void>) | null", "WritableStreamSink: constructor()",
-        "WritableStreamSink: write: ((chunk: owned<uint8[]>, controller: WritableStreamDefaultController) => Task<void>) | null", "class CompressionStream implements ImplicitlyCopyable", "class DecompressionStream implements ImplicitlyCopyable",
-        "class PipeToOptions implements ImplicitlyCopyable", "class ReadableStream implements Copyable", "class ReadableStreamDefaultController implements ImplicitlyCopyable",
+        "WritableStreamSink: write: ((chunk: owned<uint8[]>, controller: WritableStreamDefaultController) => Task<void>) | null", "class CompressionStream implements Copyable", "class DecompressionStream implements Copyable",
+        "class PipeToOptions implements Copyable", "class ReadableStream implements Copyable", "class ReadableStreamDefaultController implements Copyable",
         "class ReadableStreamDefaultReader implements Copyable", "class ReadableStreamReadResult", "class ReadableStreamSource",
-        "class StreamStrategy implements ImplicitlyCopyable", "class TransformStream implements ImplicitlyCopyable", "class TransformStreamDefaultController implements ImplicitlyCopyable",
-        "class TransformStreamTransformer", "class WritableStream implements ImplicitlyCopyable", "class WritableStreamDefaultController implements ImplicitlyCopyable",
-        "class WritableStreamDefaultWriter implements ImplicitlyCopyable", "class WritableStreamSink"
+        "class StreamStrategy implements ImplicitlyCopyable", "class TransformStream implements Copyable", "class TransformStreamDefaultController implements Copyable",
+        "class TransformStreamTransformer", "class WritableStream implements Copyable", "class WritableStreamDefaultController implements Copyable",
+        "class WritableStreamDefaultWriter implements Copyable", "class WritableStreamSink"
     ]],
     ["text", [
         "TextDecoder: constructor()", "TextDecoder: constructor(label: string)", "TextDecoder: constructor(label: string, options: TextDecoderOptions)",
         "TextDecoder: decode(this: mut<TextDecoder>): string", "TextDecoder: decode(this: mut<TextDecoder>, input: Slice<uint8>): string", "TextDecoder: decode(this: mut<TextDecoder>, input: Slice<uint8>, options: TextDecodeOptions): string",
         "TextDecoder: readonly encoding: string", "TextDecoder: readonly fatal: boolean", "TextDecoder: readonly ignoreBOM: boolean",
         "class TextDecoder"
-    ]],
-    ["timers", [
-        "Timer: cancel(): void", "Timer: cancelled(): boolean", "Timer: constructor(handle: NativeTimer)",
-        "Timer: hasRef(): boolean", "Timer: ref(): void", "Timer: refresh(): void",
-        "Timer: unref(): void", "class Timer implements ImplicitlyCopyable", "function clearImmediate(timer: Timer | null): void",
-        "function clearInterval(timer: Timer | null): void", "function clearTimeout(timer: Timer | null): void", "function queueMicrotask(callback: owned<() => void>): void",
-        "function setImmediate(callback: owned<() => void>): Timer", "function setInterval(callback: owned<() => void>, milliseconds: uint32): Timer", "function setTimeout(callback: owned<() => void>, milliseconds: uint32): Timer"
     ]],
     ["websocket", [
         "WebSocket: bufferedAmount(): int64", "WebSocket: close(): void", "WebSocket: close(code: int32, reason: string): void",

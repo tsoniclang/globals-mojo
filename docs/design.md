@@ -27,6 +27,9 @@ grouped under the same names.
 | values | text | Encoding and byte conversions | — | [text](web/text.md) |
 | values | date | Calendar and time zone | — | [Date](web/date.md) |
 | values | url | Address and search parameter state | text, ICU | [URL](web/url.md) |
+| delivery | events | Event dispatch and subscriptions | abort, performance | [events](web/events.md) |
+| delivery | abort | Cancellation and linked signals | subscriptions, timers | [abort](web/abort.md) |
+| delivery | timers | Scheduled callback handles | runtime loop | [timers](web/timers.md) |
 | delivery | performance | Clock and timeline | — | [performance](web/performance.md) |
 | services | console | Output and groups | pipe | [console](web/console.md) |
 | exports | globals | Re-exports only | public modules except Intl | [entry](HLD.md) |
@@ -70,6 +73,8 @@ calling program code. Tsonic owns listener arguments and dispatch.
 | Linux source | Host interface |
 | --- | --- |
 | `console/pipe.mojo` | `pwritev2`, `RWF_NOSIGNAL`, errno, signal masks and `sigtimedwait` |
+| `subscriptions/report.mojo` | A failed listener scheduled on the current loop |
+| `timers/__init__.mojo` and `timers/handles.mojo` | Loop registration with the runtime timer token |
 | `console/__init__.mojo` | Error names, backtrace and monotonic clock |
 | `performance.mojo` | Process start from `/proc/self/stat`, `CLOCK_BOOTTIME` and `sysconf` |
 | `date.mojo` | glibc calendar, 64-bit time and real-time clock |
@@ -98,5 +103,7 @@ the temporary scope exception removed.
 
 The installed programs in `test/mojo` cover native results that a
 portable client cannot assume. `test/installed.mjs` builds and runs
-them with the same driver as the shared suite. They check results and
+them with the same driver as the shared suite. Where present a
+client's companion native file and call rules supply an independent
+host observation or an ordinary sleep on the same loop. They check results and
 errors independently of the shared declaration count.

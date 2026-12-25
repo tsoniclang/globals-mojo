@@ -1,11 +1,4 @@
 [
-    ["abort.ts", [
-        "AbortController: abort(this: mut<AbortController>): void", "AbortController: abort(this: mut<AbortController>, reason: string): void", "AbortController: constructor()",
-        "AbortController: readonly signal: AbortSignal", "AbortSignal: aborted(): boolean", "AbortSignal: constructor(handle: NativeAbortSignal)",
-        "AbortSignal: onAbort(this: mut<AbortSignal>, listener: owned<() => void>): EventSubscription", "AbortSignal: reason(): string | null", "AbortSignal: static abort(): AbortSignal",
-        "AbortSignal: static abort(reason: string): AbortSignal", "AbortSignal: static any(signals: Slice<AbortSignal>): AbortSignal", "AbortSignal: static timeout(milliseconds: uint32): AbortSignal",
-        "AbortSignal: throwIfAborted(): void"
-    ]],
     ["crypto.ts", [
         "CryptoKey: constructor(handle: NativeCryptoKey)", "CryptoKey: readonly algorithm: CryptoKeyAlgorithm", "CryptoKey: readonly extractable: boolean",
         "CryptoKey: readonly type: string", "CryptoKey: supply(target: mut<KeyInput>): void", "CryptoKey: usages(): string[]",
@@ -58,17 +51,6 @@
         "Date: toLocaleDateString(): string", "Date: toLocaleDateString(locales: string): string", "Date: toLocaleDateString(locales: string, options: DateTimeFormatOptions): string",
         "Date: toLocaleString(): string", "Date: toLocaleString(locales: string): string", "Date: toLocaleString(locales: string, options: DateTimeFormatOptions): string",
         "Date: toLocaleTimeString(): string", "Date: toLocaleTimeString(locales: string): string", "Date: toLocaleTimeString(locales: string, options: DateTimeFormatOptions): string"
-    ]],
-    ["events.ts", [
-        "AddEventListenerOptions: constructor()", "AddEventListenerOptions: once: boolean | null", "AddEventListenerOptions: signal: AbortSignal | null",
-        "Event: composedPath(): EventTarget[]", "Event: constructor(type: string)", "Event: constructor(type: string, init: EventInit)",
-        "Event: currentTarget(): EventTarget | null", "Event: defaultPrevented(): boolean", "Event: deliver(this: mut<Event>, delivery: Delivery): boolean",
-        "Event: preventDefault(this: mut<Event>): void", "Event: readonly bubbles: boolean", "Event: readonly cancelable: boolean",
-        "Event: readonly composed: boolean", "Event: readonly isTrusted: boolean", "Event: readonly timeStamp: float64",
-        "Event: readonly type: string", "Event: stopImmediatePropagation(this: mut<Event>): void", "Event: stopPropagation(this: mut<Event>): void",
-        "Event: target(): EventTarget | null", "EventInit: bubbles: boolean | null", "EventInit: cancelable: boolean | null",
-        "EventInit: composed: boolean | null", "EventInit: constructor()", "EventTarget: addEventListener(this: mut<EventTarget>, type: string, listener: owned<(event: mut<Event>) => void>): EventSubscription",
-        "EventTarget: addEventListener(this: mut<EventTarget>, type: string, listener: owned<(event: mut<Event>) => void>, options: AddEventListenerOptions): EventSubscription", "EventTarget: constructor()", "EventTarget: dispatchEvent(this: mut<EventTarget>, event: mut<Event>): boolean"
     ]],
     ["fetch.ts", [
         "function fetch(input: Request): Task<Response>", "function fetch(input: Request, init: owned<RequestInit>): Task<Response>", "function fetch(input: URL): Task<Response>",
@@ -300,9 +282,6 @@
         "WritableStreamDefaultWriter: ready(): Task<void>", "WritableStreamDefaultWriter: releaseLock(): void", "WritableStreamDefaultWriter: write(chunk: owned<uint8[]>): Task<void>",
         "WritableStreamSink: abort: ((reason: string) => Task<void>) | null", "WritableStreamSink: close: (() => Task<void>) | null", "WritableStreamSink: constructor()",
         "WritableStreamSink: write: ((chunk: owned<uint8[]>, controller: WritableStreamDefaultController) => Task<void>) | null"
-    ]],
-    ["subscriptions/handle.ts", [
-        "EventSubscription: close(this: mut<EventSubscription>): void", "EventSubscription: constructor(handle: SubscriptionHandle)", "EventSubscription: isClosed(): boolean"
     ]],
     ["text.ts", [
         "TextDecodeOptions: constructor()", "TextDecodeOptions: stream: boolean | null", "TextDecoder: constructor()",
