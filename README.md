@@ -1,8 +1,36 @@
 # globals-mojo
 
-This package supplies `js:globals` and `js:intl` for Tsonic on Linux x64
-with Mojo 1.3.0. With `globals-mojo` installed in the project's Mojo
-environment, put this program in `src/main.ts`.
+This package supplies `js:globals` and `js:intl` for Tsonic on Mojo.
+See the [implemented operations](docs/state.md) and [differences between
+targets](docs/differences.md).
+
+## Install and run a program
+
+Create `pixi.toml` in an empty directory. Replace `file:///path/to/channel`
+with the absolute URL of a channel containing the packages. This example
+uses Linux x64 with glibc 2.38 or later.
+
+```toml
+[workspace]
+name = "app"
+channels = ["file:///path/to/channel", "https://conda.modular.com/max", "conda-forge"]
+platforms = [{ subdir = "linux-64", glibc = "2.38" }]
+
+[dependencies]
+tsonic-mojo = "*"
+mojo = "==1.3.0"
+globals-mojo = "*"
+
+[tasks]
+build = "tsonic-mojo build && mojo build -I out/mojo --fp-mode contract=off -D TSONIC_BUILD out/mojo/start.mojo -o app"
+```
+
+```sh
+pixi install
+pixi run tsonic-mojo new
+```
+
+Replace `src/main.ts` with this program.
 
 ```ts
 import { Math, console } from "js:globals";
@@ -12,8 +40,15 @@ export function main(): void {
 }
 ```
 
-The program prints `Distance = 5`. See the [implemented operations](docs/state.md)
-and [differences between targets](docs/differences.md).
+Build the program and run it.
+
+```sh
+pixi run tsonic-mojo check
+pixi run build
+./app
+```
+
+The program prints `Distance = 5`.
 
 ## Tests
 
