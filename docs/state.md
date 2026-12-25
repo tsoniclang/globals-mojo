@@ -11,9 +11,9 @@ TextEncoder, byte and text helpers, and performance measurements. The
 checked scope covers 226 signatures and members of `js:globals`.
 
 The installed runner exercises the public entry point through the Mojo
-command. It builds 67 shared clients. Of these, 26 run and match their
+command. It builds 71 shared clients. Of these, 29 run and match their
 controls. The [pending list](../test/pending.json) names each of the
-other 41 clients and its exact unresolved operations. A failure for a
+other 42 clients and its exact unresolved operations. A failure for a
 different reason fails the run.
 
 The native suite checks output, closed pipes, math, dates, local time,

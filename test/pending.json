@@ -10,6 +10,7 @@
     ["crypto/keys.ts", {"module": "js:globals/crypto", "diagnostics": ["LINK03 crypto", "LINK03 AesKeyGenParams", "LINK03 AesKeyImportParams", "LINK03 AesGcmParams", "LINK03 TextDecoder"]}],
     ["crypto/public.ts", {"module": "js:globals/crypto", "diagnostics": ["LINK03 crypto", "LINK03 EcKeyGenParams", "LINK03 EcdsaParams", "LINK03 RsaHashedKeyGenParams", "LINK03 RsaPssParams", "LINK03 RsaOaepParams", "LINK03 Ed25519Params"]}],
     ["crypto/wrap.ts", {"module": "js:globals/crypto", "diagnostics": ["LINK03 crypto", "LINK03 AesKeyGenParams", "LINK03 AesKeyImportParams", "LINK03 AesKwParams"]}],
+    ["date/locales.ts", {"module": "js:intl", "diagnostics": ["FIELD04 toLocaleDateString", "FIELD04 toLocaleDateString", "FIELD04 toLocaleString", "FIELD04 toLocaleString", "FIELD04 toLocaleTimeString", "FIELD04 toLocaleTimeString"]}],
     ["events/dispatch.ts", {"module": "js:globals/events", "diagnostics": ["LINK03 Event", "LINK03 EventInit", "LINK03 EventTarget", "LINK03 AddEventListenerOptions"]}],
     ["events/listener-error.ts", {"module": "js:globals/events", "diagnostics": ["LINK03 Event", "LINK03 EventTarget"]}],
     ["events/signal.ts", {"module": "js:globals/events", "diagnostics": ["LINK03 Event", "LINK03 EventTarget", "LINK03 AbortController", "LINK03 AddEventListenerOptions"]}],
