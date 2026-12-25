@@ -17,7 +17,12 @@ reach the pointers or construct a formatter from a handle.
 
 `icu.mojo` opens `libicuuc` and, for internationalization, the matching
 `libicui18n`. The suffix on every function name comes from the selected
-major version. URL processing uses only the common library. Missing
+major version. Probe 99 down to 74. URL processing uses only the common
+library. Reuse its handle for Intl when matching data is present. If
+the data is unavailable search lower versions for a complete pair. A
+URL after Intl takes the common library from the selected pair. Check
+the versioned symbols before caching a library. A misnamed library
+reports its file and the missing symbol. Missing
 libraries fail at first use with one diagnostic naming the required
 libraries. One lazy thread state supplies the same native handle to each
 service on that thread. Unsupported data never silently selects English. Keep the

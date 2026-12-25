@@ -4,7 +4,7 @@ from ..text.cstring import copied
 
 
 def locale_text(uc: ICU, name: String, text: String) raises -> String:
-    var convert = uc.library.get_function[Int32](name + uc.suffix)
+    var convert = uc.library[].get_function[Int32](name + uc.suffix)
     var input = terminated(text)
     var status = Int32(0)
     var length = convert(input.as_bytes().unsafe_ptr(), Int(0), Int32(0), Pointer(to=status))
@@ -18,7 +18,7 @@ def locale_text(uc: ICU, name: String, text: String) raises -> String:
 
 
 def to_tag(uc: ICU, locale: String) raises -> String:
-    var convert = uc.library.get_function[Int32]("uloc_toLanguageTag" + uc.suffix)
+    var convert = uc.library[].get_function[Int32]("uloc_toLanguageTag" + uc.suffix)
     var input = terminated(locale)
     var status = Int32(0)
     var length = convert(input.as_bytes().unsafe_ptr(), Int(0), Int32(0), Int8(1), Pointer(to=status))
@@ -33,7 +33,7 @@ def to_tag(uc: ICU, locale: String) raises -> String:
 
 
 def to_id(uc: ICU, tag: String) raises -> String:
-    var read = uc.library.get_function[Int32]("uloc_forLanguageTag" + uc.suffix)
+    var read = uc.library[].get_function[Int32]("uloc_forLanguageTag" + uc.suffix)
     var input = terminated(tag)
     var count = bytes_for(tag)
     var parsed = Int32(0)
@@ -76,8 +76,8 @@ def canonical_list(uc: ICU, tags: Span[String, _]) raises -> List[String]:
 
 def select(uc: ICU, tags: Span[String, _]) raises -> String:
     var requested = canonical_list(uc, tags)
-    var available = uc.library.get_function[Int]("uloc_getAvailable" + uc.suffix)
-    var count = uc.library.get_function[Int32]("uloc_countAvailable" + uc.suffix)
+    var available = uc.library[].get_function[Int]("uloc_getAvailable" + uc.suffix)
+    var count = uc.library[].get_function[Int32]("uloc_countAvailable" + uc.suffix)
     var total = Int(count())
     for tag in requested:
         var locale = to_id(uc, tag)
@@ -89,7 +89,7 @@ def select(uc: ICU, tags: Span[String, _]) raises -> String:
                     raise invalid("Missing ICU locale")
                 if copied(address) == language:
                     return to_tag(uc, locale_text(uc, "uloc_getBaseName", locale))
-    var current = uc.library.get_function[Int]("uloc_getDefault" + uc.suffix)
+    var current = uc.library[].get_function[Int]("uloc_getDefault" + uc.suffix)
     var fallback = current()
     if not fallback:
         raise invalid("Missing default locale")
@@ -97,7 +97,7 @@ def select(uc: ICU, tags: Span[String, _]) raises -> String:
 
 
 def _build(uc: ICU, builder: Int) raises -> String:
-    var finish = uc.library.get_function[Int32]("ulocbld_buildLocaleID" + uc.suffix)
+    var finish = uc.library[].get_function[Int32]("ulocbld_buildLocaleID" + uc.suffix)
     var status = Int32(0)
     var len = finish(builder, Int(0), Int32(0), Pointer(to=status))
     var output = String()
@@ -113,18 +113,18 @@ def _set(uc: ICU, builder: Int, key: String, value: String) raises:
     if not value or "\0" in value:
         raise invalid("Invalid locale option")
     if key == "Language" or key == "Script" or key == "Region":
-        var set = uc.library.get_function[NoneType]("ulocbld_set" + key + uc.suffix)
+        var set = uc.library[].get_function[NoneType]("ulocbld_set" + key + uc.suffix)
         set(builder, value.as_bytes().unsafe_ptr(), bytes_for(value))
     else:
-        var put = uc.library.get_function[NoneType]("ulocbld_setUnicodeLocaleKeyword" + uc.suffix)
+        var put = uc.library[].get_function[NoneType]("ulocbld_setUnicodeLocaleKeyword" + uc.suffix)
         put(builder, key.as_bytes().unsafe_ptr(), bytes_for(key), value.as_bytes().unsafe_ptr(), bytes_for(value))
 
 
 def nativeOverride(state: NativeIntl, locale: String, key: String, value: String) raises -> String:
     ref uc = state.get().uc
-    var create = uc.library.get_function[Int]("ulocbld_open" + uc.suffix)
-    var close = uc.library.get_function[NoneType]("ulocbld_close" + uc.suffix)
-    var begin = uc.library.get_function[NoneType]("ulocbld_setLocale" + uc.suffix)
+    var create = uc.library[].get_function[Int]("ulocbld_open" + uc.suffix)
+    var close = uc.library[].get_function[NoneType]("ulocbld_close" + uc.suffix)
+    var begin = uc.library[].get_function[NoneType]("ulocbld_setLocale" + uc.suffix)
     var builder = create()
     if builder == 0:
         raise invalid("Locale option allocation")

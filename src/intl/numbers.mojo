@@ -7,7 +7,7 @@ from ..text.cstring import copied
 
 def nativeCurrencyDigits(service: NativeIntl, code: String) raises -> Int32:
     ref uc = service.get().uc
-    var digits = uc.library.get_function[Int32]("ucurr_getDefaultFractionDigits" + uc.suffix)
+    var digits = uc.library[].get_function[Int32]("ucurr_getDefaultFractionDigits" + uc.suffix)
     var name = utf16(uc, code)
     name.append(0)
     var status = Int32(0)

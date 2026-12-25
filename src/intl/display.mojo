@@ -19,7 +19,7 @@ struct _Names(Movable):
 
     def _close(self) raises:
         ref uc = self.service.get().uc
-        var close = uc.library.get_function[NoneType]("uldn_close" + uc.suffix)
+        var close = uc.library[].get_function[NoneType]("uldn_close" + uc.suffix)
         close(self.address)
 
 
@@ -33,8 +33,8 @@ struct NativeNames(ImplicitlyCopyable, Identifiable):
 
 def nativeNames(service: NativeIntl, locale: String, style: String, languageDisplay: String) raises -> NativeNames:
     ref uc = service.get().uc
-    var create = uc.library.get_function[Int]("uldn_openForContext" + uc.suffix)
-    _ = uc.library.get_function[NoneType]("uldn_close" + uc.suffix)
+    var create = uc.library[].get_function[Int]("uldn_openForContext" + uc.suffix)
+    _ = uc.library[].get_function[NoneType]("uldn_close" + uc.suffix)
     var tag = terminated(locale)
     var options = Array[Int32, 3](fill=0)
     options[0] = Int32(1 if languageDisplay == "dialect" else 0)
@@ -114,12 +114,12 @@ def _identifier(service: International, kind: String, code: String) raises -> St
 def _read(names: _Names, kind: String, id: String, mut output: List[UInt16], mut status: Int32) raises -> Int32:
     ref uc = names.service.get().uc
     if kind == "calendar" or kind == "currency":
-        var value = uc.library.get_function[Int32]("uldn_keyValueDisplayName" + uc.suffix)
+        var value = uc.library[].get_function[Int32]("uldn_keyValueDisplayName" + uc.suffix)
         var key = terminated(kind)
         return value(names.address, key.as_bytes().unsafe_ptr(), id.as_bytes().unsafe_ptr(),
                      output.unsafe_ptr(), Int32(len(output)), Pointer(to=status))
     var label = String("locale") if kind == "language" else kind.copy()
-    var read = uc.library.get_function[Int32]("uldn_" + label + "DisplayName" + uc.suffix)
+    var read = uc.library[].get_function[Int32]("uldn_" + label + "DisplayName" + uc.suffix)
     return read(names.address, id.as_bytes().unsafe_ptr(), output.unsafe_ptr(), Int32(len(output)), Pointer(to=status))
 
 

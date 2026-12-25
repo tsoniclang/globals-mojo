@@ -33,7 +33,7 @@ def _enumeration(service: International, key: String) raises -> Int:
         var collation = String("collation\0")
         result = collations(collation.as_bytes().unsafe_ptr(), Pointer(to=status))
     elif key == "currency":
-        var currencies = service.uc.library.get_function[Int]("ucurr_openISOCurrencies" + suffix)
+        var currencies = service.uc.library[].get_function[Int]("ucurr_openISOCurrencies" + suffix)
         result = currencies(Int32(0x7fffffff), Pointer(to=status))
     elif key == "numberingSystem":
         var systems = data.get_function[Int]("unumsys_openAvailableNames" + suffix)
@@ -68,7 +68,7 @@ def _item(service: International, key: String, value: String) raises -> Optional
     if key == "calendar" or key == "collation":
         if key == "collation" and (value == "search" or value == "standard"):
             return None
-        var convert = service.uc.library.get_function[Int]("uloc_toUnicodeLocaleType" + service.uc.suffix)
+        var convert = service.uc.library[].get_function[Int]("uloc_toUnicodeLocaleType" + service.uc.suffix)
         var label = terminated(key)
         var name = terminated(value)
         var address = convert(label.as_bytes().unsafe_ptr(), name.as_bytes().unsafe_ptr())
@@ -86,8 +86,8 @@ def _item(service: International, key: String, value: String) raises -> Optional
 def supported(service: International, key: String) raises -> List[String]:
     if key == "unit":
         return _units()
-    var close = service.uc.library.get_function[NoneType]("uenum_close" + service.uc.suffix)
-    var next = service.uc.library.get_function[Int]("uenum_next" + service.uc.suffix)
+    var close = service.uc.library[].get_function[NoneType]("uenum_close" + service.uc.suffix)
+    var next = service.uc.library[].get_function[Int]("uenum_next" + service.uc.suffix)
     var names = _enumeration(service, key)
     var result = List[String]()
     var seen = Set[String]()

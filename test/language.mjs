@@ -2,13 +2,12 @@
 //   node test/language.mjs
 // TSONIC_JS is the start file of tsonic-js. FORM_SOURCE is the folder of globals-js.
 import { execFileSync, spawnSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { root, taken } from "../scripts/take-form.mjs";
 import { groups } from "./language/groups.mjs";
 
 const compiler = resolve(process.env.TSONIC_JS ?? join(root, "..", "tsonic-js/dist/start.mjs"));
-const rule = count => ({ fails: true, reenters: false, thread: "program", requires: "nothing", inputs: Array(count).fill({}) });
 
 // The native files that the modules need on JavaScript. The URL parser uses the Node domain conversion.
 function natives(folder) {
@@ -21,11 +20,14 @@ function natives(folder) {
     }
     mkdirSync(join(folder, "intl"), { recursive: true });
     writeFileSync(join(folder, "intl/options.mjs"), taken("src/intl/options.mjs"));
+    writeFileSync(join(folder, "intl/icu.mjs"), "export function common() { return Intl; }\n");
+    for (const path of ["intl/icu.rules.json", "url/host.rules.json"]) {
+        copyFileSync(join(root, "src", path), join(folder, path));
+    }
     writeFileSync(join(folder, "url/host.mjs"), `import { domainToASCII, domainToUnicode } from "node:url";
-export function nativeDomainToAscii(domain) { return domainToASCII(domain) || null; }
-export function nativeDomainToUnicode(domain) { return domainToUnicode(domain) || null; }
+export function nativeDomainToAscii(service, domain) { return domainToASCII(domain) || null; }
+export function nativeDomainToUnicode(service, domain) { return domainToUnicode(domain) || null; }
 `);
-    writeFileSync(join(folder, "url/host.rules.json"), JSON.stringify({ nativeDomainToAscii: rule(1), nativeDomainToUnicode: rule(1) }));
 }
 
 function build(program) {

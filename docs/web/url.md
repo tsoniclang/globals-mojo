@@ -28,9 +28,8 @@ checks forbidden characters and whether to parse an IPv4 address.
 A name containing NUL cannot cross into the conversion library.
 
 `intl/icu.mojo` opens the common ICU library (`icu` from conda-forge or the
-system library) on first use. Try `libicuuc.so.78` down to
-`libicuuc.so.74` in order. The symbol suffix matches the selected major
-version. Keep the library loaded. A missing ICU library is an explicit
+system library) on first use. Reuse the [common library of the thread](intl.md#boundaries).
+The loader alone selects and checks its major version. Keep the library loaded. A missing ICU library is an explicit
 failure of a conversion that needs it. No work occurs on import. ICU 74
 and 78 can differ for newly assigned characters and changed mappings in
 their Unicode data. Use stable names from both versions in comparisons.

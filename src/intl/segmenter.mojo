@@ -21,10 +21,10 @@ def _segments(
     service: International, locale: String, mode: Int32, units: List[UInt16]
 ) raises -> NativeSegments:
     ref uc = service.uc
-    var open = uc.library.get_function[Int]("ubrk_open" + uc.suffix)
-    var close = uc.library.get_function[NoneType]("ubrk_close" + uc.suffix)
-    var advance = uc.library.get_function[Int32]("ubrk_next" + uc.suffix)
-    var rule = uc.library.get_function[Int32]("ubrk_getRuleStatus" + uc.suffix)
+    var open = uc.library[].get_function[Int]("ubrk_open" + uc.suffix)
+    var close = uc.library[].get_function[NoneType]("ubrk_close" + uc.suffix)
+    var advance = uc.library[].get_function[Int32]("ubrk_next" + uc.suffix)
+    var rule = uc.library[].get_function[Int32]("ubrk_getRuleStatus" + uc.suffix)
     var tag = terminated(locale)
     var status = Int32(0)
     var breaks = open(mode, tag.as_bytes().unsafe_ptr(), units.unsafe_ptr(), Int32(len(units)), Pointer(to=status))

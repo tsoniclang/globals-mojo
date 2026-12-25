@@ -1,4 +1,5 @@
-from src.intl.icu import Services, intl
+from std.ffi import OwnedDLHandle, RTLD
+from src.intl.icu import ICU, Services, common, intl
 from src.intl.lists import nativeList
 from src.intl.parts import nativePartsText
 from src.intl.numbers import nativeDecimal
@@ -9,8 +10,26 @@ def main() raises:
     var state = Services()
     var service = intl(state)
     ref uc = service.get().uc
+    if not (common(state) is uc):
+        raise Error("expected the selected Intl handle for URL")
+    var domains = Services()
+    var first = common(domains)
+    var second = intl(domains)
+    if first.major == uc.major and not (first is second.get().uc):
+        raise Error("Intl opened its own copy of the same common library")
+
+    var library = OwnedDLHandle(String("libicuuc.so.", uc.major), RTLD.NOW)
+    var accepted = False
+    try:
+        _ = ICU(library^, uc.major + 1)
+        accepted = True
+    except error:
+        if String("u_getVersion_", uc.major + 1) not in String(error):
+            raise error^
+    if accepted:
+        raise Error("accepted an ICU library under a wrong major version")
     var parts = Array[UInt8, 4](fill=0)
-    var read = uc.library.get_function[NoneType]("u_getVersion" + uc.suffix)
+    var read = uc.library[].get_function[NoneType]("u_getVersion" + uc.suffix)
     read(parts.unsafe_ptr())
     var version = String(Int(parts[0]), ".", Int(parts[1]))
     if parts[2] or parts[3]:

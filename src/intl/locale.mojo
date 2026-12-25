@@ -45,9 +45,9 @@ def nativeLikely(state: NativeIntl, locale: String, add: Bool) raises -> String:
 
 def nativeKeyword(state: NativeIntl, locale: String, key: String) raises -> Optional[String]:
     ref uc = state.get().uc
-    var create = uc.library.get_function[Int]("ulocale_openForLocaleID" + uc.suffix)
-    var close = uc.library.get_function[NoneType]("ulocale_close" + uc.suffix)
-    var read = uc.library.get_function[Int32]("ulocale_getUnicodeKeywordValue" + uc.suffix)
+    var create = uc.library[].get_function[Int]("ulocale_openForLocaleID" + uc.suffix)
+    var close = uc.library[].get_function[NoneType]("ulocale_close" + uc.suffix)
+    var read = uc.library[].get_function[Int32]("ulocale_getUnicodeKeywordValue" + uc.suffix)
     var status = Int32(0)
     var id = create(locale.as_bytes().unsafe_ptr(), bytes_for(locale), Pointer(to=status))
     checked(status, "Invalid locale ID")

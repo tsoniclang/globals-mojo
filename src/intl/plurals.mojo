@@ -55,9 +55,9 @@ def nativeSelectRange(handle: NativePlural, start: Float64, end: Float64) raises
 def nativePluralLocale(service: NativeIntl, locale: String) raises -> String:
     # ICU exposes the keys of the cardinal rule sets in its plurals resource bundle.
     ref uc = service.get().uc
-    var bundle = uc.library.get_function[Int]("ures_openDirect" + uc.suffix)
-    var child = uc.library.get_function[Int]("ures_getByKey" + uc.suffix)
-    var close = uc.library.get_function[NoneType]("ures_close" + uc.suffix)
+    var bundle = uc.library[].get_function[Int]("ures_openDirect" + uc.suffix)
+    var child = uc.library[].get_function[Int]("ures_getByKey" + uc.suffix)
+    var close = uc.library[].get_function[NoneType]("ures_close" + uc.suffix)
     var status = Int32(0)
     var name = String("plurals\0")
     var key = String("locales\0")
