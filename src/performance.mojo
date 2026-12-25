@@ -104,7 +104,7 @@ def _checked(timeline: Timeline, index: UInt32) raises -> Int:
     return Int(index)
 
 
-def nativeClear(mut timeline: Timeline, entryType: String, name: Optional[String]):
+def nativeClear(mut timeline: Timeline, entryType: String, var name: Optional[String]):
     var kept = List[_Entry]()
     for entry in timeline.entries:
         if entry.kind != entryType or (name and entry.name != name.value()):

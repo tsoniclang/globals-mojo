@@ -7,7 +7,7 @@ declare function nativeName(index: uint32): string;
 declare function nativeType(index: uint32): string;
 declare function nativeStart(index: uint32): float64;
 declare function nativeDuration(index: uint32): float64;
-declare function nativeClear(entryType: string, name: string | null): void;
+declare function nativeClear(entryType: string, name: owned<string | null>): void;
 
 export class PerformanceEntry implements ImplicitlyCopyable {
     readonly name: string;
