@@ -27,11 +27,11 @@ grouped under the same names.
 | values | text | Encoding and byte conversions | — | [text](web/text.md) |
 | values | date | Calendar and time zone | — | [Date](web/date.md) |
 | values | url | Address and search parameter state | text, ICU | [URL](web/url.md) |
-| delivery | events | Event dispatch and subscriptions | abort, performance | [events](web/events.md) |
+| delivery | events | Event dispatch, subscriptions and private task signals | abort, performance, runtime loop | [events](web/events.md) |
 | delivery | abort | Cancellation and linked signals | subscriptions, timers | [abort](web/abort.md) |
 | delivery | timers | Scheduled callback handles | runtime loop | [timers](web/timers.md) |
 | delivery | performance | Clock, timeline and observers | runtime loop, subscriptions, timers | [performance](web/performance.md) |
-| services | streams | Byte streams and transforms | subscriptions, abort, zlib, runtime loop | [streams](web/streams.md) |
+| services | streams | Byte streams and transforms | subscriptions, abort, events/wake, zlib | [streams](web/streams.md) |
 | services | fetch | HTTP requests, responses, body lifetime and form data | streams, text, abort, url, network | [fetch](web/fetch.md) |
 | services | crypto | Key ownership, Web Crypto operations and random bytes | OpenSSL, runtime loop | [crypto](web/crypto.md) |
 | services | console | Output and groups | pipe | [console](web/console.md) |
@@ -55,7 +55,8 @@ using the live inventory or executing a client from it.
 
 This package owns the URL algorithm, byte and text helpers, Linux
 `console/pipe.mojo`, `text/cstring.mojo`, `network/errors.mojo` and `intl/icu.mojo`. It also owns the [network layer](network/design.md).
-The node-mojo form consumes the private modules it uses. Shared source
+The private loop signal in `events/wake.mojo` serves stream and network
+waiters in both packages. The node-mojo form consumes the private modules it uses. Shared source
 fixes land here first. No process-global table bridges the packages.
 
 ## 5. Native files

@@ -24,6 +24,22 @@ owning loop after synchronous delivery. A pending failure at shutdown
 also escapes through the handler's end. Deliver each failure at most
 once. A successful dispatch never waits on this path.
 
+## Local signal
+
+The private module `src/events/wake.ts` declares NativeSignal,
+nativeSignal, nativeWait and nativeWake. `src/events/__init__.mojo`
+establishes the package. `src/events/wake.rules.json` and
+`src/events/wake.mojo` bind these names to one Signal of the program
+loop. The factory creates its token. Identity compares both slot and
+generation. A copy shares the same token. The single waiter takes the
+pending operation once. A wake schedules it on this loop, including a
+wake before attachment. No program code can run during registration
+or wake. None of these operations can fail under the single-waiter
+contract. The token cannot cross threads. Node uses this implementation
+with its own portable Wake class.
+
+## Tests
+
 Use all the shared event and subscription clients, including nested
 dispatch, cancellation while delivering, a signal already aborted,
 and closing a subscription twice. Check the later listener and the

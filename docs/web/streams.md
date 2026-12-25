@@ -12,7 +12,7 @@ files belong to `src/streams`.
 
 | Source | Responsibility |
 | --- | --- |
-| `wait` | A pending wake through the loop and lists of current waiters |
+| `wait` | Lists of current waiters on shared loop signals |
 | `model` | Shared queue strategies, pipe options, callback records and read result |
 | `read` | Readable states, queue, controller and reader |
 | `source` | Source callbacks and sequence production |
@@ -38,10 +38,10 @@ release the guard before invoking a callback, releasing an owner that
 might run a hook, or waiting. A waiter records one runtime `Signal` while
 still holding the guard. A pipe or tee can register the same signal on two
 waiter lists. Either change wakes the operation. Registration and removal
-never hold both list guards together. The private native file `wait.mojo`
-owns the three loop operations for both the global and Node libraries.
-The private `streams/wait` module exports the signal type, its three
-operations and `Waiters` for network tasks and Node's single wake.
+never hold both list guards together. Import the signal type and
+its three operations from [events/wake](events.md#local-signal).
+The private `streams/wait` module exports `Waiters` and `Monitor`.
+Network tasks use the same lists and signals.
 The `next` overload taking a signal registers that same signal on a
 waiter list so another task can wake it without acquiring the list.
 These names are internal to a provider.

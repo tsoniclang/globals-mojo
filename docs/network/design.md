@@ -107,7 +107,8 @@ shuts down the socket and cancels outstanding work. Never reuse an fd
 while an old task could still touch it. A failed connect, dropped accept
 or failed TLS initialization owns its partial state until it is released.
 
-Use the private `streams/wait` operations for suspension. Queue competing
+Use the private `events/wake` signal operations for suspension and
+`streams/wait` for waiting lists. Queue competing
 calls in arrival order. A successful, failed or cancelled operation removes
 its place and wakes its successor. An uncontended direction needs no
 pending signal. DNS and selector tasks signal their completion in a
