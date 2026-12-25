@@ -1,0 +1,59 @@
+# HTTP/1 messages
+
+`http.ts` owns message order on a [connection](design.md#interfaces).
+`headers.ts` and `framing.ts` are Tsonic modules. A parser consumes bytes
+incrementally and retains its current position. It never converts a body
+to text or rescans a growing prefix after each read. Unconsumed bytes
+stay with the connection. A read waits only for input needed by the parser
+or requested by the consumer. No native parser or callback is needed.
+
+## Start lines and fields
+
+Read a method token, request target and HTTP version for a request.
+Read the version, three-digit status and reason for a response. Require
+CRLF on every framing line, including an empty line. A CR at the split
+between reads waits for its LF. Reject bare LF, NUL, forbidden controls,
+invalid field names, whitespace before the colon and folded continuations.
+Strip only optional horizontal whitespace around a field value. Keep
+original order, spelling and repeats for the caller. A case-insensitive
+lookup for framing never rewrites that list. Account for bytes and
+field count incrementally against the caller's limits. Validate before
+writing the start line or any field. Never accept CR or LF in a value.
+
+## Framing
+
+1. Reject Transfer-Encoding together with Content-Length. Reject duplicate,
+   signed, empty, nondecimal or overflowing lengths and invalid transfer
+   coding order. A chunked coding is final and occurs once.
+2. Informational responses before the final response have no body.
+   HEAD responses, 204 and 304 have no body. A successful CONNECT or
+   accepted 101 leaves HTTP framing at the empty line. Hand over all
+   following bytes in order even when received in that same read.
+3. An exact length requires that many bytes. A missing length and transfer
+   coding gives an empty request. A response framed by connection close
+   cannot return its socket to a pool.
+4. Read an unsigned hexadecimal chunk length and any valid extension,
+   then the exact data and CRLF. Check overflow before advancing. Zero
+   starts trailers and their terminating empty line. Apply the same field
+   rules and reject fields that could change framing. Preserve repeated
+   trailers in order.
+5. A transport end inside any unfinished fixed header, chunk or body
+   is a failure. An aborted or malformed message leaves no reusable
+   connection. A completed body leaves the next response untouched.
+
+Serialize outgoing messages in order. Backpressure stops the body producer
+until the current bytes have been accepted. Never write a second response
+over a previous unfinished one. Enforce the promised length and emit one
+final chunk and trailer block when chunking. A dropped body must release
+the connection or finish draining it under the owning service's explicit
+reuse policy.
+
+## Tests
+
+For each fixture split the message at every byte offset, including zero
+and the end, and also deliver one byte at a time. Compare the same status,
+ordered fields, chunks joined to body bytes, trailers and read-ahead.
+Include a pipelined pair, informational responses and upgrades with
+bytes in the same segment. Repeat for malformed lengths, duplicate
+framing, bare LF, whitespace before a colon, folding, bad chunks and
+premature EOF. Verify no subsequent message is delivered after a failure.
