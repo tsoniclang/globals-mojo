@@ -2,6 +2,7 @@
 
 from std.ffi import external_call
 from .pipe import write_all
+from ..network.errors import failure
 
 
 struct ConsoleState(Defaultable, Movable):
@@ -18,11 +19,7 @@ struct ConsoleState(Defaultable, Movable):
 def _line(descriptor: Int32, text: String) raises:
     var code = write_all(descriptor, text.as_bytes(), True)
     if code:
-        var address = external_call["strerrorname_np", Int](code)
-        if address == 0:
-            raise Error("E", code, ": write")
-        var name = Pointer[UInt8, ImmUnsafeAnyOrigin](unsafe_from_address=address)
-        raise Error(String(unsafe_from_utf8_ptr=name), ": write")
+        raise failure("write", code)
 
 
 def _print(state: ConsoleState, descriptor: Int32, text: String) raises:
