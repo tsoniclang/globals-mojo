@@ -1,11 +1,11 @@
 // One operation owns one wait. The loop always resumes it on this thread.
-declare class NativeSignal implements ImplicitlyCopyable {
+export declare class NativeSignal implements ImplicitlyCopyable {
     private constructor();
 }
 
-declare function nativeSignal(): NativeSignal;
-declare function nativeWait(signal: NativeSignal): Task<void>;
-declare function nativeWake(signal: NativeSignal): void;
+export declare function nativeSignal(): NativeSignal;
+export declare function nativeWait(signal: NativeSignal): Task<void>;
+export declare function nativeWake(signal: NativeSignal): void;
 
 class Tickets {
     pending: NativeSignal[];
@@ -46,8 +46,9 @@ export class Waiters implements Copyable {
 
     constructor() { this.tickets = new Shared<Mutex<Tickets>>(new Mutex<Tickets>(new Tickets())); }
 
-    next(): Task<void> {
-        const signal = nativeSignal();
+    next(): Task<void> { return this.next(nativeSignal()); }
+
+    next(signal: NativeSignal): Task<void> {
         enter(this.tickets, signal);
         return waitFor(copy(this.tickets), null, signal);
     }
