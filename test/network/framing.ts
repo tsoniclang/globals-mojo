@@ -167,7 +167,11 @@ function limits(): void {
 }
 
 function payload(): void {
-    const head = answer(200, "OK", [], true);
+    const head = answer(200, "OK", [], true, false);
+    const omitted = answer(200, "OK", [new Header("Content-Length", "5")], false, false);
+    if (!text(omitted.head).contains("Content-Length: 5") || omitted.length !== null) throw new Error("HEAD");
+    const legacy = answer(200, "OK", [], true, true);
+    if (legacy.chunked || legacy.persistent || text(legacy.head).contains("chunked")) throw new Error("HTTP/1.0");
     let chunks = new Payload(head.chunked, head.length);
     const empty = chunks.piece([]);
     if (empty.count !== 0) throw new Error("unexpected terminator");

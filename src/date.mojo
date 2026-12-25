@@ -1,45 +1,21 @@
-# The clock and the local time of Date. The design is docs/web/date.md.
-
 from std.ffi import external_call
-
-
-@fieldwise_init
-struct Timespec(TrivialRegisterPassable):
-    var seconds: Int64
-    var nanoseconds: Int64
-
-
-@fieldwise_init
-struct CalendarTime(Copyable, Movable):
-    """`struct tm` of glibc."""
-
-    var seconds: Int32
-    var minutes: Int32
-    var hours: Int32
-    var day: Int32
-    var month: Int32
-    var year: Int32
-    var weekday: Int32
-    var yearday: Int32
-    var daylight: Int32
-    var offset: Int64
-    var zone: Int
-
-
-def _empty() -> CalendarTime:
-    return CalendarTime(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+from .text.clock import (
+    CalendarTime, empty, append_time, append_padded, append_weekday,
+    append_month, append_year, milliseconds_now, utc_text,
+)
 
 
 def nativeNow() -> Int64:
-    var time = Timespec(0, 0)
-    # CLOCK_REALTIME is 0. With this clock and a valid pointer the call cannot fail.
-    _ = external_call["clock_gettime", Int32](Int32(0), Pointer(to=time))
-    return time.seconds * 1000 + time.nanoseconds // 1_000_000
+    return milliseconds_now()
+
+
+def nativeToUTCString(milliseconds: Int64) -> String:
+    return utc_text(milliseconds)
 
 
 def _offset_at(seconds: Int64) -> Int64:
     var value = seconds
-    var parts = _empty()
+    var parts = empty()
     _ = external_call["localtime_r", Int](Pointer(to=value), Pointer(to=parts))
     return parts.offset
 
@@ -60,61 +36,14 @@ def nativeLocalInstant(localMilliseconds: Int64) -> Int64:
     return localMilliseconds - before * 1000
 
 
-def _append_padded(mut out: List[UInt8], value: Int64, width: Int):
-    var digits = Array[UInt8, 24](fill=0)
-    var count = 0
-    var rest = value
-    if rest == 0:
-        digits[0] = UInt8(0x30)
-        count = 1
-    else:
-        while rest > 0:
-            digits[count] = UInt8(48 + rest % 10)
-            rest //= 10
-            count += 1
-    while count < width:
-        digits[count] = UInt8(0x30)
-        count += 1
-    var at = count - 1
-    while at >= 0:
-        out.append(digits[at])
-        at -= 1
-
-
-def _append_year(mut out: List[UInt8], year: Int64):
-    if year < 0:
-        out.append(UInt8(0x2D))
-        _append_padded(out, -year, 4)
-    else:
-        _append_padded(out, year, 4)
-
-
-def _append_weekday(mut out: List[UInt8], day: Int32):
-    var at = Int(day) * 3
-    out.extend("SunMonTueWedThuFriSat".as_bytes()[at : at + 3])
-
-
-def _append_month(mut out: List[UInt8], month: Int32):
-    var at = Int(month) * 3
-    out.extend("JanFebMarAprMayJunJulAugSepOctNovDec".as_bytes()[at : at + 3])
-
-
 def _append_date(mut out: List[UInt8], parts: CalendarTime):
-    _append_weekday(out, parts.weekday)
+    append_weekday(out, parts.weekday)
     out.append(UInt8(0x20))
-    _append_month(out, parts.month)
+    append_month(out, parts.month)
     out.append(UInt8(0x20))
-    _append_padded(out, Int64(parts.day), 2)
+    append_padded(out, Int64(parts.day), 2)
     out.append(UInt8(0x20))
-    _append_year(out, Int64(parts.year) + 1900)
-
-
-def _append_time(mut out: List[UInt8], parts: CalendarTime):
-    _append_padded(out, Int64(parts.hours), 2)
-    out.append(UInt8(0x3A))
-    _append_padded(out, Int64(parts.minutes), 2)
-    out.append(UInt8(0x3A))
-    _append_padded(out, Int64(parts.seconds), 2)
+    append_year(out, Int64(parts.year) + 1900)
 
 
 def _append_zone(mut out: List[UInt8], parts: CalendarTime):
@@ -139,47 +68,29 @@ def _append_offset(mut out: List[UInt8], parts: CalendarTime):
         offset = -offset
     else:
         out.append(UInt8(0x2B))
-    _append_padded(out, offset // 3600, 2)
-    _append_padded(out, (offset % 3600) // 60, 2)
+    append_padded(out, offset // 3600, 2)
+    append_padded(out, (offset % 3600) // 60, 2)
     out.append(UInt8(0x20))
     out.append(UInt8(0x28))
     _append_zone(out, parts)
     out.append(UInt8(0x29))
 
 
-def nativeToUTCString(milliseconds: Int64) -> String:
-    var seconds = milliseconds // 1000
-    var parts = _empty()
-    _ = external_call["gmtime_r", Int](Pointer(to=seconds), Pointer(to=parts))
-    var out = List[UInt8](capacity=64)
-    _append_weekday(out, parts.weekday)
-    out.extend(", ".as_bytes())
-    _append_padded(out, Int64(parts.day), 2)
-    out.append(UInt8(0x20))
-    _append_month(out, parts.month)
-    out.append(UInt8(0x20))
-    _append_year(out, Int64(parts.year) + 1900)
-    out.append(UInt8(0x20))
-    _append_time(out, parts)
-    out.extend(" GMT".as_bytes())
-    return String(unsafe_from_utf8=out)
-
-
 def nativeToString(milliseconds: Int64) -> String:
     var seconds = milliseconds // 1000
-    var parts = _empty()
+    var parts = empty()
     _ = external_call["localtime_r", Int](Pointer(to=seconds), Pointer(to=parts))
     var out = List[UInt8](capacity=64)
     _append_date(out, parts)
     out.append(UInt8(0x20))
-    _append_time(out, parts)
+    append_time(out, parts)
     _append_offset(out, parts)
     return String(unsafe_from_utf8=out)
 
 
 def nativeToDateString(milliseconds: Int64) -> String:
     var seconds = milliseconds // 1000
-    var parts = _empty()
+    var parts = empty()
     _ = external_call["localtime_r", Int](Pointer(to=seconds), Pointer(to=parts))
     var out = List[UInt8](capacity=64)
     _append_date(out, parts)
@@ -188,9 +99,9 @@ def nativeToDateString(milliseconds: Int64) -> String:
 
 def nativeToTimeString(milliseconds: Int64) -> String:
     var seconds = milliseconds // 1000
-    var parts = _empty()
+    var parts = empty()
     _ = external_call["localtime_r", Int](Pointer(to=seconds), Pointer(to=parts))
     var out = List[UInt8](capacity=64)
-    _append_time(out, parts)
+    append_time(out, parts)
     _append_offset(out, parts)
     return String(unsafe_from_utf8=out)
