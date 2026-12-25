@@ -2,6 +2,7 @@
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { cryptoClient } from "./contract/interchange.mjs";
 import { core } from "./language/groups.mjs";
 import { root } from "../scripts/take-form.mjs";
 
@@ -24,7 +25,7 @@ const driver = resolve(process.env.TSONIC_DRIVER ?? join(root, "../tsonic-mojo/t
 const { runClient } = await import(pathToFileURL(driver));
 const cases = join(root, "test/mojo");
 const selected = process.argv.slice(2);
-const names = [...readdirSync(cases), "conversions.ts"].filter(file => file.endsWith(".ts") &&
+const names = [...readdirSync(cases), "conversions.ts", "interchange.ts"].filter(file => file.endsWith(".ts") &&
     (!selected.length || selected.includes(file.slice(0, -3))));
 if (!names.length) throw new Error("No installed clients selected");
 mkdirSync(join(root, ".temp"), { recursive: true });
@@ -33,7 +34,9 @@ for (const name of names) {
     try {
         mkdirSync(join(folder, "src"));
         const source = join(folder, "src/main.ts");
-        if (name === "conversions.ts") writeFileSync(source, core.program);
+        const exchange = name === "interchange.ts" ? await cryptoClient() : undefined;
+        if (exchange) writeFileSync(source, exchange.source);
+        else if (name === "conversions.ts") writeFileSync(source, core.program);
         else copyFileSync(join(cases, name), source);
         const stem = name.slice(0, -3);
         if (existsSync(join(cases, stem + ".mojo"))) {
@@ -43,6 +46,11 @@ for (const name of names) {
             }
         }
         const { ok, code, errors, output } = await runClient(folder, root);
+        if (exchange) {
+            if (!ok || code !== 0 || errors) throw new Error(`Interchange failed with exit ${code}\n${errors}`);
+            await exchange.check(output);
+            continue;
+        }
         const control = join(cases, stem + ".out");
         let expected = existsSync(control) ? readFileSync(control, "utf8") : "";
         if (stem === "conversions") expected = core.inputs.map(core.expected).join("\n") + "\n";

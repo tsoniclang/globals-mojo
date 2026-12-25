@@ -1,10 +1,15 @@
 {
   "source": "globals-js",
-  "commit": "63770c9b326662e331981d9cb832c274a175b96a",
+  "commit": "bbdd0bfbe4f6dfbbc1a29b638eee5713893353db",
   "files": [
     "docs/differences.md",
     "src/clone.ts",
     "src/console.ts",
+    "src/crypto/handles.rules.json",
+    "src/crypto/handles.ts",
+    "src/crypto/model.ts",
+    "src/crypto/operations.ts",
+    "src/crypto/validation.ts",
     "src/date/calendar.ts",
     "src/date/iso.ts",
     "src/date/local.ts",

@@ -33,6 +33,7 @@ grouped under the same names.
 | delivery | performance | Clock and timeline | — | [performance](web/performance.md) |
 | services | streams | Byte streams and transforms | subscriptions, abort, zlib, runtime loop | [streams](web/streams.md) |
 | services | fetch | HTTP requests, responses, body lifetime and form data | streams, text, abort, url, network | [fetch](web/fetch.md) |
+| services | crypto | Key ownership, Web Crypto operations and random bytes | OpenSSL, runtime loop | [crypto](web/crypto.md) |
 | services | console | Output and groups | pipe | [console](web/console.md) |
 | exports | globals | Re-exports only | public modules except Intl | [entry](HLD.md) |
 
@@ -75,6 +76,7 @@ calling program code. Tsonic owns listener arguments and dispatch.
 | Linux source | Host interface |
 | --- | --- |
 | `text/base64.mojo` | Base64 for Latin-1 text, JWK and Node buffers |
+| `crypto/` | OpenSSL 3 EVP operations, RAND_bytes and secret buffer disposal |
 | `network/openssl.mojo` | Independent lazy opens of OpenSSL 3 libcrypto and libssl, thread-local errors |
 | `text/cstring.mojo` | Copies of terminated C strings and bounded byte buffers |
 | `network/errors.mojo` | Thread-local errno, `strerrorname_np` and `strerror` |

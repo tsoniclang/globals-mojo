@@ -25,3 +25,12 @@ export { CompressionStream, DecompressionStream } from "./streams";
 export { Headers, Blob, File, FormData, HeaderEntry, HeaderPair, FormDataEntry, RequestInit, ResponseInit } from "./fetch";
 export { Response } from "./fetch";
 export { Request } from "./fetch";
+export {
+    crypto, CryptoKeyAlgorithm, CryptoKey, CryptoKeyPair, Jwk,
+    AesKeyGenParams, AesKeyImportParams, AesCbcParams, AesCtrParams, AesGcmParams, AesKwParams,
+    HmacParams, HmacImportParams, HmacKeyGenParams,
+    RsaHashedKeyGenParams, RsaHashedImportParams, RsaPssParams, RsaOaepParams,
+    EcKeyGenParams, EcKeyImportParams, EcdsaParams, EcdhKeyDeriveParams,
+    HkdfParams, Pbkdf2Params, Ed25519Params, X25519Params, X25519KeyDeriveParams, SubtleCrypto
+} from "./crypto";
+export type { ImportKeyAlgorithm } from "./crypto";
