@@ -90,47 +90,13 @@ def _append_year(mut out: List[UInt8], year: Int64):
 
 
 def _append_weekday(mut out: List[UInt8], day: Int32):
-    if day == 0:
-        out.extend("Sun".as_bytes())
-    elif day == 1:
-        out.extend("Mon".as_bytes())
-    elif day == 2:
-        out.extend("Tue".as_bytes())
-    elif day == 3:
-        out.extend("Wed".as_bytes())
-    elif day == 4:
-        out.extend("Thu".as_bytes())
-    elif day == 5:
-        out.extend("Fri".as_bytes())
-    elif day == 6:
-        out.extend("Sat".as_bytes())
+    var at = Int(day) * 3
+    out.extend("SunMonTueWedThuFriSat".as_bytes()[at : at + 3])
 
 
 def _append_month(mut out: List[UInt8], month: Int32):
-    if month == 0:
-        out.extend("Jan".as_bytes())
-    elif month == 1:
-        out.extend("Feb".as_bytes())
-    elif month == 2:
-        out.extend("Mar".as_bytes())
-    elif month == 3:
-        out.extend("Apr".as_bytes())
-    elif month == 4:
-        out.extend("May".as_bytes())
-    elif month == 5:
-        out.extend("Jun".as_bytes())
-    elif month == 6:
-        out.extend("Jul".as_bytes())
-    elif month == 7:
-        out.extend("Aug".as_bytes())
-    elif month == 8:
-        out.extend("Sep".as_bytes())
-    elif month == 9:
-        out.extend("Oct".as_bytes())
-    elif month == 10:
-        out.extend("Nov".as_bytes())
-    elif month == 11:
-        out.extend("Dec".as_bytes())
+    var at = Int(month) * 3
+    out.extend("JanFebMarAprMayJunJulAugSepOctNovDec".as_bytes()[at : at + 3])
 
 
 def _append_date(mut out: List[UInt8], parts: CalendarTime):
