@@ -30,7 +30,7 @@ valid Linux clock id and writes to a local timespec.
 
 ## Output
 
-`src/console/pipe.mojo` owns the Linux write operation, also copied by node-mojo.
+`src/system/write.mojo` owns the Linux write operation, also copied by node-mojo.
 Read errno and report a system failure through `src/system/errno.mojo`.
 Every non-socket cursor write uses `pwritev2` with offset −1 and `RWF_NOSIGNAL`
 (0x100). Linux [6.18 defines the flag](https://github.com/torvalds/linux/blob/v6.18/include/uapi/linux/fs.h#L400-L406)
@@ -93,4 +93,3 @@ costs more than an ordinary write on both destinations.
 - `src/console.rules.json`
 - `src/console.ts`
 - `src/console/__init__.mojo`
-- `src/console/pipe.mojo`

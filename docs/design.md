@@ -27,7 +27,7 @@ to this target and the source copier have their own rows.
 | values | intl | Locale selection, calendars, presentation and segmentation | text | `src`, `src/intl` | `src/intl.ts` | `docs/web/intl.md` | `contract/cases/intl` |
 | values | date | Calendar and time zone | intl | `src`, `src/date` | `src/date.ts` | `docs/web/date.md` | `contract/cases/date` |
 | values | url | Address and search parameter state | intl, text | `src`, `src/url` | `src/url.ts` | `docs/web/url.md` | `contract/cases/url` |
-| values | system | Thread error number and Linux error text | text | `src/system` | — | `docs/design.md` | `test/native` |
+| values | system | Linux error text and descriptor writes | text | `src/system` | — | `docs/design.md` | `test/native` |
 | values | package | Native package initializer | — | `src` | — | `docs/design.md` | `test/support` |
 | delivery | events | Event dispatch, subscriptions and private task signals | abort, performance, subscriptions | `src`, `src/events` | `src/events.ts` | `docs/web/events.md` | `contract/cases/events` |
 | delivery | abort | Cancellation and linked signals | subscriptions, timers | `src`, `src/abort` | `src/abort.ts` | `docs/web/abort.md` | `contract/cases/abort` |
@@ -44,7 +44,7 @@ to this target and the source copier have their own rows.
 | tests | contract | Reference controls for Crypto and Intl | — | `test/contract` | — | `docs/design.md` | `test/contract` |
 | tests | language | Portable checks and generated input | form | `test/language` | — | `docs/design.md` | `test/language` |
 | tests | support | Test runners | contract, form, language, peers | `test/support` | — | `docs/design.md` | `test/support` |
-| tests | native | Native controls | console, date, fetch, intl, math, network, number, performance, streams, text, url, websocket | `test/native` | — | `docs/design.md` | `test/native` |
+| tests | native | Native controls | console, date, fetch, intl, math, network, number, performance, streams, system, text, url, websocket | `test/native` | — | `docs/design.md` | `test/native` |
 | tests | mojo | Installed clients | — | `test/mojo`, `test/mojo/icu` | — | `docs/design.md` | `test/mojo` |
 | tests | peers | Network peers and exchanges | form, network | `test/network` | — | `docs/design.md` | `test/network` |
 | tests | form | Copy from the pinned source | — | `scripts` | — | `docs/design.md` | `test/support` |
@@ -109,7 +109,7 @@ using the live inventory or executing a client from it.
 ## 4. Shared platform operations
 
 This package owns the URL algorithm, byte and text helpers, Linux
-`console/pipe.mojo`, `text/cstring.mojo`, `system/errno.mojo` and `intl/icu.mojo`. It also owns the [network layer](network/design.md).
+`system/write.mojo`, `text/cstring.mojo`, `system/errno.mojo` and `intl/icu.mojo`. It also owns the [network layer](network/design.md).
 The private loop signal in `events/wake.mojo` serves stream and network
 waiters in both packages. The node-mojo form consumes the private modules it uses. Shared source
 fixes land here first. No process-global table bridges the packages.
@@ -142,7 +142,7 @@ calling program code. Tsonic owns listener arguments and dispatch.
 | `network/openssl.mojo` | Lazy OpenSSL 3 initialization before crypto or TLS, thread-local errors |
 | `text/cstring.mojo` | Copies of terminated C strings and bounded byte buffers |
 | `system/errno.mojo` | Thread-local errno, `strerrorname_np` and `strerror` |
-| `console/pipe.mojo` | `pwritev2`, `RWF_NOSIGNAL`, signal masks and `sigtimedwait` |
+| `system/write.mojo` | `pwritev2`, `RWF_NOSIGNAL`, signal masks and `sigtimedwait` |
 | `subscriptions/report.mojo` | A failed listener scheduled on the current loop |
 | `timers/__init__.mojo` and `timers/handles.mojo` | Loop registration with the runtime timer token |
 | `console/__init__.mojo` | Backtrace and monotonic clock |
@@ -188,6 +188,7 @@ errors independently of the shared declaration count.
 
 - `src/system/__init__.mojo`
 - `src/system/errno.mojo`
+- `src/system/write.mojo`
 
 ### Files of package
 
