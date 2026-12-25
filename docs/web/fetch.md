@@ -21,7 +21,7 @@ The public entry is `fetch.ts`. These files belong to `src/fetch`.
 | body | The shared body state, one consumer or two new branches on clone |
 | client | Exchanges, redirects, response lifetime and integrity checking |
 | content | Decode content codings and verify integrity with Web Crypto |
-| pool | Per-thread idle pairs, eviction, expiry and checkout |
+| pool | Per-thread Fetch settings for the shared idle store |
 | data | Media type and payload of a data URL |
 | request | URL and settings, default headers, signal and request body |
 | response | Status, headers and response body |
@@ -127,6 +127,10 @@ returning a new unread response over the decoded bytes.
 
 ### Reuse after a complete response
 
+`fetch/pool.mojo` holds one [idle store](../network/design.md#idle-transports)
+per thread. Its getter returns a reference to this state on the program
+thread without any fallible operation, callback or external access.
+`fetch/pool.ts` passes it to the shared checkout and store operations.
 Each thread owns a bounded set of idle socket and optional TLS session
 pairs keyed by scheme, host and port. Admit a pair only on normal
 completion if `Body.reusable()` is true. Remove the most recent pair

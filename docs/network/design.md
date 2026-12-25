@@ -22,6 +22,8 @@ Neither package uses the other at run time.
 | `body.ts` | Consumption, trailers, upgrade and eligibility for keep-alive |
 | `write.ts` | Outgoing HTTP/1 head and body framing |
 | `headers.ts` | Request and response lines, headers and trailers |
+| `token.ts` | ASCII token predicate for the two providers and node-js |
+| `pool.ts`, `pool.mojo`, `pool.rules.json` | Idle pairs, limits, expiry and handoff |
 | `framing.ts` | Content length, chunks and end of body |
 | `__init__.mojo` | Native package boundary |
 
@@ -81,6 +83,29 @@ and handoff on this thread. Store the idle pair on this thread.
 a fresh local reader and writer without a handshake. Check for stale
 input again before sending the next request. End a stale connection
 without consuming or echoing that input.
+
+`network/pool` owns that handoff for both Fetch and HTTP agents.
+Each `NativePool` identifies one store of idle socket and optional TLS
+session pairs on its loop. `NativeIdle` identifies the socket in one
+pair. Both handles are implicitly copyable and cannot cross threads.
+Storage operations inspect or transfer these references, cancel waits
+and close discarded descriptors through the infallible socket close
+operation. They do not load a library, invoke application code or fail.
+No operation retains a borrowed key. The caller supplies the key for
+an equivalent peer and policy. Check it by exact equality. No other
+store can supply the next pair, even with the same key.
+
+Creation fixes the maximum per key, maximum overall, expiry interval,
+checkout order and eviction rule. Store entries in arrival order, so
+the oldest also expires first. On checkout and admission remove expired
+pairs before counting. Fetch takes the newest and evicts the oldest.
+An HTTP agent selects newest or oldest and closes an arriving socket
+that exceeds its idle limit. Zero lifetime disables expiry. Otherwise
+use one loop timer for the oldest deadline in the store. Shutdown clears
+the remaining entries. Clearing a live pool does not invalidate its
+configuration. Keep active connections and queues out of this store.
+The native test `test/native/test_pool.mojo` checks both policies, key
+isolation, both limits, expiry, explicit clear and loop shutdown.
 
 ## HTTP clients
 

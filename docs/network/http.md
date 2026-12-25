@@ -18,7 +18,9 @@ between reads waits for its LF. Reject bare LF, NUL, forbidden controls,
 invalid field names, whitespace before the colon and folded continuations.
 The wire maps field bytes to characters one-to-one, including bytes
 above 127. Reject an output character above 255. Share the ASCII token
-predicate and trimming of optional horizontal whitespace with Fetch.
+predicate in `network/token.ts` with Fetch, WebSocket and both Node
+providers. `headers.ts` re-exports it and owns trimming of optional
+horizontal whitespace.
 Strip only optional horizontal whitespace around a field value. Keep
 original order, spelling and repeats for the caller. A case-insensitive
 lookup for framing never rewrites that list. Account for bytes and
@@ -68,7 +70,14 @@ the message. Validate the same field grammar before output.
    connection. A completed body leaves the next response untouched.
 
 Serialize outgoing messages in order. Backpressure stops the body producer
-until the current bytes have been accepted. Never write a second response
+until the current bytes have been accepted. `write.ts` owns a single
+`Payload` for the remaining byte count, chunk framing and final
+trailer block. Fetch uses it in the upload loop. Node advances the
+same state on each explicit write or end. Reject a trailer that
+changes framing. Only chunked output can emit trailers. An empty piece
+cannot terminate a chunked body. Test exact, excessive and incomplete
+lengths and parse the emitted trailer bytes through the shared decoder.
+Never write a second response
 over a previous unfinished one. Enforce the promised length and emit one
 final chunk and trailer block when chunking. A dropped body must release
 the connection or finish draining it under the owning service's explicit
