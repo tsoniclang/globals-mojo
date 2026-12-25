@@ -1,9 +1,9 @@
-// Builds each program of test/native against the native files in src, runs it and compares its output.
+// Builds each program of test/native and test/network against the native files in src, runs it and compares its output.
 //   node test/native.mjs [NAME…]
 // MOJO is the command of Mojo 1.3.0. FORM_SOURCE is the folder of globals-js. Each build and run has a memory limit.
 import { execFile } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { join } from "node:path";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import { domainToASCII, domainToUnicode } from "node:url";
 import { numbers } from "./language/numbers.mjs";
 import { root, taken } from "../scripts/take-form.mjs";
@@ -57,6 +57,7 @@ const programs = {
     number: [{ args: numbers, expected: "" }],
     pipe: [{ expected: "" }],
     openssl: [{ expected: "" }],
+    socket: [{ expected: "" }],
     console: [{ expected: recorded("console/lines.out"), errors: "error: hidden\n" }],
     math: [{ expected: "" }],
     date: [{ expected: "after 2026: True\nadvances: True\n" }],
@@ -72,7 +73,8 @@ function run(program, inputs, environment = {}) {
 
 async function check(name, folder) {
     const binary = join(folder, name);
-    const built = await run(launcher, [...prefix, mojo, "build", "-I", root, join(root, "test/native", `test_${name}.mojo`), "-o", binary]);
+    const source = name === "socket" ? join(root, "test/network/socket.mojo") : join(root, "test/native", `test_${name}.mojo`);
+    const built = await run(launcher, [...prefix, mojo, "build", "-I", root, "-I", folder, source, "-o", binary]);
     if (!built.ok) return built.output + built.errors;
     const wrong = [];
     for (const { zone, expected, errors, args = [] } of programs[name]) {
@@ -87,6 +89,16 @@ async function check(name, folder) {
 const names = Object.keys(programs).filter(name => process.argv.length < 3 || process.argv.includes(name));
 mkdirSync(join(root, ".temp"), { recursive: true });
 const folder = mkdtempSync(join(root, ".temp/native-")), failed = [];
+if (names.includes("socket")) {
+    const driver = resolve(process.env.TSONIC_DRIVER ?? join(root, "../tsonic-mojo/test/support/client.mjs"));
+    const runtime = resolve(dirname(driver), "../../dist/mojo/tsonic_runtime");
+    const target = join(folder, "tsonic_runtime");
+    mkdirSync(target);
+    writeFileSync(join(target, "__init__.mojo"), "");
+    for (const file of readdirSync(runtime)) {
+        if (file.endsWith(".mojo") && file !== "__init__.mojo") symlinkSync(join(runtime, file), join(target, file));
+    }
+}
 let next = 0;
 // Two builds at a time: other work uses this computer.
 await Promise.all(Array.from({ length: 2 }, async () => {
