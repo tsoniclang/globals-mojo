@@ -109,7 +109,7 @@ tries checkout for its key. If it must create a transport, `makeRoom`
 leaves space for its active and reserved slots, expiring the oldest
 idle pairs first. This avoids both exceeding the limit and blocking a
 different host forever behind an idle socket.
-The native test `test/native/test_pool.mojo` checks both policies, key
+The native test `test/native/pool.mojo` checks both policies, key
 isolation, both limits, expiry, explicit clear and loop shutdown.
 
 ## HTTP clients
@@ -241,7 +241,7 @@ the same thread to take its first error code and empty the queue. TLS
 classifies its return with SSL_get_error first. Never include a native
 decryption error in the public failure.
 
-`test/native/test_openssl.mojo` checks the lazy load order, version,
+`test/native/openssl.mojo` checks the lazy load order, version,
 reuse, symbol errors and the empty queue following an error.
 The installed shutdown client starts a derivation or key generation
 and returns with the task unawaited. Repeat each exit one hundred times
@@ -267,3 +267,33 @@ client `test/network/framing.ts` checks every byte boundary of HTTP/1
 messages without relying on segmentation by the kernel. The installed
 `test/network/exchange.ts` with its companion module for the arguments
 runs against the local servers of `test/network/exchange.mjs`.
+
+### Files of network
+
+- `src/network/__init__.mojo`
+- `src/network/address.mojo`
+- `src/network/address.rules.json`
+- `src/network/address.ts`
+- `src/network/body.ts`
+- `src/network/connection.ts`
+- `src/network/context.mojo`
+- `src/network/context.rules.json`
+- `src/network/context.ts`
+- `src/network/errors.mojo`
+- `src/network/framing.ts`
+- `src/network/headers.ts`
+- `src/network/http.ts`
+- `src/network/openssl.mojo`
+- `src/network/pool.mojo`
+- `src/network/pool.rules.json`
+- `src/network/pool.ts`
+- `src/network/selection.mojo`
+- `src/network/socket.mojo`
+- `src/network/socket.rules.json`
+- `src/network/socket.ts`
+- `src/network/tls.mojo`
+- `src/network/tls.rules.json`
+- `src/network/tls.ts`
+- `src/network/token.ts`
+- `src/network/turns.ts`
+- `src/network/write.ts`

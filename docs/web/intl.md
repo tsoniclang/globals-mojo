@@ -87,3 +87,52 @@ non-BMP characters and combining sequences. For a direct comparison
 with Node, print both ICU versions and compare locale text only if they
 match. Retain the common checks on structure, order and established
 examples with every version.
+
+### Files of intl
+
+- `src/intl.ts`
+- `src/intl/__init__.mojo`
+- `src/intl/collator.mojo`
+- `src/intl/collator.rules.json`
+- `src/intl/collator.ts`
+- `src/intl/dates.mojo`
+- `src/intl/dates.rules.json`
+- `src/intl/dates.ts`
+- `src/intl/digits.ts`
+- `src/intl/display.mojo`
+- `src/intl/display.rules.json`
+- `src/intl/display.ts`
+- `src/intl/durations.ts`
+- `src/intl/elapsed.ts`
+- `src/intl/icu.mojo`
+- `src/intl/icu.rules.json`
+- `src/intl/icu.ts`
+- `src/intl/lists.mojo`
+- `src/intl/lists.rules.json`
+- `src/intl/lists.ts`
+- `src/intl/locale.mojo`
+- `src/intl/locale.rules.json`
+- `src/intl/locale.ts`
+- `src/intl/numbers.mojo`
+- `src/intl/numbers.rules.json`
+- `src/intl/numbers.ts`
+- `src/intl/options.ts`
+- `src/intl/parts.mojo`
+- `src/intl/parts.rules.json`
+- `src/intl/parts.ts`
+- `src/intl/patterns.mojo`
+- `src/intl/plurals.mojo`
+- `src/intl/plurals.rules.json`
+- `src/intl/plurals.ts`
+- `src/intl/relative.mojo`
+- `src/intl/relative.rules.json`
+- `src/intl/relative.ts`
+- `src/intl/segmenter.mojo`
+- `src/intl/segmenter.rules.json`
+- `src/intl/segmenter.ts`
+- `src/intl/tags.mojo`
+- `src/intl/tags.rules.json`
+- `src/intl/tags.ts`
+- `src/intl/values.mojo`
+- `src/intl/values.rules.json`
+- `src/intl/values.ts`

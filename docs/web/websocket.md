@@ -72,3 +72,17 @@ refused handshakes, split text, interleaved control frames, invalid frames,
 message limits, masked replies, blocked output, a peer closing before
 the reply, the latest pong and peak memory for one million tiny fragments. Check the native
 frame against a direct byte loop, including the length boundaries.
+
+### Files of websocket
+
+- `src/websocket.ts`
+- `src/websocket/__init__.mojo`
+- `src/websocket/events.ts`
+- `src/websocket/frames.mojo`
+- `src/websocket/frames.rules.json`
+- `src/websocket/frames.ts`
+- `src/websocket/lifetime.mojo`
+- `src/websocket/lifetime.rules.json`
+- `src/websocket/lifetime.ts`
+- `src/websocket/socket.ts`
+- `src/websocket/transport.ts`

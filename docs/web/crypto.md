@@ -49,3 +49,37 @@ Run all common crypto clients. Test known answers for digest, MAC, key
 derivation and encryption. Check imports, exports, encryption, signatures
 and key agreement against Node in each direction. Include rejected
 usages, non-extractable keys, incompatible keys and malformed encodings.
+
+### Files of crypto
+
+- `src/crypto.ts`
+- `src/crypto/__init__.mojo`
+- `src/crypto/bytes.mojo`
+- `src/crypto/bytes.rules.json`
+- `src/crypto/bytes.ts`
+- `src/crypto/cipher.mojo`
+- `src/crypto/cipher.rules.json`
+- `src/crypto/cipher.ts`
+- `src/crypto/derive.mojo`
+- `src/crypto/derive.rules.json`
+- `src/crypto/derive.ts`
+- `src/crypto/fields.mojo`
+- `src/crypto/fields.rules.json`
+- `src/crypto/fields.ts`
+- `src/crypto/handles.mojo`
+- `src/crypto/handles.rules.json`
+- `src/crypto/handles.ts`
+- `src/crypto/jwk.ts`
+- `src/crypto/keys.mojo`
+- `src/crypto/keys.rules.json`
+- `src/crypto/keys.ts`
+- `src/crypto/material.mojo`
+- `src/crypto/model.ts`
+- `src/crypto/oaep.mojo`
+- `src/crypto/operations.ts`
+- `src/crypto/pkey.mojo`
+- `src/crypto/signature.mojo`
+- `src/crypto/signature.rules.json`
+- `src/crypto/signature.ts`
+- `src/crypto/usages.ts`
+- `src/crypto/validation.ts`

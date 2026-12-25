@@ -87,3 +87,10 @@ nanoseconds per line include startup and pipe or regular file delivery.
 
 The flag adds 32 ns per pipe line in this run. The masked fallback
 costs more than an ordinary write on both destinations.
+
+### Files of console
+
+- `src/console.rules.json`
+- `src/console.ts`
+- `src/console/__init__.mojo`
+- `src/console/pipe.mojo`

@@ -12,37 +12,89 @@ as its counterpart on JavaScript.
 
 ## 2. Module map
 
-Each row owns one decision. Paths below are relative to `src`. Each
-entry has its public type and value declarations in a `.ts` file.
-The installed programs are in `contract/cases` in the reference checkout,
-grouped under the same names.
+Each row names a module and the modules it may import. Installed
+contract clients are in the pinned globals-js checkout. Tests specific
+to this target and the source copier have their own rows.
 
-| Layer | Module | Owns | May import | Part |
-| --- | --- | --- | --- | --- |
-| values | number | Whole numeric inputs and predicates | — | [number](web/number.md) |
-| values | base64 | Latin-1 and Base64 conversion | text | [base64](web/base64.md) |
-| values | math | Constants and math operations | number | [math](web/math.md) |
-| values | uri | Whole URI, components and escapes | text | [URI](web/uri.md) |
-| values | clone | Copy by language ability | — | [clone](web/clone.md) |
-| values | text | Encoding and byte conversions | — | [text](web/text.md) |
-| values | intl | Locale selection, calendars, presentation and segmentation | ICU | [Intl](web/intl.md) |
-| values | date | Calendar and time zone | intl | [Date](web/date.md) |
-| values | url | Address and search parameter state | text, ICU | [URL](web/url.md) |
-| delivery | events | Event dispatch, subscriptions and private task signals | abort, performance, runtime loop | [events](web/events.md) |
-| delivery | abort | Cancellation and linked signals | subscriptions, timers | [abort](web/abort.md) |
-| delivery | timers | Scheduled callback handles | runtime loop | [timers](web/timers.md) |
-| delivery | performance | Clock, timeline and observers | runtime loop, subscriptions, timers | [performance](web/performance.md) |
-| services | streams | Byte streams and transforms | subscriptions, abort, events/wake, zlib, Brotli | [streams](web/streams.md) |
-| services | fetch | HTTP requests, responses, body lifetime and form data | streams, text, abort, url, network, crypto | [fetch](web/fetch.md) |
-| services | websocket | Connection, framing and listener lifetime | url, subscriptions, timers, network, crypto, text | [WebSocket](web/websocket.md) |
-| services | crypto | Key ownership, Web Crypto operations and random bytes | OpenSSL, runtime loop | [crypto](web/crypto.md) |
-| services | console | Output and groups | pipe | [console](web/console.md) |
-| exports | globals | Re-exports only | public modules except Intl | [entry](HLD.md) |
+| Layer | Module | Owns | May import | Folders | Public entries | Part | Tests |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| values | number | Whole numeric inputs and predicates | — | `src` | `src/number.ts` | `docs/web/number.md` | `contract/cases/number` |
+| values | base64 | Latin-1 and Base64 conversion | text | `src` | `src/base64.ts` | `docs/web/base64.md` | `contract/cases/base64` |
+| values | math | Constants and math operations | number | `src` | `src/math.ts` | `docs/web/math.md` | `contract/cases/math` |
+| values | uri | Whole URI, components and escapes | text | `src`, `src/uri` | `src/uri.ts` | `docs/web/uri.md` | `contract/cases/uri` |
+| values | clone | Copy by language ability | — | `src` | `src/clone.ts` | `docs/web/clone.md` | `contract/cases/clone` |
+| values | text | Encoding and byte conversions | — | `src`, `src/text` | `src/text.ts` | `docs/web/text.md` | `contract/cases/text` |
+| values | intl | Locale selection, calendars, presentation and segmentation | text | `src`, `src/intl` | `src/intl.ts` | `docs/web/intl.md` | `contract/cases/intl` |
+| values | date | Calendar and time zone | intl | `src`, `src/date` | `src/date.ts` | `docs/web/date.md` | `contract/cases/date` |
+| values | url | Address and search parameter state | intl, text | `src`, `src/url` | `src/url.ts` | `docs/web/url.md` | `contract/cases/url` |
+| values | package | Native package initializer | — | `src` | — | `docs/design.md` | `test/support` |
+| delivery | events | Event dispatch, subscriptions and private task signals | abort, performance, subscriptions | `src`, `src/events` | `src/events.ts` | `docs/web/events.md` | `contract/cases/events` |
+| delivery | abort | Cancellation and linked signals | subscriptions, timers | `src`, `src/abort` | `src/abort.ts` | `docs/web/abort.md` | `contract/cases/abort` |
+| delivery | timers | Scheduled callback handles | — | `src`, `src/timers` | `src/timers.ts` | `docs/web/timers.md` | `contract/cases/timers` |
+| delivery | performance | Clock, timeline and observers | subscriptions, timers | `src` | `src/performance.ts` | `docs/web/performance.md` | `contract/cases/performance` |
+| delivery | subscriptions | Listener handles and error reporting | — | `src/subscriptions` | — | `docs/web/events.md` | `contract/cases/subscriptions` |
+| services | streams | Byte streams and transforms | abort, events, subscriptions | `src`, `src/streams` | `src/streams.ts` | `docs/web/streams.md` | `contract/cases/streams` |
+| services | fetch | HTTP requests, responses, body lifetime and form data | abort, crypto, events, network, streams, subscriptions, text, url | `src`, `src/fetch` | `src/fetch.ts` | `docs/web/fetch.md` | `contract/cases/fetch` |
+| services | websocket | Connection, framing and listener lifetime | crypto, network, streams, subscriptions, text, timers, url | `src`, `src/websocket` | `src/websocket.ts` | `docs/web/websocket.md` | `contract/cases/websocket` |
+| services | crypto | Key ownership, Web Crypto operations and random bytes | network, text | `src`, `src/crypto` | `src/crypto.ts` | `docs/web/crypto.md` | `contract/cases/crypto` |
+| services | console | Output and groups | network | `src`, `src/console` | `src/console.ts` | `docs/web/console.md` | `contract/cases/console` |
+| services | network | Sockets, TLS and HTTP transport | events, streams, subscriptions, text | `src/network` | — | `docs/network/design.md` | `test/network` |
+| exports | globals | Re-exports of global operations | abort, base64, clone, console, crypto, date, events, fetch, math, number, performance, streams, text, timers, uri, url, websocket | `src` | `src/globals.ts` | `docs/design.md` | `contract/cases/globals` |
+| tests | contract | Reference controls for Crypto and Intl | — | `test/contract` | — | `docs/design.md` | `test/contract` |
+| tests | language | Portable checks and generated input | form | `test/language` | — | `docs/design.md` | `test/language` |
+| tests | support | Test runners | contract, form, language, peers | `test/support` | — | `docs/design.md` | `test/support` |
+| tests | native | Native controls | console, date, fetch, intl, math, network, number, performance, streams, text, url, websocket | `test/native` | — | `docs/design.md` | `test/native` |
+| tests | mojo | Installed clients | — | `test/mojo`, `test/mojo/icu` | — | `docs/design.md` | `test/mojo` |
+| tests | peers | Network peers and exchanges | form, network | `test/network` | — | `docs/design.md` | `test/network` |
+| tests | form | Copy from the pinned source | — | `scripts` | — | `docs/design.md` | `test/support` |
 
-Use a folder for each subject. The limit is 20 units per folder.
-Companions with the same base name implement one unit. Files have at
-most 600 lines. Implementation functions have at most 60 lines and five
-inputs. Public signatures retain the arities specified in the contract.
+### Structure check
+
+The structure check in globals-js accepts a package root. Both JavaScript
+libraries and their Mojo counterparts use the same check. Read the
+eight-column map and the file lists in the indicated parts. Check all
+local imports against the allowed modules and reject cycles and upwards
+edges. A native companion belongs to the module of its declaration.
+Read relative Mojo imports as links to a native file or the initializer
+of a native package. Test programs may import modules by their path
+from the package root.
+
+Count at most 600 lines per file and 20 direct units per folder. Group
+files sharing a stem, including native implementations, rules and
+expected outputs. A required Mojo package initializer with only comments
+or whitespace contributes no unit. Three units with the same first word
+belong in a folder of that name. Keep runners in `test/support` and
+other tests in their subject folders.
+
+Check each implementation, including tests, for at most 60 physical
+lines and five inputs. Read Tsonic and JavaScript functions with the
+TypeScript parser in the compiler checkout. Count author inputs, excluding
+`this`, `self` and the loop and state supplied by the compiler to a native
+binding. The table lists each permitted larger signature by path,
+qualified name and input count. An unused entry fails the check.
+
+Use one calendar record for the fields of a moment. Validate key import
+parameters by algorithm family and share the checks for key format and
+curve. Preserve the order of those checks and their error text.
+
+Keep a response's type, final URL and redirect flag together. Pass date
+and time styles as one choice to the ICU formatter. Use the pinned
+JavaScript checker in the source comparison before running any clients.
+
+### Fixed inputs
+
+| File | Function | Inputs | Reason |
+| --- | --- | ---: | --- |
+| `src/crypto.ts` | `SubtleCrypto.unwrapKey` | 7 | The Web Crypto operation takes wrapping, key and usage arguments in the public order. |
+| `src/crypto/model.ts` | `CryptoKeyAlgorithm.constructor` | 6 | The shared key algorithm constructor takes the six public properties. |
+| `src/date.ts` | `Date.constructor` | 6 | The Date overload takes the public calendar and clock components. |
+| `src/date.ts` | `Date.constructor` | 7 | The Date overload takes the public calendar and clock components. |
+| `src/date.ts` | `Date.UTC` | 7 | The Date overload takes the public calendar and clock components. |
+| `src/intl/collator.ts` | `CollatorResolvedOptions.constructor` | 7 | The shared Intl constructor takes the resolved option fields in declaration order. |
+| `src/intl/dates.ts` | `DateTimeResolvedOptions.constructor` | 8 | The shared Intl constructor takes the resolved option fields in declaration order. |
+| `src/intl/numbers.ts` | `NumberResolvedOptions.constructor` | 11 | The shared Intl constructor takes the resolved option fields in declaration order. |
+| `src/intl/plurals.ts` | `PluralRulesResolvedOptions.constructor` | 7 | The shared Intl constructor takes the resolved option fields in declaration order. |
+| `src/network/selection.mojo` | `_choose` | 6 | The OpenSSL protocol selection callback fixes all six inputs. |
 
 ## 3. Shared sources
 
@@ -108,7 +160,7 @@ It keeps no loan and calls no program code.
 
 ## 6. Tests
 
-`test/form.mjs` verifies the revision and the bytes of every shared file.
+`test/support/form.mjs` verifies the revision and the bytes of every shared file.
 The native programs exercise the platform directly. The portable probes
 compare larger tables with Node. The [shared runner](https://github.com/tsoniclang/globals-js/blob/main/docs/design.md#6-tests)
 runs the installed clients through the Mojo driver and checks output,
@@ -125,8 +177,97 @@ build or run, or a declaration without a passing client fails the
 check.
 
 The installed programs in `test/mojo` cover native results that a
-portable client cannot assume. `test/installed.mjs` builds and runs
+portable client cannot assume. `test/support/installed.mjs` builds and runs
 them with the same driver as the shared suite. Where present a
 client's companion native file and call rules supply an independent
 host observation or an ordinary sleep on the same loop. They check results and
 errors independently of the shared declaration count.
+
+### Files of package
+
+- `src/__init__.mojo`
+
+### Files of globals
+
+- `src/globals.ts`
+
+### Files of contract
+
+- `test/contract/interchange.mjs`
+- `test/contract/intl.mjs`
+
+### Files of language
+
+- `test/language/groups.mjs`
+- `test/language/numbers.mjs`
+- `test/language/urls.mjs`
+
+### Files of support
+
+- `test/support/form.mjs`
+- `test/support/installed.mjs`
+- `test/support/language.mjs`
+- `test/support/native.mjs`
+
+### Files of native
+
+- `test/native/base64.mojo`
+- `test/native/blob.mojo`
+- `test/native/brotli.mojo`
+- `test/native/compression.mojo`
+- `test/native/console.mojo`
+- `test/native/date.mojo`
+- `test/native/domain.mojo`
+- `test/native/frames.mojo`
+- `test/native/intl.mojo`
+- `test/native/join.mojo`
+- `test/native/localtime.mojo`
+- `test/native/math.mojo`
+- `test/native/number.mojo`
+- `test/native/openssl.mojo`
+- `test/native/performance.mojo`
+- `test/native/pipe.mojo`
+- `test/native/pool.mojo`
+
+### Files of mojo
+
+- `test/mojo/__init__.mojo`
+- `test/mojo/abort.ts`
+- `test/mojo/data.ts`
+- `test/mojo/decoder.ts`
+- `test/mojo/fetch.ts`
+- `test/mojo/icu/duration.ts`
+- `test/mojo/icu/growth.ts`
+- `test/mojo/icu/parts.ts`
+- `test/mojo/observer-error.ts`
+- `test/mojo/observer.ts`
+- `test/mojo/shutdown.out`
+- `test/mojo/shutdown.ts`
+- `test/mojo/streams.ts`
+- `test/mojo/timers.mojo`
+- `test/mojo/timers.rules.json`
+- `test/mojo/timers.ts`
+- `test/mojo/values.ts`
+- `test/mojo/wrapping.ts`
+
+### Files of peers
+
+- `test/network/check.mjs`
+- `test/network/exchange.mjs`
+- `test/network/exchange.ts`
+- `test/network/fetch.mjs`
+- `test/network/fetch.ts`
+- `test/network/framing.ts`
+- `test/network/peer.mojo`
+- `test/network/peer.rules.json`
+- `test/network/peer.ts`
+- `test/network/peers.mjs`
+- `test/network/shutdown.ts`
+- `test/network/socket.mojo`
+- `test/network/tls.mojo`
+- `test/network/websocket.mjs`
+- `test/network/websocket.ts`
+
+### Files of form
+
+- `scripts/take-form.mjs`

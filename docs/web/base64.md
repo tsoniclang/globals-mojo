@@ -33,3 +33,7 @@ takes this same native source through its form.
 The installed conversion client compares all URI and Base64 examples
 with Node. The native program checks the URL alphabet and trailing bits,
 the Buffer rules and the consumed length of incremental encoding.
+
+### Files of base64
+
+- `src/base64.ts`

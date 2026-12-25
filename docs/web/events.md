@@ -44,3 +44,19 @@ Use all the shared event and subscription clients, including nested
 dispatch, cancellation while delivering, a signal already aborted,
 and closing a subscription twice. Check the later listener and the
 uncaught failure independently in the failing client.
+
+### Files of events
+
+- `src/events.ts`
+- `src/events/__init__.mojo`
+- `src/events/wake.mojo`
+- `src/events/wake.rules.json`
+- `src/events/wake.ts`
+
+### Files of subscriptions
+
+- `src/subscriptions/__init__.mojo`
+- `src/subscriptions/handle.ts`
+- `src/subscriptions/report.mojo`
+- `src/subscriptions/report.rules.json`
+- `src/subscriptions/report.ts`

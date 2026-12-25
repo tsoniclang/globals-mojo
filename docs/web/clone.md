@@ -6,3 +6,7 @@ result. Nested lists and maps follow the same ownership rules as a
 direct copy. No native clone, serialization step or object table is
 needed. The installed client `clone/host-copy.ts` observes the original
 and copied values after mutation.
+
+### Files of clone
+
+- `src/clone.ts`

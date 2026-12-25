@@ -55,3 +55,12 @@ shutdown, failures and one release per callback. Exercise zero and
 4294967295 milliseconds, including a long timer that must remain
 pending until a short timer cancels it. Check the reference flag through
 two copies of the same handle.
+
+### Files of timers
+
+- `src/timers.rules.json`
+- `src/timers.ts`
+- `src/timers/__init__.mojo`
+- `src/timers/handles.mojo`
+- `src/timers/handles.rules.json`
+- `src/timers/handles.ts`

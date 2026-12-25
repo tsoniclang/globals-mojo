@@ -18,3 +18,9 @@ The signatures and thread rules are in `src/math.rules.json`.
 The native cases compare the exact bits of result pairs for ties,
 zeros, extrema and powers. NaN comparisons check the classification.
 Shared tests cover values whose public results agree on both targets.
+
+### Files of math
+
+- `src/math.mojo`
+- `src/math.rules.json`
+- `src/math.ts`

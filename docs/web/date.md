@@ -56,3 +56,13 @@ formatting primitives accept the whole supported range, so they have
 no additional failure. `nativeLocalInstant` reads the same bounded
 offsets into local `struct tm` values. It keeps no loan, has no failure
 channel and may run on any thread. No operation invokes program code.
+
+### Files of date
+
+- `src/date.mojo`
+- `src/date.rules.json`
+- `src/date.ts`
+- `src/date/calendar.ts`
+- `src/date/iso.ts`
+- `src/date/local.ts`
+- `src/date/range.ts`

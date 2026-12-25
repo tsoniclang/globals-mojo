@@ -155,3 +155,27 @@ multipart bytes against Node after replacing the generated
 boundary, quoted names containing semicolons and line endings, aliases
 sharing a consumed request, refusal of a late clone, dropping one clone,
 early release and explicit cancellation.
+
+### Files of fetch
+
+- `src/fetch.ts`
+- `src/fetch/__init__.mojo`
+- `src/fetch/blob.mojo`
+- `src/fetch/blob.rules.json`
+- `src/fetch/blob.ts`
+- `src/fetch/body.ts`
+- `src/fetch/client.ts`
+- `src/fetch/content.ts`
+- `src/fetch/data.ts`
+- `src/fetch/entities.ts`
+- `src/fetch/formdata.ts`
+- `src/fetch/handles.ts`
+- `src/fetch/headers.ts`
+- `src/fetch/model.ts`
+- `src/fetch/multipart.ts`
+- `src/fetch/pool.mojo`
+- `src/fetch/pool.rules.json`
+- `src/fetch/pool.ts`
+- `src/fetch/request.ts`
+- `src/fetch/response.ts`
+- `src/fetch/validation.ts`

@@ -36,3 +36,20 @@ text decides whether there is a byte order mark. An empty piece or the
 first half of that mark leaves the decision open. An end of input or
 fatal decoding error resets both the pending bytes and that decision.
 The same decoder is then ready for a new text.
+
+### Files of text
+
+- `src/text.ts`
+- `src/text/__init__.mojo`
+- `src/text/base64.mojo`
+- `src/text/base64.rules.json`
+- `src/text/base64.ts`
+- `src/text/cstring.mojo`
+- `src/text/hex.ts`
+- `src/text/join.mojo`
+- `src/text/join.rules.json`
+- `src/text/join.ts`
+- `src/text/label.ts`
+- `src/text/singlebyte.ts`
+- `src/text/utf16.ts`
+- `src/text/utf8.ts`

@@ -16,3 +16,9 @@ The installed cases check both subpath and aggregate imports. The
 native program compares each result directly to the platform operation
 over ordinary values, the signed endpoints, text containing suffixes,
 signed zeros, large exponents, invalid and explicit radices.
+
+### Files of number
+
+- `src/number.mojo`
+- `src/number.rules.json`
+- `src/number.ts`

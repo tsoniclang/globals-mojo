@@ -72,3 +72,9 @@ the buffer. It preserves the callback for later use. The private holder's
 drop disconnects and cancels the registration. The loop ends the callback
 exactly once, after a running call returns or during loop teardown.
 An idle registration never keeps a program alive past main.
+
+### Files of performance
+
+- `src/performance.mojo`
+- `src/performance.rules.json`
+- `src/performance.ts`

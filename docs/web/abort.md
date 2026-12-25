@@ -48,3 +48,8 @@ Check copies of a controller, loss of the original owner, abort with
 and without a reason, cancellation during delivery, abort before
 registration, parent selection, listener release, and asynchronous
 timeout. Include an error followed by a second listener.
+
+### Files of abort
+
+- `src/abort.ts`
+- `src/abort/handles.ts`

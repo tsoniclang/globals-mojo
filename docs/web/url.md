@@ -94,3 +94,22 @@ The private `url/endpoint.ts` gives HTTP and WebSocket callers the
 hostname without IPv6 brackets, the effective port, the request path
 with its query and the security flag. Use port 443 by default for HTTPS
 and WSS, 80 for HTTP and WS. The callers validate the scheme first.
+
+### Files of url
+
+- `src/url.ts`
+- `src/url/__init__.mojo`
+- `src/url/authority.ts`
+- `src/url/endpoint.ts`
+- `src/url/host.mojo`
+- `src/url/host.rules.json`
+- `src/url/host.ts`
+- `src/url/ipv4.ts`
+- `src/url/ipv6.ts`
+- `src/url/list.ts`
+- `src/url/parser.ts`
+- `src/url/path.ts`
+- `src/url/percent.ts`
+- `src/url/query.ts`
+- `src/url/record.ts`
+- `src/url/setters.ts`

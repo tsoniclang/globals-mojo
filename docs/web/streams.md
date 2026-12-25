@@ -175,3 +175,25 @@ unchanged. It checks the next header and keeps any partial header
 between calls. An incomplete following member fails like the first.
 This private operation leaves the formats of CompressionStream and
 DecompressionStream unchanged.
+
+### Files of streams
+
+- `src/streams.ts`
+- `src/streams/__init__.mojo`
+- `src/streams/branches.ts`
+- `src/streams/brotli.mojo`
+- `src/streams/brotli.rules.json`
+- `src/streams/brotli.ts`
+- `src/streams/compression.mojo`
+- `src/streams/compression.rules.json`
+- `src/streams/compression.ts`
+- `src/streams/input.mojo`
+- `src/streams/model.ts`
+- `src/streams/pipe.ts`
+- `src/streams/read.ts`
+- `src/streams/readable.ts`
+- `src/streams/source.ts`
+- `src/streams/transform.ts`
+- `src/streams/wait.ts`
+- `src/streams/writable.ts`
+- `src/streams/write.ts`
