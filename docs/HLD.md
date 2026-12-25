@@ -31,6 +31,18 @@ The files that are purely in the language, or that have only the form and `decla
 
 The script and the test find the repository in the folder that `FORM_SOURCE` names; without it, in `../globals-js`.
 
+The shared Date files are `date/calendar.ts`, `date/iso.ts` and
+`date/local.ts`. The public Date class has the corresponding non-locale
+methods while its locale methods depend on the separate `js:intl` group.
+
+This package owns the [URL parser and domain conversion](lld/url.md).
+The private source set is `src/url/{authority,host,ipv4,ipv6,list,parser,path,percent,query,record,setters}.ts`,
+`src/text/{hex,utf8,utf16}.ts`, `src/url/__init__.mojo`,
+`src/url/host.mojo` and `src/url/host.rules.json`. The node-mojo form pins
+these files here and compares every byte. Correct them here only.
+The packages have independent public classes and no runtime dependency
+on each other.
+
 The public entry points expose the implemented groups. Every helper,
 including the calendar and ISO modules, belongs in `tsonic.json` under
 `internal`. The implementation status identifies any gaps.
@@ -57,10 +69,11 @@ The tree includes the phase A native package layout.
       math.ts                  copied
       math.mojo                the functions of Math
       math.rules.json
-      date.ts                  copied
+      date.ts                  Date, constructors and getters
       date/calendar.ts         copied
       date/iso.ts              copied
-      date.mojo                the clock
+      date/local.ts            copied
+      date.mojo                clock and host time conversions
       date.rules.json
       uri.ts                   copied
       core.ts                  encodeURI, decodeURI, escape, unescape, atob, btoa, parseFloat, parseInt, isNaN, isFinite
@@ -70,6 +83,7 @@ The tree includes the phase A native package layout.
       text/utf16.ts            decoding UTF-16, and UTF-16 units of a character
       text/singlebyte.ts       decoding windows-1252
       text/hex.ts              hexadecimal digits and percent escapes
+      url.ts                   URL and URLSearchParams
       url/record.ts            the parts of a URL and their text
       url/parser.ts            scheme, relative URLs and files
       url/authority.ts         input, scheme, user, host and port
@@ -88,6 +102,7 @@ The tree includes the phase A native package layout.
       performance.mojo         the clock and the timeline
       performance.rules.json
     test/
+      pending.json             unfinished installed clients and dependencies
       form.mjs                 copied files against their commit
       native.mjs               builds the programs of test/native and runs them
       native/test_*.mojo       call the native files
@@ -112,11 +127,23 @@ bound for structuredClone. Public snapshots have readonly fields.
 
 ## 5. Tests
 
-`test/form.mjs` checks the copied source. `test/native.mjs` builds the native
-probes and `test/language.mjs` compares portable operations with Node.
-The phase A integration plan compiles the same clients from globals-js
-`contract/cases` with each target's installed package. It also reuses the
-generated URL case and local endpoints. Compare the checked scopes in both
-directions, including overloads, ownership and failure rules. Phase C
-requires every group to pass the common clients. Each build and run has
-limits on memory, swap, time and output.
+`test/form.mjs` checks the copied source and `test/native.mjs` builds the
+native probes against the package layout. `test/language.mjs` compares
+the portable algorithms with Node. These checks complement the installed
+clients. Only a linked client tests the Mojo declarations and target rules.
+
+The [reference runner](https://github.com/tsoniclang/globals-js/blob/main/docs/design.md#6-tests)
+owns all cases, including generated URLs, fixtures and expected results.
+Use `TSONIC_PROVIDER` for this package and `TSONIC_DRIVER` for
+`tsonic-mojo/test/support/client.mjs`. The command builds each client with
+the installed package. `test/pending.json` names each unfinished client
+and the module it needs. Every listed client runs. Unknown or duplicate
+paths, a listed pass and an unlisted failure all fail the run. A pending
+client counts separately until its group is complete.
+
+Check public signatures against the reference inventory in both directions,
+including overloads, access, field order, abilities, ownership and origins.
+The module pages justify the thread and failure rules of each native
+operation. The linked probes check actual host calls, error delivery and
+lifetime. Phase C requires all common clients. Limit memory, swap, time,
+tasks and output on each build and run.

@@ -26,3 +26,14 @@ duration, all three of `start`, `end` and `duration`, or a missing mark
 raises `ERR_INVALID_ARG_VALUE`.
 The public clear methods take zero arguments for all entries of a type
 or a string for just that name. Only the native selector uses null.
+
+## Native rules
+
+All operations use the timeline of the calling thread. They need no
+shared mutable storage and may run on any thread. The three clock ids
+exist on Linux and each call supplies its own timespec. The age lookup
+has the defined first-use origin on a missing process record. Clock
+queries, append, count and clear have no invalid input or system error
+to propagate. Clear of an absent name has no effect. Only indexed reads
+can fail. Entries own their label values. No call keeps a loan or
+invokes program code.

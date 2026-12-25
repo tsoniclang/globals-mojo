@@ -1,6 +1,6 @@
 # URL and URLSearchParams
 
-The parser of the URL Standard is written in the language in `url/`. One native function gives the ASCII form of a domain.
+The parser of the URL Standard is written in the language in `url/`. Domain conversion is native.
 
 ## Parsing
 
@@ -14,13 +14,29 @@ The parser of the URL Standard is written in the language in `url/`. One native 
 
 `url/host` lowercases a domain that is ASCII and has no label that begins with `xn--`. Every other domain goes to `nativeDomainToAscii(domain): string | null`, which is `idn2_to_ascii_8z` of libidn2 with NFC and UTS 46 without transitional mappings. The library is loaded at the first such name and stays loaded. Without `libidn2.so.0` the call raises.
 
-The declaration and the native function belong to `url/host`. Node decides
-the result even where libidn2 disagrees. For example, Node 26 accepts
+The declaration, native function and rules belong to `url/host`.
+Domain conversion can run on any thread. The loader and conversion
+operations are thread-safe and the result buffer belongs to the call.
+Reject embedded NUL before passing text to C. Release each allocated
+result once. Invalid labels produce null, and a library load failure
+raises. No callback or loan survives the call.
+
+The [shared files](../HLD.md#2-files-that-are-copied-from-globals-js)
+are owned here. The node-mojo wrapper also uses the Unicode direction
+of domain conversion, with the same buffer and thread rules.
+
+Node decides the result even where libidn2 disagrees. For example, Node 26 accepts
 `https://xn--a/`. The common URL cases check host conversion against Node.
 
 ## Classes
 
-Overloaded constructors use the public signatures of globals-js.
+`src/url.ts` defines the public classes and re-exports the entry value
+of `url/query`. `URL.canParse` and `URL.parse` return false and null for
+invalid input. Constructors and `setHref` report `ERR_INVALID_URL`.
+Parse before replacing a live record. An invalid ordinary setter leaves
+the affected field alone as specified by the URL standard.
+
+The externally callable constructor forms are those of globals-js.
 
 ```ts
 export class URLSearchParams {
