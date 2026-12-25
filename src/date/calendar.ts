@@ -4,7 +4,7 @@ function isLeapYear(year: int32): boolean {
     return year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
 }
 
-function floorDiv(a: int64, b: int64): int64 {
+export function floorDiv(a: int64, b: int64): int64 {
     const q = a / b;
     const r = a % b;
     if (r !== 0 && a < 0) return q - 1;

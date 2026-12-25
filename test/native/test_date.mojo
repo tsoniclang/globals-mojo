@@ -1,6 +1,6 @@
 # The clock: after 2026 and never in the past of an earlier reading by more than a second.
 
-from date import nativeNow
+from src.date import nativeNow
 
 
 def main():

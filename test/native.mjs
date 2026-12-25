@@ -7,32 +7,35 @@ import { join } from "node:path";
 import { domainToASCII } from "node:url";
 import { root, taken } from "../scripts/take-form.mjs";
 
-const mojo = process.env.MOJO ?? "mojo";
-const limits = ["--user", "--scope", "-q", "-p", "MemoryMax=6G", "-p", "MemorySwapMax=0", "timeout", "300"];
+const mojo = process.env.TSONIC_MOJO ?? process.env.MOJO ?? "mojo";
+const limits = ["--user", "--scope", "-q", "-p", "MemoryMax=6G", "-p", "MemorySwapMax=0", "-p", "TasksMax=200", "-p", "CPUQuota=300%", "timeout", "300"];
 const recorded = path => taken(`contract/cases/${path}`).toString();
 
 function localTimes(zone) {
+    const previous = process.env.TZ;
     process.env.TZ = zone;
-    const made = (year, month, day, hours, minutes, seconds, milliseconds) => {
-        const date = new Date(2000, 0, 1);
-        date.setFullYear(year, month, day);
-        date.setHours(hours, minutes, seconds, milliseconds);
-        const value = date.getTime();
-        return value !== value ? "null" : `${value}`;
-    };
-    return [
-        `${new Date(0).getTimezoneOffset()} ${new Date(1_720_000_000_000).getTimezoneOffset()}`,
-        made(2024, 0, 1, 0, 0, 0, 0), made(2024, 12, 1, 0, 0, 0, 0), made(2024, 0, 0, 0, 0, 0, -1),
-        made(1969, 11, 31, 23, 59, 59, 999), made(99, 0, 1, 12, 0, 0, 0), made(2147483647, 0, 1, 0, 0, 0, 0),
-        made(275760, 11, 1, 0, 0, 0, 0), made(2024, 0, 1, 0, 0, 2147483647, 2147483647)
-    ].join("\n") + "\n";
+    try {
+        const lines = [-3000000000000, -1, 0, 1720000000000, 1710037800000, 1730597400000].map(value => {
+            const utc = new Date(value);
+            const local = new Date(utc.getUTCFullYear(), utc.getUTCMonth(), utc.getUTCDate(), utc.getUTCHours(),
+                utc.getUTCMinutes(), utc.getUTCSeconds(), utc.getUTCMilliseconds());
+            const wall = Date.UTC(utc.getFullYear(), utc.getMonth(), utc.getDate(), utc.getHours(),
+                utc.getMinutes(), utc.getSeconds(), utc.getMilliseconds());
+            return `${(wall - value) / 1000} ${local.getTime()}`;
+        });
+        return [...lines, new Date(0).toUTCString()].join("\n") + "\n";
+    } finally {
+        if (previous === undefined) delete process.env.TZ;
+        else process.env.TZ = previous;
+    }
 }
 
 // Node accepts the invalid punycode of the last name; UTS 46 and libidn2 refuse it.
 const domains = ["Bücher.example", "ＥＸＡＭＰＬＥ.com", "faß.de", "例え.テスト", "xn--bcher-kva.de", "xn--a.com"];
-const zones = ["Asia/Kolkata", "America/New_York"];
+const zones = ["Asia/Kolkata", "America/New_York", "Europe/Paris", "Europe/Dublin", "Pacific/Apia"];
 
 const programs = {
+    pipe: [{ expected: "" }],
     console: [{ expected: recorded("console/lines.out"), errors: "error: hidden\n" }],
     math: [{ expected: recorded("math/limits.out") + recorded("math/roots-and-rounding.out") }],
     date: [{ expected: "after 2026: True\nadvances: True\n" }],
@@ -48,7 +51,7 @@ function run(program, inputs, environment = {}) {
 
 async function check(name, folder) {
     const binary = join(folder, name);
-    const built = await run("systemd-run", [...limits, mojo, "build", "-I", join(root, "src"), join(root, "test/native", `test_${name}.mojo`), "-o", binary]);
+    const built = await run("systemd-run", [...limits, mojo, "build", "-I", root, join(root, "test/native", `test_${name}.mojo`), "-o", binary]);
     if (!built.ok) return built.output + built.errors;
     const wrong = [];
     for (const { zone, expected, errors } of programs[name]) {

@@ -37,58 +37,194 @@ def nativeNow() -> Int64:
     return time.seconds * 1000 + time.nanoseconds // 1_000_000
 
 
+def _offset_at(seconds: Int64) -> Int64:
+    var value = seconds
+    var parts = _empty()
+    _ = external_call["localtime_r", Int](Pointer(to=value), Pointer(to=parts))
+    return parts.offset
+
+
 def nativeLocalOffset(milliseconds: Int64) -> Int32:
-    """Minutes west of UTC at this moment, in the zone of the process."""
+    """Seconds east of UTC at this instant, including historical sub-minute offsets."""
+    return Int32(_offset_at(milliseconds // 1000))
+
+
+def nativeLocalInstant(localMilliseconds: Int64) -> Int64:
+    """Use the earlier occurrence of a repeated time and advance over a gap."""
+    var seconds = localMilliseconds // 1000
+    var before = _offset_at(seconds - 172800)
+    var after = _offset_at(seconds + 172800)
+    if before != after and _offset_at(seconds - before) != before:
+        if _offset_at(seconds - after) == after:
+            return localMilliseconds - after * 1000
+    return localMilliseconds - before * 1000
+
+
+def _append_padded(mut out: List[UInt8], value: Int64, width: Int):
+    var digits = Array[UInt8, 24](fill=0)
+    var count = 0
+    var rest = value
+    if rest == 0:
+        digits[0] = UInt8(0x30)
+        count = 1
+    else:
+        while rest > 0:
+            digits[count] = UInt8(48 + rest % 10)
+            rest //= 10
+            count += 1
+    while count < width:
+        digits[count] = UInt8(0x30)
+        count += 1
+    var at = count - 1
+    while at >= 0:
+        out.append(digits[at])
+        at -= 1
+
+
+def _append_year(mut out: List[UInt8], year: Int64):
+    if year < 0:
+        out.append(UInt8(0x2D))
+        _append_padded(out, -year, 4)
+    else:
+        _append_padded(out, year, 4)
+
+
+def _append_weekday(mut out: List[UInt8], day: Int32):
+    if day == 0:
+        out.extend("Sun".as_bytes())
+    elif day == 1:
+        out.extend("Mon".as_bytes())
+    elif day == 2:
+        out.extend("Tue".as_bytes())
+    elif day == 3:
+        out.extend("Wed".as_bytes())
+    elif day == 4:
+        out.extend("Thu".as_bytes())
+    elif day == 5:
+        out.extend("Fri".as_bytes())
+    elif day == 6:
+        out.extend("Sat".as_bytes())
+
+
+def _append_month(mut out: List[UInt8], month: Int32):
+    if month == 0:
+        out.extend("Jan".as_bytes())
+    elif month == 1:
+        out.extend("Feb".as_bytes())
+    elif month == 2:
+        out.extend("Mar".as_bytes())
+    elif month == 3:
+        out.extend("Apr".as_bytes())
+    elif month == 4:
+        out.extend("May".as_bytes())
+    elif month == 5:
+        out.extend("Jun".as_bytes())
+    elif month == 6:
+        out.extend("Jul".as_bytes())
+    elif month == 7:
+        out.extend("Aug".as_bytes())
+    elif month == 8:
+        out.extend("Sep".as_bytes())
+    elif month == 9:
+        out.extend("Oct".as_bytes())
+    elif month == 10:
+        out.extend("Nov".as_bytes())
+    elif month == 11:
+        out.extend("Dec".as_bytes())
+
+
+def _append_date(mut out: List[UInt8], parts: CalendarTime):
+    _append_weekday(out, parts.weekday)
+    out.append(UInt8(0x20))
+    _append_month(out, parts.month)
+    out.append(UInt8(0x20))
+    _append_padded(out, Int64(parts.day), 2)
+    out.append(UInt8(0x20))
+    _append_year(out, Int64(parts.year) + 1900)
+
+
+def _append_time(mut out: List[UInt8], parts: CalendarTime):
+    _append_padded(out, Int64(parts.hours), 2)
+    out.append(UInt8(0x3A))
+    _append_padded(out, Int64(parts.minutes), 2)
+    out.append(UInt8(0x3A))
+    _append_padded(out, Int64(parts.seconds), 2)
+
+
+def _append_zone(mut out: List[UInt8], parts: CalendarTime):
+    var copy = parts.copy()
+    var buffer = Array[UInt8, 64](fill=0)
+    var format = String("%Z\0")
+    var count = Int(external_call["strftime", Int](
+        buffer.unsafe_ptr(), Int(64), format.unsafe_ptr(), Pointer(to=copy)
+    ))
+    if count > 63:
+        count = 63
+    for i in range(count):
+        out.append(buffer[i])
+
+
+def _append_offset(mut out: List[UInt8], parts: CalendarTime):
+    out.append(UInt8(0x20))
+    out.extend("GMT".as_bytes())
+    var offset = parts.offset
+    if offset < 0:
+        out.append(UInt8(0x2D))
+        offset = -offset
+    else:
+        out.append(UInt8(0x2B))
+    _append_padded(out, offset // 3600, 2)
+    _append_padded(out, (offset % 3600) // 60, 2)
+    out.append(UInt8(0x20))
+    out.append(UInt8(0x28))
+    _append_zone(out, parts)
+    out.append(UInt8(0x29))
+
+
+def nativeToUTCString(milliseconds: Int64) -> String:
     var seconds = milliseconds // 1000
     var parts = _empty()
-    # The moments of Date are far inside the range of localtime_r, so it does not fail.
-    _ = external_call["localtime_r", Int](Pointer(to=seconds), Pointer(to=parts))
-    # Toward zero, so an offset with seconds, as before 1900, loses them on both sides of UTC in the same way.
-    var minutes = Int32(abs(parts.offset) // 60)
-    return minutes if parts.offset < 0 else -minutes
+    _ = external_call["gmtime_r", Int](Pointer(to=seconds), Pointer(to=parts))
+    var out = List[UInt8](capacity=64)
+    _append_weekday(out, parts.weekday)
+    out.extend(", ".as_bytes())
+    _append_padded(out, Int64(parts.day), 2)
+    out.append(UInt8(0x20))
+    _append_month(out, parts.month)
+    out.append(UInt8(0x20))
+    _append_year(out, Int64(parts.year) + 1900)
+    out.append(UInt8(0x20))
+    _append_time(out, parts)
+    out.extend(" GMT".as_bytes())
+    return String(unsafe_from_utf8=out)
 
 
-# The limit of Date in milliseconds.
-comptime _LIMIT: Int64 = 8_640_000_000_000_000
-
-
-def _fits(value: Int64) -> Bool:
-    return value >= Int64(Int32.MIN) and value <= Int64(Int32.MAX)
-
-
-def nativeLocalToMilliseconds(parts_of_date: Span[Int32, _]) raises -> Optional[Int64]:
-    """The moment of these parts of local time: year, month from 0, day, hours, minutes, seconds and milliseconds.
-    Parts outside of their range carry over, as in mktime. None outside of the range of Date."""
-    if len(parts_of_date) != 7:
-        raise Error("ERR_INVALID_ARG_VALUE: a local time has seven parts")
-    var year = parts_of_date[0]
-    var month = parts_of_date[1]
-    var day = parts_of_date[2]
-    var hours = parts_of_date[3]
-    var minutes = parts_of_date[4]
-    var seconds = parts_of_date[5]
-    var milliseconds = parts_of_date[6]
-    var carried = Int64(seconds) + Int64(milliseconds) // 1000
-    # The sum of two fields of 32 bits can leave that range, so whole minutes are carried on.
-    var total_minutes = Int64(minutes) + carried // 60
-    carried %= 60
-    var shifted = Int64(year) - 1900
-    if not _fits(total_minutes) or not _fits(shifted):
-        return None
+def nativeToString(milliseconds: Int64) -> String:
+    var seconds = milliseconds // 1000
     var parts = _empty()
-    parts.seconds = Int32(carried)
-    parts.minutes = Int32(total_minutes)
-    parts.hours = hours
-    parts.day = day
-    parts.month = month
-    parts.year = Int32(shifted)
-    parts.daylight = -1
-    # mktime gives -1 both for a failure and for one second before 1970; only a success sets the weekday.
-    parts.weekday = -1
-    var result = external_call["mktime", Int64](Pointer(to=parts))
-    if parts.weekday == -1 or result < -_LIMIT // 1000 or result > _LIMIT // 1000:
-        return None
-    var total = result * 1000 + Int64(milliseconds) % 1000
-    if total < -_LIMIT or total > _LIMIT:
-        return None
-    return total
+    _ = external_call["localtime_r", Int](Pointer(to=seconds), Pointer(to=parts))
+    var out = List[UInt8](capacity=64)
+    _append_date(out, parts)
+    out.append(UInt8(0x20))
+    _append_time(out, parts)
+    _append_offset(out, parts)
+    return String(unsafe_from_utf8=out)
+
+
+def nativeToDateString(milliseconds: Int64) -> String:
+    var seconds = milliseconds // 1000
+    var parts = _empty()
+    _ = external_call["localtime_r", Int](Pointer(to=seconds), Pointer(to=parts))
+    var out = List[UInt8](capacity=64)
+    _append_date(out, parts)
+    return String(unsafe_from_utf8=out)
+
+
+def nativeToTimeString(milliseconds: Int64) -> String:
+    var seconds = milliseconds // 1000
+    var parts = _empty()
+    _ = external_call["localtime_r", Int](Pointer(to=seconds), Pointer(to=parts))
+    var out = List[UInt8](capacity=64)
+    _append_time(out, parts)
+    _append_offset(out, parts)
+    return String(unsafe_from_utf8=out)

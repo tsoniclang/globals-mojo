@@ -1,6 +1,6 @@
 # Domains outside of ASCII.
 
-from url import nativeDomainToAscii
+from src.url.host import nativeDomainToAscii
 
 
 def show(name: String) raises:

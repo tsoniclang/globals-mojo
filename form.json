@@ -1,11 +1,11 @@
 {
   "source": "globals-js",
-  "commit": "4745022c083533d40dd2bce39d33282ad2f9ec44",
+  "commit": "216e5285dc24b5657c5e96526fde460af893f43a",
   "files": [
     "src/console.ts",
-    "src/date.ts",
     "src/date/calendar.ts",
     "src/date/iso.ts",
+    "src/date/local.ts",
     "src/math.ts",
     "src/uri.ts"
   ]

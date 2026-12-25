@@ -1,6 +1,6 @@
 # The output of contract/cases/math/limits.ts and roots-and-rounding.ts, one after the other.
 
-from math import *
+from src.math import *
 
 
 def negativezero(x: Float64) -> Bool:
@@ -22,29 +22,33 @@ def truth(x: Bool) -> String:
     return "true" if x else "false"
 
 
+def pair(x: Float64, y: Float64) -> Array[Float64, 2]:
+    return [x, y]
+
+
 def limits():
     var nan = nativeSqrt(-1.0)
-    var inf = Float64.MAX * 2.0
+    var inf = Float64.max * 2.0
     var neg = -inf
-    var a = nativeMin(1.0, nan)
-    var b = nativeMin(nan, 1.0)
-    var c = nativeMax(1.0, nan)
-    var d = nativeMax(nan, 1.0)
+    var a = nativeMin(Span(pair(1.0, nan)))
+    var b = nativeMin(Span(pair(nan, 1.0)))
+    var c = nativeMax(Span(pair(1.0, nan)))
+    var d = nativeMax(Span(pair(nan, 1.0)))
     print("min(1, NaN) is NaN: " + truth(a != a))
     print("min(NaN, 1) is NaN: " + truth(b != b))
     print("max(1, NaN) is NaN: " + truth(c != c))
     print("max(NaN, 1) is NaN: " + truth(d != d))
-    print("min(0, -0) is negative zero: " + truth(negativezero(nativeMin(0.0, -0.0))))
-    print("min(-0, 0) is negative zero: " + truth(negativezero(nativeMin(-0.0, 0.0))))
-    print("max(0, -0) is positive zero: " + truth(positivezero(nativeMax(0.0, -0.0))))
-    print("max(-0, 0) is positive zero: " + truth(positivezero(nativeMax(-0.0, 0.0))))
-    print("min(-inf, 5) is -inf: " + truth(nativeMin(neg, 5.0) == neg))
-    print("max(inf, 5) is inf: " + truth(nativeMax(inf, 5.0) == inf))
-    print("min(inf, 5) is 5: " + truth(nativeMin(inf, 5.0) == 5.0))
-    print("max(-inf, 5) is 5: " + truth(nativeMax(neg, 5.0) == 5.0))
-    print("min(1e308, -1e308) is -1e308: " + truth(nativeMin(1e308, -1e308) == -1e308))
-    print("max(1e308, -1e308) is 1e308: " + truth(nativeMax(1e308, -1e308) == 1e308))
-    print("min(1e308, 1e307) is 1e307: " + truth(nativeMin(1e308, 1e307) == 1e307))
+    print("min(0, -0) is negative zero: " + truth(negativezero(nativeMin(Span(pair(0.0, -0.0))))))
+    print("min(-0, 0) is negative zero: " + truth(negativezero(nativeMin(Span(pair(-0.0, 0.0))))))
+    print("max(0, -0) is positive zero: " + truth(positivezero(nativeMax(Span(pair(0.0, -0.0))))))
+    print("max(-0, 0) is positive zero: " + truth(positivezero(nativeMax(Span(pair(-0.0, 0.0))))))
+    print("min(-inf, 5) is -inf: " + truth(nativeMin(Span(pair(neg, 5.0))) == neg))
+    print("max(inf, 5) is inf: " + truth(nativeMax(Span(pair(inf, 5.0))) == inf))
+    print("min(inf, 5) is 5: " + truth(nativeMin(Span(pair(inf, 5.0))) == 5.0))
+    print("max(-inf, 5) is 5: " + truth(nativeMax(Span(pair(neg, 5.0))) == 5.0))
+    print("min(1e308, -1e308) is -1e308: " + truth(nativeMin(Span(pair(1e308, -1e308))) == -1e308))
+    print("max(1e308, -1e308) is 1e308: " + truth(nativeMax(Span(pair(1e308, -1e308))) == 1e308))
+    print("min(1e308, 1e307) is 1e307: " + truth(nativeMin(Span(pair(1e308, 1e307))) == 1e307))
 
 
 def rounding():
@@ -78,7 +82,9 @@ def main():
     rounding()
     check("abs", nativeAbs(-2.5), 2.5)
     check("cbrt", nativeCbrt(8.0), 2.0)
-    check("hypot", nativeHypot(3.0, 4.0), 5.0)
+    check("hypot", nativeHypot(Span(pair(3.0, 4.0))), 5.0)
+    check("pow base one", nativePow(1.0, nativeSqrt(-1.0)), nativeSqrt(-1.0))
+    check("pow infinite", nativePow(-1.0, Float64.max * 2.0), nativeSqrt(-1.0))
     check("pow", nativePow(2.0, 10.0), 1024.0)
     check("exp", nativeExp(0.0), 1.0)
     check("exp large", nativeExp(709.7), 1.6549840276802644e308)

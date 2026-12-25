@@ -1,6 +1,6 @@
 # The timeline: times that advance, entries in order, and clearing by type and name.
 
-from performance import *
+from src.performance import *
 
 
 def main() raises:

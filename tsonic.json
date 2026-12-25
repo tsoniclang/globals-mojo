@@ -1,1 +1,27 @@
-{ "name": "js:", "targets": ["mojo"], "internal": ["text/utf8", "text/utf16", "text/singlebyte", "text/hex", "text/label", "url/record", "url/parser", "url/authority", "url/setters", "url/path", "url/host", "url/ipv4", "url/ipv6", "url/percent", "url/query", "url/list"] }
+{
+    "name": "js:",
+    "targets": [
+        "mojo"
+    ],
+    "internal": [
+        "date/calendar",
+        "date/iso",
+        "date/local",
+        "text/hex",
+        "text/label",
+        "text/singlebyte",
+        "text/utf16",
+        "text/utf8",
+        "url/authority",
+        "url/host",
+        "url/ipv4",
+        "url/ipv6",
+        "url/list",
+        "url/parser",
+        "url/path",
+        "url/percent",
+        "url/query",
+        "url/record",
+        "url/setters"
+    ]
+}

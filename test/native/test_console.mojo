@@ -1,15 +1,16 @@
 # The output of contract/cases/console/lines.ts.
 
-from console import nativeError, nativeLog
+from src.console import ConsoleState, nativeError, nativeLog
 
 
-def main():
-    nativeLog("text: hello world")
-    nativeLog("empty:")
-    nativeLog("")
-    nativeLog("line feed: first\nsecond")
-    nativeLog("unicode: café 😃 日本語")
-    nativeError("error: hidden")
-    nativeLog("order: one")
-    nativeLog("order: two")
-    nativeLog("order: three")
+def main() raises:
+    var state = ConsoleState()
+    nativeLog(state, "text: hello world")
+    nativeLog(state, "empty:")
+    nativeLog(state, "")
+    nativeLog(state, "line feed: first\nsecond")
+    nativeLog(state, "unicode: café 😃 日本語")
+    nativeError(state, "error: hidden")
+    nativeLog(state, "order: one")
+    nativeLog(state, "order: two")
+    nativeLog(state, "order: three")

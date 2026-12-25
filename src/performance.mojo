@@ -47,7 +47,7 @@ struct _Entry(Copyable, Movable):
         self.duration = duration
 
 
-struct Timeline(Movable):
+struct Timeline(Defaultable, Movable):
     """The state of one thread: where its times begin and what was recorded."""
 
     var origin: Float64
