@@ -12,3 +12,13 @@ export { URL, URLSearchParams, URLSearchParamsEntry } from "./url";
 export { Timer, setTimeout, setInterval, setImmediate, clearTimeout, clearInterval, clearImmediate, queueMicrotask } from "./timers";
 export { EventInit, Event, EventTarget, AddEventListenerOptions, EventSubscription } from "./events";
 export { AbortController, AbortSignal } from "./abort";
+export {
+    StreamStrategy, PipeToOptions, ReadableStreamSource, ReadableStreamReadResult,
+    WritableStreamSink, TransformStreamTransformer
+} from "./streams";
+export { ReadableStreamDefaultController, ReadableStreamDefaultReader } from "./streams";
+export { ReadableStream } from "./streams";
+export { WritableStreamDefaultController, WritableStreamDefaultWriter } from "./streams";
+export { TransformStream, TransformStreamDefaultController } from "./streams";
+export { WritableStream } from "./streams";
+export { CompressionStream, DecompressionStream } from "./streams";

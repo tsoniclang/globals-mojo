@@ -7,8 +7,8 @@ in progress. No operation has a confirmed platform exclusion.
 
 Console, math, number parsing, non-locale Date operations, URL,
 URLSearchParams, URI, base64, clone, TextEncoder, byte and text helpers,
-performance measurements, events, abort signals and timers are
-available. The installed contract checks 292 of the 1,118 signatures and members in the two export
+performance measurements, events, abort signals, timers and byte streams are
+available. The installed contract checks 393 of the 1,118 signatures and members in the two export
 modules. [Missing signatures](../test/contract/missing.json) are
 listed by import path, including the export modules.
 
@@ -21,13 +21,14 @@ Native tests cover output, closed pipes, math, number conversion, dates,
 local time, the performance timeline and both directions of ICU domain
 conversion. Installed Mojo clients exercise calendar boundaries, UTF-8 counts and
 ordering, numeric operations, linked cancellation, zero and long
-timers, reentrant cancellation and release when the program ends. Portable
+timers, reentrant cancellation, stream locks, tee cancellation, truncated
+gzip and release when the program ends. Portable
 probes compare URL parsing, setters, search parameters, codecs, URI
 and base64 with independent controls.
 
 ## Remaining groups
 
-Implement streams, the remaining text and
+Implement the remaining text and
 performance operations, crypto, fetch, WebSocket, Intl and locale
 formatting. Until then the time zone label is the system abbreviation
 as described in [Date](web/date.md).

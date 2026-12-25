@@ -1,6 +1,6 @@
 {
   "source": "globals-js",
-  "commit": "505818c581b3fdb6ae31445c55bfe97330a55bb0",
+  "commit": "e0fdb82865d92b9840361fba0bf045c2303017df",
   "files": [
     "docs/differences.md",
     "src/clone.ts",
@@ -10,6 +10,7 @@
     "src/date/local.ts",
     "src/events.ts",
     "src/math.ts",
+    "src/streams/model.ts",
     "src/subscriptions/handle.ts",
     "src/timers.rules.json",
     "src/timers.ts",

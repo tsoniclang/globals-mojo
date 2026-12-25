@@ -253,35 +253,7 @@
         "performance: static now(): float64", "performance: static timeOrigin(): float64"
     ]],
     ["streams.ts", [
-        "CompressionStream: constructor(format: string)", "CompressionStream: readable(): ReadableStream", "CompressionStream: writable(): WritableStream",
-        "DecompressionStream: constructor(format: string)", "DecompressionStream: readable(): ReadableStream", "DecompressionStream: writable(): WritableStream",
-        "PipeToOptions: constructor()", "PipeToOptions: preventAbort: boolean | null", "PipeToOptions: preventCancel: boolean | null",
-        "PipeToOptions: preventClose: boolean | null", "PipeToOptions: signal: AbortSignal | null", "ReadableStream: cancel(reason: string): Task<void>",
-        "ReadableStream: constructor()", "ReadableStream: constructor(handle: NativeReadableStream)", "ReadableStream: constructor(handle: NativeReadableStream, lease: owned<Shared<StreamLifetime> | null>)",
-        "ReadableStream: constructor(source: owned<AsyncSequence<uint8[]>>, lifetime: owned<StreamLifetime>)", "ReadableStream: constructor(source: owned<ReadableStreamSource>)", "ReadableStream: constructor(source: owned<ReadableStreamSource>, strategy: StreamStrategy)",
-        "ReadableStream: getReader(): ReadableStreamDefaultReader", "ReadableStream: locked(): boolean", "ReadableStream: pipeThrough(transform: TransformStream): ReadableStream",
-        "ReadableStream: pipeTo(destination: WritableStream): Task<void>", "ReadableStream: pipeTo(destination: WritableStream, options: PipeToOptions): Task<void>", "ReadableStream: static from(data: owned<uint8[]>): ReadableStream",
-        "ReadableStream: static from(source: owned<AsyncSequence<uint8[]>>): ReadableStream", "ReadableStream: tee(): ReadableStream[]", "ReadableStream: values(): AsyncSequence<uint8[]>",
-        "ReadableStreamDefaultController: close(): void", "ReadableStreamDefaultController: constructor(handle: NativeReadableStreamDefaultController)", "ReadableStreamDefaultController: desiredSize(): int64 | null",
-        "ReadableStreamDefaultController: enqueue(chunk: owned<uint8[]>): void", "ReadableStreamDefaultController: error(message: string): void", "ReadableStreamDefaultReader: cancel(reason: string): Task<void>",
-        "ReadableStreamDefaultReader: closed(): Task<void>", "ReadableStreamDefaultReader: constructor(handle: NativeReadableStreamDefaultReader, lease: owned<Shared<StreamLifetime> | null>)", "ReadableStreamDefaultReader: read(): Task<ReadableStreamReadResult>",
-        "ReadableStreamDefaultReader: releaseLock(): void", "ReadableStreamReadResult: constructor(done: boolean, value: owned<uint8[] | null>)", "ReadableStreamReadResult: readonly done: boolean",
-        "ReadableStreamReadResult: readonly value: uint8[] | null", "ReadableStreamSource: cancel: ((reason: string) => Task<void>) | null", "ReadableStreamSource: constructor()",
-        "ReadableStreamSource: pull: ((controller: ReadableStreamDefaultController) => Task<void>) | null", "ReadableStreamSource: start: ((controller: ReadableStreamDefaultController) => Task<void>) | null", "StreamStrategy: constructor(highWaterMark: int64)",
-        "StreamStrategy: readonly highWaterMark: int64", "TransformStream: constructor()", "TransformStream: constructor(transformer: owned<TransformStreamTransformer>)",
-        "TransformStream: constructor(transformer: owned<TransformStreamTransformer>, writableStrategy: StreamStrategy, readableStrategy: StreamStrategy)", "TransformStream: pipeFrom(source: NativeReadableStream, lease: owned<Shared<StreamLifetime> | null>): ReadableStream", "TransformStream: readable(): ReadableStream",
-        "TransformStream: writable(): WritableStream", "TransformStreamDefaultController: constructor(handle: NativeTransformStreamDefaultController)", "TransformStreamDefaultController: desiredSize(): int64 | null",
-        "TransformStreamDefaultController: enqueue(chunk: owned<uint8[]>): void", "TransformStreamDefaultController: error(message: string): void", "TransformStreamDefaultController: terminate(): void",
-        "TransformStreamTransformer: constructor()", "TransformStreamTransformer: flush: ((controller: TransformStreamDefaultController) => Task<void>) | null", "TransformStreamTransformer: start: ((controller: TransformStreamDefaultController) => Task<void>) | null",
-        "TransformStreamTransformer: transform: ((chunk: owned<uint8[]>, controller: TransformStreamDefaultController) => Task<void>) | null", "WritableStream: abort(reason: string): Task<void>", "WritableStream: close(): Task<void>",
-        "WritableStream: constructor()", "WritableStream: constructor(handle: NativeWritableStream)", "WritableStream: constructor(sink: owned<WritableStreamSink>)",
-        "WritableStream: constructor(sink: owned<WritableStreamSink>, strategy: StreamStrategy)", "WritableStream: getWriter(): WritableStreamDefaultWriter", "WritableStream: locked(): boolean",
-        "WritableStream: pipeFrom(source: NativeReadableStream, options: PipeToOptions): Task<void>", "WritableStreamDefaultController: constructor(handle: NativeWritableStreamDefaultController)", "WritableStreamDefaultController: error(message: string): void",
-        "WritableStreamDefaultController: signal(): AbortSignal", "WritableStreamDefaultWriter: abort(reason: string): Task<void>", "WritableStreamDefaultWriter: close(): Task<void>",
-        "WritableStreamDefaultWriter: closed(): Task<void>", "WritableStreamDefaultWriter: constructor(handle: NativeWritableStreamDefaultWriter)", "WritableStreamDefaultWriter: desiredSize(): int64 | null",
-        "WritableStreamDefaultWriter: ready(): Task<void>", "WritableStreamDefaultWriter: releaseLock(): void", "WritableStreamDefaultWriter: write(chunk: owned<uint8[]>): Task<void>",
-        "WritableStreamSink: abort: ((reason: string) => Task<void>) | null", "WritableStreamSink: close: (() => Task<void>) | null", "WritableStreamSink: constructor()",
-        "WritableStreamSink: write: ((chunk: owned<uint8[]>, controller: WritableStreamDefaultController) => Task<void>) | null"
+        "ReadableStream: constructor(source: owned<AsyncSequence<uint8[]>>, lifetime: owned<StreamLifetime>)"
     ]],
     ["text.ts", [
         "TextDecodeOptions: constructor()", "TextDecodeOptions: stream: boolean | null", "TextDecoder: constructor()",
@@ -289,13 +261,6 @@
         "TextDecoder: decode(this: mut<TextDecoder>, input: Slice<uint8>): string", "TextDecoder: decode(this: mut<TextDecoder>, input: Slice<uint8>, options: TextDecodeOptions): string", "TextDecoder: readonly encoding: string",
         "TextDecoder: readonly fatal: boolean", "TextDecoder: readonly ignoreBOM: boolean", "TextDecoderOptions: fatal: boolean | null",
         "TextEncoder: encode(text: string): uint8[]"
-    ]],
-    ["timers.ts", [
-        "Timer: cancel(): void", "Timer: cancelled(): boolean", "Timer: constructor(handle: NativeTimer)",
-        "Timer: hasRef(): boolean", "Timer: ref(): void", "Timer: refresh(): void",
-        "Timer: unref(): void", "function clearImmediate(timer: Timer | null): void", "function clearInterval(timer: Timer | null): void",
-        "function clearTimeout(timer: Timer | null): void", "function queueMicrotask(callback: owned<() => void>): void", "function setImmediate(callback: owned<() => void>): Timer",
-        "function setInterval(callback: owned<() => void>, milliseconds: uint32): Timer", "function setTimeout(callback: owned<() => void>, milliseconds: uint32): Timer"
     ]],
     ["websocket.ts", [
         "WebSocket: bufferedAmount(): int64", "WebSocket: close(): void", "WebSocket: close(code: int32, reason: string): void",
