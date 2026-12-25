@@ -1,0 +1,172 @@
+import { Decoder, Header, fieldLimit, headLimit, chunkLineLimit, requestLine, statusLine } from "js:globals";
+
+function text(data: uint8[]): string {
+    const result = string.fromBytes(data);
+    if (result === null) throw new Error("invalid text in fixture");
+    return result;
+}
+
+function fields(list: Header[]): string {
+    let out = "";
+    for (const entry of list) out = out + "|" + entry.name + "=" + entry.value;
+    return out;
+}
+
+class Trial {
+    decoder: Decoder;
+    final: boolean;
+    heads: string;
+    data: uint8[];
+    extra: string;
+
+    constructor(method: string, count: uint32) {
+        this.decoder = new Decoder(method !== "", method, count);
+        this.final = false;
+        this.heads = "";
+        this.data = [];
+        this.extra = "";
+    }
+
+    give(this: mut<Trial>, part: owned<uint8[]>): void {
+        if (this.decoder.done()) {
+            this.extra = this.extra + text(part);
+            return;
+        }
+        this.decoder.put(move(part));
+        while (!this.final) {
+            const head = this.decoder.head();
+            if (head === null) return;
+            const status = head.status;
+            this.final = status < 100 || status === 101 || status >= 200;
+            const line = status === 0 ? requestLine(head.method, head.target, head.version)
+                : statusLine(status, head.reason, head.version);
+            this.heads = this.heads + line + fields(head.headers) + ";";
+        }
+        while (!this.decoder.done()) {
+            const bytes = this.decoder.read();
+            if (bytes === null) break;
+            for (const byte of bytes) this.data.add(byte);
+        }
+        if (this.decoder.done()) this.extra = text(this.decoder.rest());
+    }
+
+    run(this: mut<Trial>, bytes: uint8[], split: uint32): string {
+        if (split > bytes.count) {
+            for (const byte of bytes) this.give([byte]);
+        } else {
+            let a: uint8[] = [];
+            let b: uint8[] = [];
+            for (const byte of bytes.slice(0, split)) a.add(byte);
+            for (const byte of bytes.slice(split)) b.add(byte);
+            this.give(move(a));
+            this.give(move(b));
+        }
+        if (!this.decoder.done()) this.decoder.end();
+        if (!this.final || !this.decoder.done()) throw new Error("missing message");
+        const tail = fields(this.decoder.trailers());
+        const upgraded = this.decoder.upgraded() ? "+" : "";
+        return this.heads + text(this.data) + tail + "/" + upgraded + this.extra;
+    }
+}
+
+function splitEvery(method: string, input: string, expected: string): void {
+    const bytes = input.toBytes();
+    let split: uint32 = 0;
+    while (split <= bytes.count + 1) {
+        let trial = new Trial(method, fieldLimit);
+        const result = trial.run(bytes, split);
+        if (result !== expected) throw new Error(`split ${split}: ${result}`);
+        split += 1;
+    }
+}
+
+function rejected(input: string, split: uint32, count: uint32): void {
+    let trial = new Trial("GET", count);
+    try {
+        trial.run(input.toBytes(), split);
+    } catch (error) {
+        if (!error.message.startsWith("HPE_")) throw move(error);
+        try {
+            trial.decoder.put("HTTP/1.1 200 OK\r\n\r\n".toBytes());
+        } catch (closed) {
+            if (closed.message.startsWith("HPE_CLOSED_CONNECTION")) return;
+            throw move(closed);
+        }
+        throw new Error("accepted after failure");
+    }
+    throw new Error(`accepted invalid message at ${split}`);
+}
+
+function bad(input: string): void {
+    let i: uint32 = 0;
+    while (i <= input.byteCount + 1) {
+        rejected(input, i, fieldLimit);
+        i += 1;
+    }
+}
+
+function accepted(): void {
+    const ok = "HTTP/1.1 200 OK";
+    const fixed = "Content-Length: 3";
+    const encoded = "Transfer-Encoding: gzip; f=\"a,b\", chunked";
+    splitEvery("GET", ok + "\r\n" + fixed + "\r\n\r\nabc" + ok, ok + "|Content-Length=3;abc/" + ok);
+    splitEvery("GET", "HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 103 Hints\r\nLink: /\r\n\r\n" + ok
+        + "\r\nX:  a\t\r\nx:b\r\n" + encoded + "\r\n\r\n2;z=\"a;b\"\r\nab\r\n1;a\r\nc\r\n0\r\nX: T\r\nX: S\r\n\r\nnext",
+        "HTTP/1.1 100 Continue;HTTP/1.1 103 Hints|Link=/;" + ok
+        + "|X=a|x=b|Transfer-Encoding=gzip; f=\"a,b\", chunked;abc|X=T|X=S/next");
+    splitEvery("GET", "HTTP/1.1 101 Switch\r\n\r\nWS", "HTTP/1.1 101 Switch;/+WS");
+    splitEvery("CONNECT", ok + "\r\n\r\ntunnel", ok + ";/+tunnel");
+    splitEvery("HEAD", ok + "\r\n" + fixed + "\r\n\r\nabc", ok + "|Content-Length=3;/abc");
+    splitEvery("GET", "HTTP/1.1 304 Same\r\n\r\nnext", "HTTP/1.1 304 Same;/next");
+    splitEvery("GET", "HTTP/1.1 204 Empty\r\n\r\nnext", "HTTP/1.1 204 Empty;/next");
+    splitEvery("GET", "HTTP/1.0 200 OK\r\n\r\nabc", "HTTP/1.0 200 OK;abc/");
+    splitEvery("", "POST / HTTP/1.1\r\n" + fixed + "\r\n\r\nabc", "POST / HTTP/1.1|Content-Length=3;abc/");
+    splitEvery("", "GET / HTTP/1.1\r\n\r\nnext", "GET / HTTP/1.1;/next");
+}
+
+function failures(): void {
+    const line = "HTTP/1.1 200 OK\r\n";
+    const chunks = line + "Transfer-Encoding: chunked\r\n\r\n";
+    bad("HTTP/1.1 20 OK\r\n\r\n");
+    bad(line + "x: a\n\r\n");
+    bad(line + "x: a\r\nb : b\r\n\r\n");
+    bad(line + "x: a\r\n b\r\n\r\n");
+    bad(line + "x: a\0b\r\n\r\n");
+    bad(line + "x: a\r");
+    bad(line + "Content-Length: 3\r\n\r\na");
+    bad(line + "Content-Length: 1\r\nContent-Length: 1\r\n\r\na");
+    bad(line + "Content-Length: 0\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n");
+    const lengths = ["", "+1", "-2", "18446744073709551616", "0x10", "1,1"];
+    for (const length of lengths) bad(line + "Content-Length: " + length + "\r\n\r\n");
+    bad(line + "Transfer-Encoding: chunked, gzip\r\n\r\n");
+    bad(line + "Transfer-Encoding: chunked, chunked\r\n\r\n");
+    bad(chunks + "10000000000000000\r\n");
+    bad(chunks + "x\r\n");
+    bad(chunks + "0;x=\"oops\r\n\r\n");
+    bad(chunks + "1\r\naZ\r\n0\r\n\r\n");
+    bad(chunks + "2\r\na");
+    bad(chunks + "0\r\nContent-Length: 2\r\n\r\n");
+    bad(chunks + "0\r\nX: ok\r");
+}
+
+function repeated(count: uint32): string {
+    let bytes: uint8[] = [];
+    while (bytes.count < count) bytes.add(97);
+    return text(bytes);
+}
+
+function limits(): void {
+    const first = "HTTP/1.1 204 Empty\r\nX:";
+    const limit = first + repeated(headLimit - first.byteCount - 4);
+    let trial = new Trial("GET", fieldLimit);
+    trial.run((limit + "\r\n\r\n").toBytes(), 1);
+    rejected(limit + "z\r\n\r\n", 2, fieldLimit);
+    rejected(first + "a\r\nY:b\r\n\r\n", 3, 1);
+    rejected("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n1;" + repeated(chunkLineLimit), 1, fieldLimit);
+}
+
+export function main(): void {
+    accepted();
+    failures();
+    limits();
+}

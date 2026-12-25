@@ -67,20 +67,28 @@ function verifyVersion(version: string): void {
     }
 }
 
-export function requestLine(method: string, target: string, version: string): string {
+function checkRequest(method: string, target: string, version: string): void {
     checkToken(method);
     if (target.isEmpty) throw new Error("HPE_INVALID_URL: Empty target");
     for (const code of target) {
         if (code <= 32 || code >= 127) throw new Error("HPE_INVALID_URL: Invalid target");
     }
     verifyVersion(version);
+}
+
+export function requestLine(method: string, target: string, version: string): string {
+    checkRequest(method, target, version);
     return method + " " + target + " " + version;
 }
 
-export function statusLine(status: uint32, reason: string, version: string): string {
+function checkStatus(status: uint32, reason: string, version: string): void {
     verifyVersion(version);
     if (status < 100 || status > 999) throw new Error("HPE_INVALID_STATUS: Expected three digits");
     checkText(reason);
+}
+
+export function statusLine(status: uint32, reason: string, version: string): string {
+    checkStatus(status, reason, version);
     return `${version} ${status} ${reason}`;
 }
 
@@ -116,8 +124,8 @@ export class Head {
         this.version = response ? first : last;
         this.status = response ? statusCode(second) : 0;
         this.reason = response ? last : "";
-        if (response) statusLine(this.status, this.reason, this.version);
-        else requestLine(this.method, this.target, this.version);
+        if (response) checkStatus(this.status, this.reason, this.version);
+        else checkRequest(this.method, this.target, this.version);
         this.headers = move(fields);
     }
 }
