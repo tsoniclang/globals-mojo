@@ -98,6 +98,9 @@ Only a complete response, complete upload and agreement on persistence
 make a connection eligible for reuse. A caller can retain a connection
 for its pool. The default exchange closes an ineligible connection.
 Dropping an unread body aborts the exchange and releases its producer.
+Report any failure during automatic release through the same private
+`subscriptions/report` operation used by a dropped stream reader. An
+explicit abort leaves no remaining body bytes available to the caller.
 
 ## Tests
 
