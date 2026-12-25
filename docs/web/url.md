@@ -87,3 +87,10 @@ export class URL {
 ```
 
 A `URL` owns its record and its `URLSearchParams`. `searchParams(this: mut<URL>): mut<URLSearchParams, this>` returns a loan of it. The parameters keep whether they were changed: the query of the URL is their text if so, and otherwise that of the record. `setSearch` and `setHref` write the record and make the parameters anew.
+
+## Network endpoint
+
+The private `url/endpoint.ts` gives HTTP and WebSocket callers the
+hostname without IPv6 brackets, the effective port, the request path
+with its query and the security flag. Use port 443 by default for HTTPS
+and WSS, 80 for HTTP and WS. The callers validate the scheme first.

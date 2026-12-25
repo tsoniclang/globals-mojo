@@ -85,7 +85,8 @@ and HTTPS.
 
 The private Fetch exchange in `fetch/client.ts` calls
 [network/http](../network/http.md) for each HTTP request. That layer
-owns the wire, duplex upload, response framing and early response. Use
+owns the wire, duplex upload, response framing and early response.
+Use the [URL endpoint](url.md#network-endpoint) for each request. Use
 system trust and check the URL host on HTTPS. Register the abort
 callback before connection setup. It captures only a connection,
 so the signal cannot retain itself through the callback. Keep the

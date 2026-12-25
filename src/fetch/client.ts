@@ -8,6 +8,7 @@ import { ReadableStream } from "../streams";
 import type { StreamLifetime } from "../streams/read";
 import { reportError } from "../subscriptions/report";
 import { URL } from "../url";
+import { Endpoint } from "../url/endpoint";
 import { BodyHold } from "./body";
 import { dataResponse } from "./data";
 import { Headers } from "./headers";
@@ -56,12 +57,6 @@ async function* chunks(
         signal.throwIfAborted();
         throw move(error);
     }
-}
-
-function hostName(url: URL): string {
-    const name = url.hostname();
-    if (!name.startsWith("[")) return name;
-    return name.slice(name.start.next() ?? name.end, name.end.previous() ?? name.start);
 }
 
 function outgoing(url: URL, headers: Headers, size: uint32 | null): Header[] {
@@ -121,8 +116,7 @@ class Route {
         this.saved = saved === null ? null : new Shared<uint8[]>(move(saved));
     }
 
-    message(source: owned<AsyncSequence<uint8[]> | null>): Message {
-        const target = this.url.pathname() + this.url.search();
+    message(target: string, source: owned<AsyncSequence<uint8[]> | null>): Message {
         const saved = copy(this.saved);
         if (saved === null) return new Message(this.method, target, outgoing(this.url, this.headers, null), move(source));
         const headers = outgoing(this.url, this.headers, saved.value.count);
@@ -164,21 +158,20 @@ async function exchange(input: owned<RequestHead>, address: owned<URL>): Task<Re
     let retry = false;
     while (true) {
         input.signal.throwIfAborted();
-        const secure = route.url.protocol() === "https:";
-        if (!secure && route.url.protocol() !== "http:") throw new Error("fetch failed");
+        const scheme = route.url.protocol();
+        if (scheme !== "https:" && scheme !== "http:") throw new Error("fetch failed");
+        const endpoint = new Endpoint(route.url);
         const key = route.url.origin();
         const available = retry ? null : checkout(key);
         const reused = available !== null;
         const connection = move(available) ?? new Connection();
         const lifetime = new Lifetime(connection, input.signal);
         const canRetry = reused && stream === null && idempotent(route.method);
-        const message = route.message(replace(stream, null));
+        const message = route.message(endpoint.target, replace(stream, null));
         try {
             if (!reused) {
-                const host = hostName(route.url);
-                const port = uint16.parse(route.url.port()) ?? (secure ? uint16(443) : uint16(80));
-                const tls = secure ? new TlsOptions(host) : null;
-                await connection.connect(host, port, tls);
+                const tls = endpoint.secure ? new TlsOptions(endpoint.hostname) : null;
+                await connection.connect(endpoint.hostname, endpoint.port, tls);
             }
             const result = await request(connection, move(message));
             const { status, reason, headers, body } = move(result);

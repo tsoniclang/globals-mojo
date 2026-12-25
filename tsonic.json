@@ -89,6 +89,7 @@
         "timers/handles",
         "uri/component",
         "url/authority",
+        "url/endpoint",
         "url/host",
         "url/ipv4",
         "url/ipv6",
