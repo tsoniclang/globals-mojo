@@ -16,4 +16,4 @@ and `TSONIC_ROOT` from the common compiler checkout.
 
 Run `npm test` for the source comparison, native programs, installed
 Mojo clients, portable checks and the shared suite. See the
-[design](docs/design.md) for the scope and exact interim inventories.
+[design](docs/design.md) for the scope and checks on both targets.

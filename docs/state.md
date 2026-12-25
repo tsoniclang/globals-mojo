@@ -10,13 +10,10 @@ URLSearchParams, URI, base64, clone, TextEncoder, TextDecoder, byte and text hel
 performance measurements and observers, events, abort signals, timers, byte streams,
 blobs, forms, headers, request and response bodies, Fetch, WebSocket and Web Crypto are available.
 The installed contract checks all 1,118 signatures and members in the two export
-modules. [Missing signatures](../test/contract/missing.json) are
-listed by import path, including the export modules.
-
-The [pending list](../test/pending.json) records the exact diagnostics
-for each client that cannot yet run. The [use list](../test/contract/uncovered.json)
-records every declaration without a successful installed client.
-The [test procedure](design.md#6-tests) rejects any stale entry.
+modules. The [test procedure](design.md#6-tests) runs all 120 shared
+clients and checks calls and uses of every one of the 999 public
+declarations. A missing signature, a failing client or an unused
+declaration fails the run.
 
 Native tests cover output, closed pipes, math, number conversion, dates,
 local time, the performance timeline and both directions of ICU domain

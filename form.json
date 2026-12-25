@@ -1,6 +1,6 @@
 {
   "source": "globals-js",
-  "commit": "af3a4fcfc819955cd5497d2c37ca42985b4a2752",
+  "commit": "ee8a227c627b1f31259b3044e5abb8d9115cf35e",
   "files": [
     "docs/differences.md",
     "src/clone.ts",
