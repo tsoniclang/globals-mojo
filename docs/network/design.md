@@ -98,8 +98,9 @@ Use the private `streams/wait` operations for suspension. Queue competing
 calls in arrival order. A successful, failed or cancelled operation removes
 its place and wakes its successor. An uncontended direction needs no
 pending signal. DNS and selector tasks signal their completion in a
-finally block. Subscribe to completion and abort together before starting
-the observer. Abort releases the task, including a pending worker result.
+finally block. Register one signal with the abort list before starting
+the observer. Completion wakes that signal directly. A wake cannot fail
+and does not require copying or finishing a result. Abort releases the task, including a pending worker result.
 No task owns itself through the control block.
 
 A TLS operation can need both directions. After a native step release all
@@ -115,6 +116,10 @@ send a later message on that connection.
 The Linux x86-64 host supplies libc. OpenSSL is loaded only on demand.
 Every system error retains its structured code. `errors.mojo` owns
 `errno`, `clear_errno`, `copied`, `c_string`, `describe` and `failure(call, code)`.
+Read and clear the calling thread’s error through `std.ffi.get_errno`
+and `std.ffi.set_errno`. For `strerror`, the C result is a pointer to
+bytes as in the standard library. Keep that declaration in this module
+only. The Node native suite links all three packages together.
 Use `c_string` on a span of a caller-owned buffer to keep the loan
 through conversion. Use `copied` for an external null-terminated pointer.
 The saved number belongs to the calling thread. Capture it before

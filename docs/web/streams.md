@@ -42,6 +42,8 @@ never hold both list guards together. The private native file `wait.mojo`
 owns the three loop operations for both the global and Node libraries.
 The private `streams/wait` module exports the signal type, its three
 operations and `Waiters` for network tasks and Node's single wake.
+The `next` overload taking a signal registers that same signal on a
+waiter list so another task can wake it without acquiring the list.
 These names are internal to a provider.
 A token compares its slot and generation. It awaits that signal once. Any change that
 could satisfy its condition wakes it on the same loop. The wake never
