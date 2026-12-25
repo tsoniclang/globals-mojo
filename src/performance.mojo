@@ -2,9 +2,8 @@
 
 from std.ffi import external_call
 from std.memory import ArcPointer
-from tsonic_runtime.fault import Failure
-from tsonic_runtime.loop import Handler, Loop, Timer
-from .timers.handles import Tick
+from tsonic_runtime.loop import Loop, Timer
+from .timers.handles import Delivery, Tick
 
 # The numbers of the clocks of Linux.
 comptime _REALTIME: Int32 = 0
@@ -165,24 +164,12 @@ def nativeClear(mut timeline: Timeline, entryType: String, var name: Optional[St
     timeline.history.entries[] = kept^
 
 
-@fieldwise_init
-struct _Delivery[F: Tick](Handler, not Deinitable):
-    var callback: Self.F
-
-    def call(mut self, mut loop: Loop) raises Failure -> Optional[UInt64]:
-        self.callback.invoke(loop)
-        return None
-
-    def end(deinit self, mut loop: Loop) raises Failure:
-        self.callback^.end(loop)
-
-
 def nativeObserver() -> NativeObserver:
     return NativeObserver(ArcPointer(_Observation()))
 
 
 def nativeRegister[F: Tick, //](mut loop: Loop, observer: NativeObserver, var handler: F):
-    observer.state[].token = loop.register(_Delivery[F](handler^))
+    observer.state[].token = loop.register(Delivery[F](handler^))
 
 
 def nativeObserve(
