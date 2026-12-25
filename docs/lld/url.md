@@ -14,11 +14,13 @@ The parser of the URL Standard is written in the language in `url/`. One native 
 
 `url/host` lowercases a domain that is ASCII and has no label that begins with `xn--`. Every other domain goes to `nativeDomainToAscii(domain): string | null`, which is `idn2_to_ascii_8z` of libidn2 with NFC and UTS 46 without transitional mappings. The library is loaded at the first such name and stays loaded. Without `libidn2.so.0` the call raises.
 
-libidn2 refuses invalid punycode, such as `xn--a`, which the standard asks for and Node 26 accepts.
+The declaration and the native function belong to `url/host`. Node decides
+the result even where libidn2 disagrees. For example, Node 26 accepts
+`https://xn--a/`. The common URL cases check host conversion against Node.
 
 ## Classes
 
-Not written yet: they have several constructors, which the compiler does not have yet.
+Overloaded constructors use the public signatures of globals-js.
 
 ```ts
 export class URLSearchParams {

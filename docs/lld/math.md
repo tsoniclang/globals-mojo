@@ -13,7 +13,10 @@
 
 **Why not `std.math` for the last row.** In Mojo 1.3.0, `std.math.exp(709.7)` is infinite and `exp(-745.0)` is 0, where the results are 1.65e308 and 5e-324; `pow(NaN, 0.5)` is infinite; `log10`, `cbrt`, `hypot` and `tanh` differ from the C library in the last digit for common inputs. The C library is in every Mojo program.
 
-`pow` follows C and IEEE 754: `pow(1, NaN)` and `pow(-1, ±inf)` are 1. JavaScript gives NaN. The cases do not fix these.
+JavaScript determines the special cases of `pow`. A NaN exponent gives NaN.
+An infinite exponent on a base of magnitude one gives NaN. An exponent
+of zero gives 1 even for a NaN base. Use the C operation for the remaining
+inputs. The result category and sign are part of the contract.
 
 No function fails, keeps an input or calls the program. All can be called on any thread.
 

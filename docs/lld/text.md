@@ -5,21 +5,22 @@ All of it is written in the language; there is no native file. A string of Mojo 
 | File | Content |
 | --- | --- |
 | `text.ts` | `TextEncoder`, `TextEncodeIntoResult`, `TextDecoderOptions`, `TextDecodeOptions` |
-| `text/label.ts` | `encodingOf(label)`: `utf-8`, `utf-16le`, `utf-16be` or `windows-1252` for the labels of the Encoding standard; another label is an error `ERR_ENCODING_NOT_SUPPORTED` |
-| `text/utf8.ts`, `text/utf16.ts` | decoders that keep an unfinished character between two pieces; wrong input gives U+FFFD, or an error `ERR_ENCODING_INVALID_ENCODED_DATA` with `fatal` |
+| `text/label.ts` | `encodingOf(label)`: `utf-8`, `utf-16le`, `utf-16be` or `windows-1252` for the labels of the Encoding standard; another label is an error `ERR_INVALID_ARG_VALUE` |
+| `text/utf8.ts`, `text/utf16.ts` | decoders that keep an unfinished character between two pieces; wrong input gives U+FFFD, or an error `ERR_ENCODING_INVALID` with `fatal` |
 | `text/singlebyte.ts` | windows-1252 |
 
 `TextEncodeIntoResult.read` counts units of UTF-16 and `written` counts bytes, as in the standard.
 
 ## TextDecoder
 
-Not written yet: it has two constructors, which the compiler does not have yet.
+The default constructor selects UTF-8. Other overloads accept a label and optional settings.
 
 ```ts
 export class TextDecoder {
     readonly encoding: string;
     readonly fatal: boolean;
     readonly ignoreBOM: boolean;
+    constructor();
     constructor(label: string);
     constructor(label: string, options: TextDecoderOptions);
     decode(this: mut<TextDecoder>): string;

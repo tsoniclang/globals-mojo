@@ -12,4 +12,4 @@ The zone is that of the process, which the C library takes from `TZ`. A local ti
 
 `nativeLocalOffset` does not raise; `nativeLocalToMilliseconds` raises if it does not get seven parts. Both can be called on any thread.
 
-The copied `date.ts` does not declare the two functions of local time yet, so they are not part of the public names.
+The globals-js Date form declares these native operations for the local methods. The common UTC calendar keeps years 0 through 99 as written and refuses invalid dates. Parsing a time requires an explicit zone.

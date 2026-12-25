@@ -1,14 +1,29 @@
 # High-level design
 
-`globals-mojo` is the library `js:globals` for programs that are compiled with Mojo, on Linux. The names, types and meaning of its declarations are those of `globals-js`, which defines the form. This page and `lld/` describe only what belongs to the code for Mojo.
+`globals-mojo` supplies the installed `js:` library on Linux. The
+[globals-js scope](https://github.com/tsoniclang/globals-js/blob/main/docs/scope.md)
+and its linked pages define the public form, including `js:globals` and the
+separate `js:intl` module.
 
 ## 1. Rules
 
-- The form is that of `globals-js`. A difference in a declaration is a defect, except where this page lists it in section 4.
-- The code is native to Mojo and Linux. It uses `std` where `std` gives the right result, and otherwise the C library or a system library through `std.ffi`.
-- A function that the language can express is written in the language. A native file has only what the language cannot do.
-- No code runs when a module is loaded. State of a thread is a struct of a native file, which the backend keeps in its loop.
-- Numbers follow Mojo and IEEE 754. Where `contract/cases` of `globals-js` fixes a result, that result holds. The last digits of the functions that are not exact, such as `sin`, can differ between platforms.
+- Use the same signatures, ownership, failure points and JavaScript results.
+  Intentional differences are common to all implementations and have a
+  reason in the globals-js design. Only operations impossible on this
+  platform may be omitted from the completed library. Record each in scope
+  with the reason. An import gets the ordinary missing-export diagnostic.
+- Tsonic owns the portable algorithms. Mojo supplies host services through
+  its standard library or system libraries. The last digits of inexact math
+  functions may differ. Special values and signed zero follow JavaScript.
+- Importing a module starts no work. A native state is a `Defaultable`
+  struct of the same module. The target supplies a mutable reference after
+  an optional loop and before the declared arguments. It creates each state
+  on first use per thread and releases it with the loop.
+- The [target's native file rules](https://github.com/tsoniclang/tsonic-mojo/blob/main/docs/design/lld/06-libraries.md#8-native-files)
+  require a Mojo package at the source root with an initializer in each
+  native subpackage. The build links the directory in place under
+  `tsonic_native/<package>`. Imports are relative. Each declaration has its
+  implementation and rules at the matching module path.
 
 ## 2. Files that are copied from globals-js
 
@@ -16,11 +31,13 @@ The files that are purely in the language, or that have only the form and `decla
 
 The script and the test find the repository in the folder that `FORM_SOURCE` names; without it, in `../globals-js`.
 
-`src/globals.ts` is not copied, because it passes on the names of this library, which are more than those of the commit while the other modules are not in `globals-js` yet.
+The public entry points expose the implemented groups. Every helper,
+including the calendar and ISO modules, belongs in `tsonic.json` under
+`internal`. The implementation status identifies any gaps.
 
 ## 3. Directory structure
 
-The complete list. A file is added here first.
+The tree includes the phase A native package layout.
 
     tsonic.json                name, targets, internal modules
     package.json               @tsonic/globals-mojo
@@ -32,7 +49,8 @@ The complete list. A file is added here first.
     scripts/
       take-form.mjs            copies the files of form.json
     src/
-      globals.ts               passes on every public name
+      __init__.mojo            package root
+      globals.ts               exports the available global names
       console.ts               copied
       console.mojo             output
       console.rules.json
@@ -63,8 +81,9 @@ The complete list. A file is added here first.
       url/percent.ts           percent encoding sets
       url/query.ts             application/x-www-form-urlencoded
       url/list.ts              changes of a list of query entries
-      url.mojo                 names of domains outside of ASCII (libidn2)
-      url.rules.json
+      url/__init__.mojo        native URL package
+      url/host.mojo            domain conversion
+      url/host.rules.json
       performance.ts           performance and its entries
       performance.mojo         the clock and the timeline
       performance.rules.json
@@ -76,33 +95,28 @@ The complete list. A file is added here first.
       language/groups.mjs      the programs and what Node gives
       language/urls.mjs        the inputs for URLs
 
-## 4. Differences in the declarations
+## 4. Coverage
 
-These are needed by the language and are reported to the owner of the form.
+[State](state.md) records implementation gaps and the limits of the probes.
+Each phase includes the public entry points for the group.
 
-- A method that changes its object declares `this: mut<…>`: `TextDecoder.decode` and the setters of `URL` and `URLSearchParams`.
-- `URL.searchParams` returns a loan of the object that the URL owns, `mut<URLSearchParams, this>`, not a second handle. A change through it is a change of the URL.
-- `URLSearchParamsEntry`, `TextEncodeIntoResult` and `PerformanceEntry` have public constructors, because the library makes them in other files. Their fields are `readonly`.
-- `structuredClone` needs `T extends Copyable`.
-
-## 5. Not written yet, and why
-
-| Part | Reason |
+| Phase | Modules |
 | --- | --- |
-| classes `URL`, `URLSearchParams`, `TextDecoder` | they have several constructors ([lld/url.md](lld/url.md), [lld/text.md](lld/text.md)). The language allows that by a decision of its owner; the compiler does not have it yet. What is behind them is written and tested. |
-| the further functions of local time of `Date` | `date.ts` of `globals-js` does not declare them yet. The two of [lld/date.md](lld/date.md) are written. |
-| `console.count`, `console.time`, `console.group`, timers, events | their declarations are not in `globals-js` yet |
-| `Math` constants and the further functions of `Math` | the same |
-| `structuredClone` | `globals-js` writes it in the language; it is copied when it exists |
-| `crypto`, `AbortController`, `fetch`, streams, `WebSocket` | the documents of the form are being corrected |
-| `Intl` | Mojo has no ICU; a proposal comes first |
+| A | Complete the partial console, Math, Number and Date surfaces. The URL parser and setters need the public URL and URLSearchParams classes. The existing URI and core functions need verification through the native backend. |
+| B | Complete the text and performance subsets including TextDecoder and observers. Add clone, timers, events, abort, crypto, streams, fetch and websocket. |
+| After the common clients and site generator | Add the separate intl module and the locale-dependent formatting operations that require it. |
 
-## 6. Tests
+The contract includes mutable receivers for value changes, a mutable loan
+from `URL.searchParams` to the parameters owned by its URL and a Copyable
+bound for structuredClone. Public snapshots have readonly fields.
 
-The compiler cannot yet build a program that uses a library with Mojo. So:
+## 5. Tests
 
-- `test/form.mjs` compares the copied files with their commit.
-- `test/native.mjs` builds the programs of `test/native`, which call the native files, and runs them. Where `contract/cases` of `globals-js` covers a native file, they print the same output.
-- The modules in the language do not depend on the platform. `test/language.mjs` builds them with `tsonic-js` and compares their results with those of Node for the same inputs.
-
-Each build runs under a memory limit.
+`test/form.mjs` checks the copied source. `test/native.mjs` builds the native
+probes and `test/language.mjs` compares portable operations with Node.
+The phase A integration plan compiles the same clients from globals-js
+`contract/cases` with each target's installed package. It also reuses the
+generated URL case and local endpoints. Compare the checked scopes in both
+directions, including overloads, ownership and failure rules. Phase C
+requires every group to pass the common clients. Each build and run has
+limits on memory, swap, time and output.
