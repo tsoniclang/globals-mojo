@@ -2,7 +2,7 @@ from std.memory import ArcPointer
 from .icu import NativeIntl, Formatter, International, checked, invalid, size_for, utf8
 from .tags import nativeSystem as numbering
 from .parts import Field, Part, NativeParts, formatted, fields, result_owner, result_value
-from .patterns import Dates, dates, calendar
+from .patterns import Dates, dates, calendar, style
 from .tags import to_id
 
 
@@ -17,13 +17,13 @@ struct NativeDate(ImplicitlyCopyable, Identifiable):
 def nativeStyle(
     service: NativeIntl, locale: String, var zone: Optional[String], date: String, time: String
 ) raises -> NativeDate:
-    return NativeDate(ArcPointer(dates(service, locale, zone, date, time, "")))
+    return NativeDate(ArcPointer(dates(service, locale, zone, (style(date), style(time)), "")))
 
 
 def nativePattern(
     service: NativeIntl, locale: String, var zone: Optional[String], skeleton: String
 ) raises -> NativeDate:
-    return NativeDate(ArcPointer(dates(service, locale, zone, "", "", skeleton)))
+    return NativeDate(ArcPointer(dates(service, locale, zone, (Int32(-1), Int32(-1)), skeleton)))
 
 
 def nativeCalendar(handle: NativeDate) raises -> String:

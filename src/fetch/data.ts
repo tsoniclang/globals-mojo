@@ -47,7 +47,9 @@ export function dataResponse(url: URL, signal: AbortSignal): Response {
     }
     let headers = new Headers();
     headers.set("content-type", media(type));
-    const head = new NativeResponse(200, "OK", move(headers), "basic", url.href(), false);
+    const head = new NativeResponse(200, "OK", move(headers), {
+        type: "basic", url: url.href(), redirected: false
+    });
     const stream = ReadableStream.from(once(move(bytes), copy(signal)));
     return new Response(head, new BodyHold(move(stream), ""));
 }

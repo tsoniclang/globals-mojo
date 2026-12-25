@@ -131,6 +131,29 @@ export type ImportAlgorithmInfo = {
     length: int32 | null
 };
 
+function checkOctetImport(jwk: Jwk | null, format: string, label: string): void {
+    if (jwk !== null) checkName(jwk.kty, "oct", "JWK key type");
+    else checkRawFormat(format, label);
+}
+
+function checkCurveImport(
+    jwk: Jwk | null,
+    kty: string,
+    format: string,
+    curve: string,
+    label: string
+): void {
+    if (jwk !== null) {
+        checkName(jwk.kty, kty, "JWK key type");
+        const crv = jwk.crv;
+        if (crv !== null && crv !== curve) {
+            failInvalid("JWK curve does not match the import algorithm");
+        }
+    } else if (format !== "raw") {
+        checkAsymmetricFormat(format, label);
+    }
+}
+
 export function validateImportAlgorithm(
     algorithm: ImportKeyAlgorithm,
     format: string,
@@ -151,86 +174,36 @@ export function validateImportAlgorithm(
         }
         case is<AesKeyImportParams>: {
             const name = checkAesModeName(algorithm.name, "AES import algorithm");
-            if (jwk !== null) {
-                checkName(jwk.kty, "oct", "JWK key type");
-            } else {
-                checkRawFormat(format, "AES import");
-            }
+            checkOctetImport(jwk, format, "AES import");
             return { name, hash: null, namedCurve: null, length: null };
         }
         case is<HmacImportParams>: {
             checkAlgorithm(algorithm.name, "HMAC", "HMAC import algorithm");
             const hash = checkDigestName(algorithm.hash, "HMAC import");
-            if (jwk !== null) {
-                checkName(jwk.kty, "oct", "JWK key type");
-            } else {
-                checkRawFormat(format, "HMAC import");
-            }
-            return {
-                name: "HMAC",
-                hash,
-                namedCurve: null,
-                length: algorithm.length
-            };
+            checkOctetImport(jwk, format, "HMAC import");
+            return { name: "HMAC", hash, namedCurve: null, length: algorithm.length };
         }
         case is<RsaHashedImportParams>: {
             const name = checkRsaHashedName(algorithm.name, "RSA import algorithm");
             const hash = checkDigestName(algorithm.hash, "RSA import");
-            if (jwk !== null) {
-                checkName(jwk.kty, "RSA", "JWK key type");
-            } else {
-                checkAsymmetricFormat(format, "RSA import");
-            }
-            return {
-                name,
-                hash,
-                namedCurve: null,
-                length: null
-            };
+            if (jwk !== null) checkName(jwk.kty, "RSA", "JWK key type");
+            else checkAsymmetricFormat(format, "RSA import");
+            return { name, hash, namedCurve: null, length: null };
         }
         case is<EcKeyImportParams>: {
             const name = checkEcName(algorithm.name, "EC import algorithm");
             checkCurveName(algorithm.namedCurve, "EC import");
-            if (jwk !== null) {
-                checkName(jwk.kty, "EC", "JWK key type");
-                const crv = jwk.crv;
-                if (crv !== null && crv !== algorithm.namedCurve) {
-                    failInvalid("JWK curve does not match the import algorithm");
-                }
-            } else {
-                if (format !== "raw") checkAsymmetricFormat(format, "EC import");
-            }
-            return {
-                name,
-                hash: null,
-                namedCurve: algorithm.namedCurve,
-                length: null
-            };
+            checkCurveImport(jwk, "EC", format, algorithm.namedCurve, "EC import");
+            return { name, hash: null, namedCurve: algorithm.namedCurve, length: null };
         }
         case is<Ed25519Params>: {
             checkAlgorithm(algorithm.name, "ED25519", "Ed25519 import algorithm");
-            if (jwk !== null) {
-                checkName(jwk.kty, "OKP", "JWK key type");
-                const crv = jwk.crv;
-                if (crv !== null && crv !== "Ed25519") {
-                    failInvalid("JWK curve does not match the import algorithm");
-                }
-            } else {
-                if (format !== "raw") checkAsymmetricFormat(format, "Ed25519 import");
-            }
+            checkCurveImport(jwk, "OKP", format, "Ed25519", "Ed25519 import");
             return { name: "Ed25519", hash: null, namedCurve: null, length: null };
         }
         case is<X25519Params>: {
             checkAlgorithm(algorithm.name, "X25519", "X25519 import algorithm");
-            if (jwk !== null) {
-                checkName(jwk.kty, "OKP", "JWK key type");
-                const crv = jwk.crv;
-                if (crv !== null && crv !== "X25519") {
-                    failInvalid("JWK curve does not match the import algorithm");
-                }
-            } else {
-                if (format !== "raw") checkAsymmetricFormat(format, "X25519 import");
-            }
+            checkCurveImport(jwk, "OKP", format, "X25519", "X25519 import");
             return { name: "X25519", hash: null, namedCurve: null, length: null };
         }
     }

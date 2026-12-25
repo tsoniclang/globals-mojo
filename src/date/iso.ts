@@ -109,7 +109,7 @@ function finish(moment: Moment, offsetMinutes: int64): int64 | null {
 }
 
 function finishDate(year: int32, month: int32, day: int32): int64 | null {
-    return finish(new Moment(year, month, day, 0, 0, 0, 0), 0);
+    return finish({ year, month, day, hours: 0, minutes: 0, seconds: 0, milliseconds: 0 }, 0);
 }
 
 export function parse(text: string): int64 | null {
@@ -144,7 +144,7 @@ export function parse(text: string): int64 | null {
     const zone = readZone(place);
     if (zone === null) return null;
     if (!place.atEnd()) return null;
-    return finish(new Moment(year, month, day, hours, minutes, seconds, milliseconds), zone);
+    return finish({ year, month, day, hours, minutes, seconds, milliseconds }, zone);
 }
 
 function padded(value: int32, width: uint32): string {

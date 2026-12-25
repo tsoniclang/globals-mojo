@@ -45,33 +45,15 @@ export function weekday(days: int64): int32 {
     return int32(floorMod64(days + 4, 7));
 }
 
-export class Moment {
-    readonly year: int32;
-    readonly month: int32;
-    readonly day: int32;
-    readonly hours: int32;
-    readonly minutes: int32;
-    readonly seconds: int32;
-    readonly milliseconds: int32;
-
-    constructor(
-        year: int32,
-        month: int32,
-        day: int32,
-        hours: int32,
-        minutes: int32,
-        seconds: int32,
-        milliseconds: int32
-    ) {
-        this.year = year;
-        this.month = month;
-        this.day = day;
-        this.hours = hours;
-        this.minutes = minutes;
-        this.seconds = seconds;
-        this.milliseconds = milliseconds;
-    }
-}
+export type Moment = {
+    year: int32,
+    month: int32,
+    day: int32,
+    hours: int32,
+    minutes: int32,
+    seconds: int32,
+    milliseconds: int32
+};
 
 export function momentOf(milliseconds: int64): Moment {
     const days = floorDiv(milliseconds, 86_400_000);
@@ -94,15 +76,15 @@ export function momentOf(milliseconds: int64): Moment {
     if (mp >= 10) monthValue = mp - 9;
     let yearValue = y0;
     if (monthValue <= 2) yearValue += 1;
-    return new Moment(
-        int32(yearValue),
-        int32(monthValue),
-        int32(dayValue),
-        int32(hourValue),
-        int32(minuteValue),
-        int32(secondValue),
-        int32(milliValue)
-    );
+    return {
+        year: int32(yearValue),
+        month: int32(monthValue),
+        day: int32(dayValue),
+        hours: int32(hourValue),
+        minutes: int32(minuteValue),
+        seconds: int32(secondValue),
+        milliseconds: int32(milliValue)
+    };
 }
 
 // Validate the wall day before multiplication, then apply any zone offset.

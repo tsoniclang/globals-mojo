@@ -8,6 +8,8 @@ import { ResponseInit } from "./model";
 import { parseForm } from "./multipart";
 import { decodeUtf8 } from "./validation";
 
+type ResponseSource = { type: string, url: string, redirected: boolean };
+
 export class NativeResponse {
     readonly status: int32;
     readonly statusText: string;
@@ -17,14 +19,14 @@ export class NativeResponse {
     readonly redirected: boolean;
     readonly type: string;
 
-    constructor(status: int32, statusText: string, headers: owned<Headers>, type: string, url: string, redirected: boolean) {
+    constructor(status: int32, statusText: string, headers: owned<Headers>, source: ResponseSource) {
         this.status = status;
         this.statusText = statusText;
         this.ok = status >= 200 && status < 300;
         this.headers = move(headers);
-        this.url = url;
-        this.redirected = redirected;
-        this.type = type;
+        this.url = source.url;
+        this.redirected = source.redirected;
+        this.type = source.type;
     }
 
     constructor(source: Response) {
@@ -48,7 +50,7 @@ function responseHead(holder: BodyHold, init: ResponseInit | null): NativeRespon
     validateLine(message);
     let headers = init !== null && init.headers !== null ? new Headers(init.headers) : new Headers();
     if (holder.type !== "" && !headers.has("content-type")) headers.set("content-type", holder.type);
-    return new NativeResponse(status, message, move(headers), "default", "", false);
+    return new NativeResponse(status, message, move(headers), { type: "default", url: "", redirected: false });
 }
 
 export class Response {
@@ -235,11 +237,11 @@ export class Response {
         if (!URL.canParse(url)) throw new Error("ERR_INVALID_ARG_VALUE: Invalid redirect location");
         let headers = new Headers();
         headers.set("location", new URL(url).href());
-        return new Response(new NativeResponse(status, "", move(headers), "default", "", false), new BodyHold());
+        return new Response(new NativeResponse(status, "", move(headers), { type: "default", url: "", redirected: false }), new BodyHold());
     }
 
     static error(): Response {
-        return new Response(new NativeResponse(0, "", new Headers(), "error", "", false), new BodyHold());
+        return new Response(new NativeResponse(0, "", new Headers(), { type: "error", url: "", redirected: false }), new BodyHold());
     }
 
     bodyUsed(): boolean { return this.hold.used(); }

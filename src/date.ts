@@ -91,7 +91,7 @@ export class Date {
         milliseconds: int32
     ): int64 | null {
         if (month < 0 || month > 11) return null;
-        return millisecondsOf(new Moment(year, month + 1, day, hours, minutes, seconds, milliseconds));
+        return millisecondsOf({ year, month: month + 1, day, hours, minutes, seconds, milliseconds });
     }
 
     getTime(): int64 {

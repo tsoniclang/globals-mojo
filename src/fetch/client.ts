@@ -183,7 +183,9 @@ async function exchange(input: owned<RequestHead>, address: owned<URL>): Task<Re
                 retry = false;
                 continue;
             }
-            const head = new NativeResponse(int32(status), reason, move(fields), "basic", route.url.href(), route.redirects > 0);
+            const head = new NativeResponse(int32(status), reason, move(fields), {
+                type: "basic", url: route.url.href(), redirected: route.redirects > 0
+            });
             if (route.method === "HEAD" || status === 204 || status === 205 || status === 304) {
                 if (body.reusable()) store(key, connection);
                 return new Response(head, new BodyHold());

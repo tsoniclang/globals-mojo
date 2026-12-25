@@ -1,7 +1,18 @@
 # globals-mojo
 
-The `js:` modules for Tsonic programs on Linux x64 with Mojo 1.3.0.
-The library is in development. See [implemented operations](docs/state.md)
+This package supplies `js:globals` and `js:intl` for Tsonic on Linux x64
+with Mojo 1.3.0. With `globals-mojo` installed in the project's Mojo
+environment, put this program in `src/main.ts`.
+
+```ts
+import { Math, console } from "js:globals";
+
+export function main(): void {
+    console.log(`Distance = ${Math.hypot(3.0, 4.0)}`);
+}
+```
+
+The program prints `Distance = 5`. See the [implemented operations](docs/state.md)
 and [differences between targets](docs/differences.md).
 
 ## Tests

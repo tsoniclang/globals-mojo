@@ -36,7 +36,7 @@ def system_zone(lib: International, zone: Optional[String]) raises -> String:
     return canonical^
 
 
-def _style(value: String) -> Int32:
+def style(value: String) -> Int32:
     if value == "full":
         return 0
     if value == "long":
@@ -159,7 +159,7 @@ def _interval(service: NativeIntl, id: String, zone: List[UInt16], pattern: List
 
 
 def dates(
-    service: NativeIntl, locale: String, zone: Optional[String], date: String, time: String, skeleton: String
+    service: NativeIntl, locale: String, zone: Optional[String], styles: Tuple[Int32, Int32], skeleton: String
 ) raises -> Dates:
     ref lib = service.get()
     var id = terminated(locale)
@@ -174,7 +174,7 @@ def dates(
         address = open(Int32(-2), Int32(-2), id.as_bytes().unsafe_ptr(), tz.unsafe_ptr(), Int32(len(tz)),
                        pattern.unsafe_ptr(), Int32(len(pattern)), Pointer(to=status))
     else:
-        address = open(_style(time), _style(date), id.as_bytes().unsafe_ptr(), tz.unsafe_ptr(),
+        address = open(styles[1], styles[0], id.as_bytes().unsafe_ptr(), tz.unsafe_ptr(),
                        Int32(len(tz)), Int(0), Int32(0), Pointer(to=status))
     checked(status, "Date format")
     if not address:

@@ -44,6 +44,19 @@ async function reply(reader, opcode, hex) {
     for (let i = 0; i < wanted.length; i++) assert.equal(data[6 + i] ^ data[2 + i % 4], wanted[i]);
 }
 
+async function fragmented(socket, response, reader) {
+    const count = 1000000;
+    const frames = Buffer.alloc(count * 3);
+    for (let i = 0; i < count; i++) {
+        const offset = i * 3;
+        frames[offset] = (i === count - 1 ? 0x80 : 0x00) | (i === 0 ? 0x02 : 0x00);
+        frames[offset + 1] = 0x01;
+        frames[offset + 2] = i & 0xff;
+    }
+    socket.write(Buffer.concat([response, frames, Buffer.from("880203e8", "hex")]));
+    await reply(reader, 8, "03e8");
+}
+
 async function peer(request, socket, mode, hex, code) {
     if (mode === "refused" && !hex) {
         socket.end("HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
@@ -86,16 +99,7 @@ async function peer(request, socket, mode, hex, code) {
         assert.ok((await reader.next()).done);
         assert.ok(performance.now() - start >= 4700, "closed before the reply deadline");
     } else if (mode === "large") {
-        const count = 1000000;
-        const frames = Buffer.alloc(count * 3);
-        for (let i = 0; i < count; i++) {
-            const offset = i * 3;
-            frames[offset] = (i === count - 1 ? 0x80 : 0x00) | (i === 0 ? 0x02 : 0x00);
-            frames[offset + 1] = 0x01;
-            frames[offset + 2] = i & 0xff;
-        }
-        socket.write(Buffer.concat([response, frames, Buffer.from("880203e8", "hex")]));
-        await reply(reader, 8, "03e8");
+        await fragmented(socket, response, reader);
     } else if (mode === "pings") {
         const pings = Buffer.alloc(30);
         for (let i = 0; i < 10; i++) {
@@ -114,7 +118,7 @@ async function peer(request, socket, mode, hex, code) {
     socket.end();
 }
 
-async function exercise(folder, prefix, app, mode, name = mode, hex, code) {
+async function exercise(folder, prefix, app, mode, { name = mode, hex, code } = {}) {
     const tls = mode === "good";
     const server = tls
         ? secure({ key: readFileSync(join(folder, "key.pem")), cert: readFileSync(join(folder, "signed.pem")) })
@@ -161,10 +165,16 @@ export async function checkWebSocket(folder, prefix) {
     const app = await installed(folder, "websocket", [], "peer");
     await exercise(folder, prefix, app, "good");
     await exercise(folder, prefix, app, "refused");
-    await exercise(folder, prefix, app, "refused", "wrong key", ["Accept: ", "Accept: !"]);
-    await exercise(folder, prefix, app, "refused", "unoffered protocol", ["Protocol: two", "Protocol: other"]);
-    await exercise(folder, prefix, app, "refused", "unoffered extension", ["Protocol: two", "Protocol: two\r\nSec-WebSocket-Extensions: fake"]);
-    for (const [name, hex, code] of invalid) await exercise(folder, prefix, app, "bad", name, hex, code);
+    await exercise(folder, prefix, app, "refused", {
+        name: "wrong key", hex: ["Accept: ", "Accept: !"]
+    });
+    await exercise(folder, prefix, app, "refused", {
+        name: "unoffered protocol", hex: ["Protocol: two", "Protocol: other"]
+    });
+    await exercise(folder, prefix, app, "refused", {
+        name: "unoffered extension", hex: ["Protocol: two", "Protocol: two\r\nSec-WebSocket-Extensions: fake"]
+    });
+    for (const [name, hex, code] of invalid) await exercise(folder, prefix, app, "bad", { name, hex, code });
     for (const mode of ["pings", "large", "received", "timeout", "blocked"]) {
         await exercise(folder, prefix, app, mode);
     }
