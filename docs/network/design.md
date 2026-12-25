@@ -111,7 +111,12 @@ changes the API of a service which does not need it.
 lend their respective handles, opening each on its first use under the
 [provider rules](tls.md). Each owner keeps the borrowed handle alive for
 the whole operation, including final release. A worker opens its own
-handles. The two providers use this same module and the same thread
+handles. A TLS context or session can retain a resolved call using
+`symbol[F](library, name)` in `openssl.mojo`. F is the C ABI function
+type of the named symbol. The containing owner must retain the loader
+until the last call, including closure. A missing symbol fails before
+acquiring any resource whose cleanup would need it.
+The two providers use this same module and the same thread
 error discipline. Resolve operations first. Call `clear_errors(crypto)`
 before starting an operation. On failure call `take_error(crypto)` on
 the same thread to take its first error code and empty the queue. TLS
