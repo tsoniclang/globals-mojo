@@ -1,11 +1,5 @@
 import { HeaderEntry, HeaderPair } from "./model";
-
-function token(code: uint32): boolean {
-    if (code >= 48 && code <= 57 || code >= 65 && code <= 90 || code >= 97 && code <= 122) return true;
-    return code === 33 || code === 35 || code === 36 || code === 37 || code === 38 || code === 39
-        || code === 42 || code === 43 || code === 45 || code === 46 || code === 94 || code === 95
-        || code === 96 || code === 124 || code === 126;
-}
+import { token, trimOWS } from "../network/headers";
 
 export function validateToken(value: string): void {
     if (value === "") throw new Error("ERR_INVALID_ARG_VALUE: Empty HTTP token");
@@ -27,15 +21,7 @@ export function validateLine(value: string): void {
 
 function fieldValue(value: string): string {
     validateLine(value);
-    let start = value.start;
-    while ((start.code ?? 0) === 32 || (start.code ?? 0) === 9) start = start.next() ?? value.end;
-    let end = value.end;
-    while (start !== end) {
-        const previous = end.previous() ?? start;
-        if ((previous.code ?? 0) !== 32 && (previous.code ?? 0) !== 9) break;
-        end = previous;
-    }
-    return value.slice(start, end);
+    return trimOWS(value);
 }
 
 class Fields {

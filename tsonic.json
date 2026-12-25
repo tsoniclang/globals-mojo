@@ -35,6 +35,8 @@
         "network/address",
         "network/connection",
         "network/context",
+        "network/framing",
+        "network/headers",
         "network/socket",
         "network/tls",
         "network/turns",
