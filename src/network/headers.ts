@@ -116,9 +116,9 @@ export class Head {
         const first = line.slice(line.start, a);
         const tail = line.slice(a.next() ?? line.end);
         const b = tail.find(" ");
-        if (b === null) throw new Error("HPE_INVALID_CONSTANT: Incomplete start line");
-        const second = tail.slice(tail.start, b);
-        const last = tail.slice(b.next() ?? tail.end);
+        if (!response && b === null) throw new Error("HPE_INVALID_CONSTANT: Incomplete start line");
+        const second = b === null ? tail : tail.slice(tail.start, b);
+        const last = b === null ? "" : tail.slice(b.next() ?? tail.end);
         this.method = response ? "" : first;
         this.target = response ? "" : second;
         this.version = response ? first : last;

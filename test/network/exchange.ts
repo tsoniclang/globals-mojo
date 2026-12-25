@@ -1,5 +1,5 @@
 import {
-    Body, Connection, HttpRequest, Header, Head, Information, request, exchange, socketDelay,
+    Body, Connection, performance, HttpRequest, Header, Head, Information, request, exchange, socketDelay,
     TlsOptions, tlsContext, contextCertificates
 } from "js:globals";
 
@@ -63,7 +63,9 @@ async function run(
     if (mode === "early" && status !== 413) throw new Error("missing rejection");
     if (mode !== "early" && status !== 200) throw new Error("missing early response");
     const expected: uint32 = mode === "echo" || mode === "secure" ? 1048576 : 2;
+    const start = performance.now();
     await total(move(body), expected);
+    if (mode === "silent" && performance.now() - start >= 100.0) throw new Error("last read waited for peer");
 }
 
 class Notices implements Information {
@@ -85,9 +87,15 @@ async function upgraded(connection: owned<Connection>): Task<void> {
     const count = new Shared<Atomic<uint32>>(new Atomic<uint32>(0));
     const response = await exchange(copy(connection), move(input), new Notices(count));
     if (count.value.load() !== 2 || response.status !== 101) throw new Error("missing upgrade");
-    const peer = response.body.upgrade();
-    if ((string.fromBytes(peer.bytes) ?? "") !== "abc") throw new Error("lost upgrade bytes");
-    peer.connection.abort();
+    const { connection: peer, bytes } = response.body.upgrade();
+    let all = move(bytes);
+    while (all.count < 3) {
+        const more = await peer.read(3);
+        if (more === null) throw new Error("missing upgrade bytes");
+        all = [...move(all), ...move(more)];
+    }
+    if ((string.fromBytes(all) ?? "") !== "abc") throw new Error("lost upgrade bytes");
+    peer.abort();
 }
 
 function settings(mode: string): TlsOptions | null {

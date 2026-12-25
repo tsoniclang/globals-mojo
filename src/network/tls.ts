@@ -1,6 +1,6 @@
 import { literal } from "./address";
 import { NativeContext, Selection, TlsOptions, decodeProtocols, encodeProtocols } from "./context";
-import { NativeSocket, readFrom, writeTo } from "./socket";
+import { NativeSocket, readFrom, writeNow, writeTo } from "./socket";
 import { Turns, interruptible } from "./turns";
 import { Waiters } from "../streams/wait";
 
@@ -145,6 +145,12 @@ export async function writeSecure(secure: owned<Secure>, data: owned<uint8[]>): 
         offset += count;
         await progress(copy(secure), tlsStatus(secure.session));
     }
+}
+
+export function notify(secure: Secure): void {
+    tlsShutdown(secure.session);
+    const data = tlsTake(secure.session);
+    writeNow(secure.socket, data, 0);
 }
 
 export async function closeSecure(secure: owned<Secure>): Task<void> {

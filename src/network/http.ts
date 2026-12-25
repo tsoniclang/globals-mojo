@@ -1,3 +1,4 @@
+import { socketNoDelay } from "./socket";
 import { Connection } from "./connection";
 import { Header, Head } from "./headers";
 import { Decoder, fieldLimit } from "./framing";
@@ -94,6 +95,7 @@ export async function exchange(
     try {
         const { method, target, headers, body } = move(input);
         const { head, length, chunked, persistent } = outgoing(method, target, move(headers), body !== null);
+        socketNoDelay(connection.socket(), true);
         await connection.write(move(head));
         const progress = new Progress();
         const sending = send(copy(connection), move(body), chunked, length);
@@ -101,7 +103,7 @@ export async function exchange(
         const received = await receive(copy(connection), method, copy(progress), move(information));
         const { decoder, head: final } = move(received);
         const reader = new Body(connection, move(decoder), move(writer), progress, persistent);
-        if (reader.ready()) await reader.finish();
+        if (reader.ready()) reader.finish();
         success = true;
         return new Response(move(final), move(reader));
     } finally {

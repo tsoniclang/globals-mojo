@@ -39,6 +39,7 @@ function peer(folder, mode) {
                 return;
             }
             socket.write("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n");
+            if (mode === "silent") socket.write("AA");
             if (mode === "truncated") setTimeout(() => socket.resetAndDestroy(), 30);
             if (mode === "after") setTimeout(() => socket.end("AA"), 300);
             if (mode === "reset" || mode === "late") socket.write("AA", () => setTimeout(() => {
@@ -71,8 +72,8 @@ export async function exercise(folder, prefix, app, mode) {
 
 export async function checkExchange(folder, prefix) {
     const app = await installed(folder, "exchange", ["headers", "connection", "http", "socket", "context"], "peer");
-    for (const mode of ["echo", "secure", "early", "before", "after", "abort", "drop", "reset", "late", "truncated", "upgrade"]) {
+    for (const mode of ["echo", "secure", "early", "before", "after", "abort", "drop", "reset", "late", "truncated", "silent", "upgrade"]) {
         await exercise(folder, prefix, app, mode);
     }
-    console.log("Eleven installed HTTP exchanges passed");
+    console.log("Twelve installed HTTP exchanges passed");
 }

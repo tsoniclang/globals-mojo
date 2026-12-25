@@ -143,8 +143,8 @@ function stop(exchange: Exchange): boolean {
     return !exchange.reusable();
 }
 
-async function finish(exchange: owned<Exchange>): Task<void> {
-    if (stop(exchange)) await exchange.connection.close();
+function finish(exchange: Exchange): void {
+    if (stop(exchange)) exchange.connection.finishResponse();
 }
 
 async function read(exchange: owned<Exchange>): Task<uint8[] | null> {
@@ -154,7 +154,7 @@ async function read(exchange: owned<Exchange>): Task<uint8[] | null> {
         while (true) {
             const bytes = exchange.pull();
             if (exchange.ready()) {
-                await finish(copy(exchange));
+                finish(exchange);
                 success = true;
                 return move(bytes);
             }
@@ -179,7 +179,7 @@ export class Body {
     }
 
     ready(): boolean { return this.exchange.ready(); }
-    finish(): Task<void> { return finish(copy(this.exchange)); }
+    finish(): void { finish(this.exchange); }
     read(): Task<uint8[] | null> { return read(copy(this.exchange)); }
     reusable(): boolean { return this.exchange.reusable(); }
     abort(): void { this.exchange.abort(); }

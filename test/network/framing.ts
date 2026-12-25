@@ -54,12 +54,8 @@ class Trial {
         if (split > bytes.count) {
             for (const byte of bytes) this.give([byte]);
         } else {
-            let a: uint8[] = [];
-            let b: uint8[] = [];
-            for (const byte of bytes.slice(0, split)) a.add(byte);
-            for (const byte of bytes.slice(split)) b.add(byte);
-            this.give(move(a));
-            this.give(move(b));
+            this.give([...bytes.slice(0, split)]);
+            this.give([...bytes.slice(split)]);
         }
         if (!this.decoder.done()) this.decoder.end();
         if (!this.final || !this.decoder.done()) throw new Error("missing message");
@@ -81,7 +77,7 @@ function splitEvery(method: string, input: string, expected: string): void {
 }
 
 function rejected(input: string, split: uint32, count: uint32): void {
-    let trial = new Trial("GET", count);
+    let trial = new Trial(input.startsWith("HTTP/") ? "GET" : "", count);
     try {
         trial.run(input.toBytes(), split);
     } catch (error) {
@@ -119,6 +115,7 @@ function accepted(): void {
     splitEvery("HEAD", ok + "\r\n" + fixed + "\r\n\r\nabc", ok + "|Content-Length=3;/abc");
     splitEvery("GET", "HTTP/1.1 304 Same\r\n\r\nnext", "HTTP/1.1 304 Same;/next");
     splitEvery("GET", "HTTP/1.1 204 Empty\r\n\r\nnext", "HTTP/1.1 204 Empty;/next");
+    splitEvery("GET", "HTTP/1.1 200\r\n" + fixed + "\r\n\r\nabc", "HTTP/1.1 200 |Content-Length=3;abc/");
     splitEvery("GET", "HTTP/1.0 200 OK\r\n\r\nabc", "HTTP/1.0 200 OK;abc/");
     splitEvery("", "POST / HTTP/1.1\r\n" + fixed + "\r\n\r\nabc", "POST / HTTP/1.1|Content-Length=3;abc/");
     splitEvery("", "GET / HTTP/1.1\r\n\r\nnext", "GET / HTTP/1.1;/next");
@@ -127,6 +124,10 @@ function accepted(): void {
 function failures(): void {
     const line = "HTTP/1.1 200 OK\r\n";
     const chunks = line + "Transfer-Encoding: chunked\r\n\r\n";
+    bad("HTTP/1.1 20\r\n\r\n");
+    bad("GET /\r\n\r\n");
+    bad("HTTP/1.0 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n");
+    bad("POST / HTTP/1.0\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n");
     bad("HTTP/1.1 20 OK\r\n\r\n");
     bad(line + "x: a\n\r\n");
     bad(line + "x: a\r\nb : b\r\n\r\n");

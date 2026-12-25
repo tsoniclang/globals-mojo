@@ -62,15 +62,17 @@ export function answer(status: uint32, reason: string, headers: owned<Header[]>,
     return new Output(statusLine(status, reason, "HTTP/1.1"), move(headers), stream);
 }
 
-function chunkLine(size: uint32): uint8[] {
-    let bytes: uint8[] = [];
-    let value = size;
+function chunk(bytes: Slice<uint8>): uint8[] {
+    // The size of a nonempty list fits in eight hex digits.
+    let prefix: uint8[10] = [0, 0, 0, 0, 0, 0, 0, 0, 13, 10];
+    let start: uint32 = 8;
+    let value = bytes.count;
     while (value > 0) {
-        bytes.insert(0, hexDigit(value % 16));
+        start -= 1;
+        prefix[start] = hexDigit(value % 16);
         value = value / 16;
     }
-    crlf(bytes);
-    return move(bytes);
+    return [...prefix.slice(start), ...bytes, 13, 10];
 }
 
 export async function send(
@@ -84,9 +86,8 @@ export async function send(
                 if (remaining < uint64(bytes.count)) throw new Error("ERR_HTTP_CONTENT_LENGTH_MISMATCH: Too many bytes");
                 remaining -= uint64(bytes.count);
             }
-            if (chunked) await connection.upload(chunkLine(bytes.count));
-            await connection.upload(move(bytes));
-            if (chunked) await connection.upload([13, 10]);
+            if (chunked) await connection.upload(chunk(bytes));
+            else await connection.upload(move(bytes));
         }
     }
     if (remaining !== 0) throw new Error("ERR_HTTP_CONTENT_LENGTH_MISMATCH: Too few bytes");

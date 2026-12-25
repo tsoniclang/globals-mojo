@@ -74,12 +74,21 @@ export async function discard(sock: NativeSocket): Task<void> {
     }
 }
 
+export function writeNow(sock: NativeSocket, bytes: Slice<uint8>, start: uint32): uint32 {
+    let offset = start;
+    while (offset < bytes.count) {
+        const sent = socketWrite(sock, bytes, offset);
+        if (sent === 0) break;
+        offset += sent;
+    }
+    return offset;
+}
+
 export async function writeTo(sock: NativeSocket, bytes: owned<uint8[]>): Task<void> {
     let offset: uint32 = 0;
     while (offset < bytes.count) {
-        const sent = socketWrite(sock, bytes, offset);
-        if (sent === 0) await socketWritable(sock);
-        else offset += sent;
+        offset = writeNow(sock, bytes, offset);
+        if (offset < bytes.count) await socketWritable(sock);
     }
 }
 

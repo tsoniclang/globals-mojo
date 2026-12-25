@@ -106,6 +106,9 @@ export class Decoder {
 
     private choose(this: mut<Decoder>, head: Head): void {
         const format = new Format(head.headers);
+        if (format.transfer && head.version === "HTTP/1.0") {
+            throw new Error("HPE_INVALID_TRANSFER_ENCODING: No transfer coding on HTTP/1.0");
+        }
         this.keep = !format.close && (head.version === "HTTP/1.1" || format.keep);
         this.used = 0;
         const status = head.status;
@@ -158,9 +161,8 @@ export class Decoder {
 
     private take(this: mut<Decoder>, count: uint32): uint8[] {
         if (this.offset === 0 && count === this.input.count) return replace(this.input, []);
-        let result: uint8[] = [];
         const end = this.offset + count;
-        for (const byte of this.input.slice(this.offset, end)) result.add(byte);
+        const result = [...this.input.slice(this.offset, end)];
         this.offset = end;
         return move(result);
     }
@@ -211,9 +213,7 @@ export class Decoder {
 
     trailers(): Header[] {
         if (!this.done()) throw new Error("ERR_INVALID_STATE: Body not finished");
-        let result: Header[] = [];
-        for (const entry of this.entries) result.add(entry);
-        return move(result);
+        return [...this.entries];
     }
 
     rest(this: mut<Decoder>): uint8[] {

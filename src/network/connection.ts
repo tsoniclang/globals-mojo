@@ -1,6 +1,6 @@
 import { NativeAddress, addressFamily, lookup } from "./address";
 import { NativeSocket, connectTo, socketOpen, socketClose, socketEnd, discard, readFrom, writeTo } from "./socket";
-import { Secure, TlsOptions, NativeSession, establish, readSecure, writeSecure, closeSecure } from "./tls";
+import { Secure, TlsOptions, NativeSession, establish, readSecure, writeSecure, closeSecure, notify } from "./tls";
 import { Waiters } from "../streams/wait";
 import { Turns, interruptible, within } from "./turns";
 
@@ -268,6 +268,17 @@ export class Connection implements Copyable {
     write(data: owned<uint8[]>): Task<void> { return write(copy(this.channel), move(data), false); }
     upload(data: owned<uint8[]>): Task<void> { return write(copy(this.channel), move(data), true); }
     retire(): void { this.channel.retired.value.store(true); }
+    finishResponse(): void {
+        try {
+            const secure = this.channel.tls();
+            if (secure !== null && !this.channel.retired.value.load()) notify(secure);
+        } catch {
+            // The final response is complete even if the alert cannot be sent.
+        } finally {
+            this.channel.abort();
+        }
+    }
+
     close(): Task<void> { return close(copy(this.channel)); }
     abort(): void { this.channel.abort(); }
     closed(): boolean { return this.channel.closed.value.load(); }

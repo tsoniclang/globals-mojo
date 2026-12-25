@@ -277,7 +277,8 @@ def socketOnlyV6(sock: NativeSocket, enabled: Bool) raises:
 
 
 def socketNoDelay(sock: NativeSocket, enabled: Bool) raises:
-    _number(sock, 6, 1, Int32(enabled))
+    if sock.state[].family != UNIX:
+        _number(sock, 6, 1, Int32(enabled))
 
 
 def socketKeepAlive(sock: NativeSocket, enabled: Bool, milliseconds: UInt32) raises:
