@@ -1,4 +1,4 @@
-from src.network.openssl import OpenSSL, clear_errors, take_error
+from src.network.openssl import OpenSSL, clear_errors, take_error, symbol
 from std.ffi import OwnedDLHandle
 
 
@@ -24,13 +24,14 @@ def verify_optional_fields() raises:
 
 
 def verify_library_symbols(library: OwnedDLHandle) raises:
-    var version_major = library.get_function[UInt32]("OPENSSL_version_major")
+    comptime Version = def() thin abi(.c) -> UInt32
+    var version_major = symbol[Version](library, "OPENSSL_version_major")
     if version_major() != 3:
         raise Error("expected OpenSSL major version 3")
 
     var threw = False
     try:
-        _ = library.get_function[Int]("tsonic_missing_symbol")
+        _ = symbol[Version](library, "tsonic_missing_symbol")
     except e:
         threw = True
         if "tsonic_missing_symbol" not in String(e):

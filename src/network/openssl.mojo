@@ -1,4 +1,5 @@
 from std.ffi import OwnedDLHandle, RTLD
+from std.sys import size_of
 
 
 struct OpenSSL(Defaultable, Movable):
@@ -31,3 +32,14 @@ def take_error(crypto: OwnedDLHandle) raises -> UInt64:
     if code != 0:
         clear_errors(crypto)
     return code
+
+
+def symbol[F: TrivialRegisterPassable](library: OwnedDLHandle, name: String) raises -> F:
+    # Linux x86-64 uses the same representation for dlsym and a thin C function.
+    # The caller retains library through the last call, including deinitialization.
+    comptime assert size_of[F]() == size_of[Int]()
+    var address = library.get_symbol[NoneType](name)
+    if not address:
+        raise Error("Missing OpenSSL 3 symbol " + name)
+    var value = address.value()
+    return Pointer(to=value).unsafe_bitcast[F]()[]
