@@ -68,16 +68,18 @@ consumes the pipe. The file is a local regular file.
 | File | 790 | 1,782 |
 
 The installed Mojo client calls `console.log("hello from console.log")`
-50,000 times in each of eleven alternating runs on Linux 7.0.0 x86-64
-with Mojo 1.3.0 and the production flags. One vector holds the borrowed
-text and the second holds the newline. The control changes only the
-`pwritev2` flag to zero. Both executions produce the exact 1,150,000
-bytes. Medians in nanoseconds per line include application startup and
-draining the pipe or writing the regular file.
+50,000 times in each of eleven runs on Linux 7.0.0 x86-64 with Mojo 1.3.0
+and the production flags. Rotate the four binaries between batches. The
+plain write control joins the line and newline. The other variants have
+one vector for borrowed text and one for the newline. Zero flags and
+RWF_NOSIGNAL differ only in the flag. The fallback forces `writev` under
+the signal mask. Verify the exact 1,150,000 bytes each time. Medians in
+nanoseconds per line include startup and pipe or regular file delivery.
 
-| Destination | Flag zero | RWF_NOSIGNAL |
-| --- | ---: | ---: |
-| Pipe | 869 | 864 |
-| File | 1,277 | 1,281 |
+| Destination | write | Flag zero | RWF_NOSIGNAL | Masked writev |
+| --- | ---: | ---: | ---: | ---: |
+| Pipe | 795 | 975 | 1,007 | 2,529 |
+| File | 1,121 | 1,246 | 1,245 | 2,266 |
 
-The differences are below one percent for both destinations.
+The flag adds 32 ns per pipe line in this run. The masked fallback
+costs more than an ordinary write on both destinations.
