@@ -34,7 +34,12 @@ identity. Fail before writing a byte if that identity is missing.
 Freeze it at the first step. A resumed client connection checks the
 peer certificate against the new name or numeric address with
 X509_check_host or X509_check_ip_asc before reporting success.
-An unverified client may explicitly decline a name. It cannot
+Require a successful stored verification result before a strict client
+can accept resumption. The result describes the original trust store.
+Keep a resumable session with its original client context and refuse
+reuse by another context, even when both names match. No public
+operation imports foreign sessions. An unverified client may explicitly
+decline a name. It cannot
 report the peer as authorized without verifying that name.
 SNI for a DNS name and the verification
 name have separate roles. An IP literal uses address verification.
