@@ -35,6 +35,23 @@ Keep ALPN in wire order, reject an empty or overlong entry and return
 the selected protocol. Server selection uses only the retained native
 list in the handshake. A C callback catches errors before returning to C.
 
+## Context lifetime
+
+A native context owns OpenSSL's context pointer, its provider handles
+and the resolved operations for use in a session, in C callbacks and
+at final release. Only a checked dynamic symbol with its exact C calling
+convention is retained. Its library outlives every call. Every path that
+acquires a certificate, key, input BIO, session or stack resolves its
+release operation first. Release partial acquisitions on all failures.
+Supply credentials from owned text or bytes in memory. Do not write
+them to intermediate files or prompt on the terminal. A private
+context receives its final settings before the first session.
+
+A target exposing ticket keys uses OpenSSL's own operations. Query the
+required size from SSL_CTX_ctrl and pass that exact number of opaque bytes
+to its get and set calls. Reject a different size before changing state.
+The native provider owns ticket protection and resumption.
+
 ## Server selection
 
 `selection.mojo` handles the OpenSSL ClientHello and ALPN calls.
