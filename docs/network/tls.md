@@ -128,6 +128,9 @@ and reports `ERR_TLS_HANDSHAKE_TIMEOUT`. HTTP header and request limits
 are separate. A failed handshake drains and sends any queued alert before closing.
 An alert write failure never hides the original handshake error.
 Abort cancels waits and releases ownership without awaiting the peer.
+When HTTP retires output, discard further protocol output from reads.
+Sending anything after a partial record, including a KeyUpdate reply,
+would corrupt the stream. Do not send a shutdown alert on that path.
 Never attempt shutdown after a fatal TLS error. Free SSL, any unattached
 BIO, certificates and context once, including failed setup paths.
 

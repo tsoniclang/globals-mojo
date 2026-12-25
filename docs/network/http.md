@@ -14,16 +14,32 @@ Read the version, three-digit status and reason for a response. Require
 CRLF on every framing line, including an empty line. A CR at the split
 between reads waits for its LF. Reject bare LF, NUL, forbidden controls,
 invalid field names, whitespace before the colon and folded continuations.
+The wire maps field bytes to characters one-to-one, including bytes
+above 127. Reject an output character above 255. Share the ASCII token
+predicate and trimming of optional horizontal whitespace with Fetch.
 Strip only optional horizontal whitespace around a field value. Keep
 original order, spelling and repeats for the caller. A case-insensitive
 lookup for framing never rewrites that list. Account for bytes and
 field count incrementally against the caller's limits. Keep the native
 limits in one place in `framing.ts`. Bound the complete head, the
 number of header fields and each chunk line. Apply the same limits
-and incremental scanner on both sides of a connection. Validate before
+and incremental scanner on both sides of a connection. Count 16 KiB
+per head including its CRLFs, 1,000 fields by default and 16 KiB per
+chunk line. Use the same head limits for trailers. A service may specify
+the field count. Zero disables that count alone. A limit violation fails
+a client or gives 431 on the server. Never drop excess fields. Validate before
 writing the start line or any field. Never accept CR or LF in a value.
 
 ## Framing
+
+The Tsonic `Decoder` consumes an owned input at a time. Keep a byte
+cursor and scan a split line once. Deliver each head before reading
+body framing. A completed head changes the state to fixed length, unbounded
+response, chunk size or complete. A chunk uses separate states for
+size, payload, payload terminator and trailers. Transfer a complete
+buffer directly for a body chunk. Copy only a requested subrange.
+Keep a failed state terminal. Read-ahead and repeated fields move with
+the message. Validate the same field grammar before output.
 
 1. Reject Transfer-Encoding together with Content-Length. Reject duplicate,
    signed, empty, nondecimal or overflowing lengths and invalid transfer
@@ -49,8 +65,8 @@ until the current bytes have been accepted. Never write a second response
 over a previous unfinished one. Enforce the promised length and emit one
 final chunk and trailer block when chunking. A dropped body must release
 the connection or finish draining it under the owning service's explicit
-reuse policy. An early final answer can stop a request writer before the
-last body byte. Release the source and do not reuse that connection.
+reuse policy. An early final answer coexists with the upload until
+the response ends. An unfinished or failed upload then prevents reuse.
 [HTTP clients](design.md#http-clients) defines the handoff, pool ownership
 and delivery of informational responses.
 
@@ -63,3 +79,10 @@ Include a pipelined pair, informational responses and upgrades with
 bytes in the same segment. Repeat for malformed lengths, duplicate
 framing, bare LF, whitespace before a colon, folding, bad chunks and
 premature EOF. Verify no subsequent message is delivered after a failure.
+
+
+Test the installed exchange against loopback servers. An early 200
+echoes 1 MiB. A 413 with a short body ends promptly with a 100 MiB
+producer outstanding. A failed output following the head must leave
+the response body readable. Check cancellation, close and the release
+of the owned producer on all paths.

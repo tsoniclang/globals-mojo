@@ -57,10 +57,16 @@ returns as soon as the final head arrives. A response supplies
 `trailers(): Header[]` after the end.
 
 Body writing can still be in progress while the head or response body
-is read. The exchange owns that task and the input sequence. An early
-reply or a closed server stops the unfinished write and releases its
-source. Stopping that write introduces no independent failure. A write
-failure that prevents receiving a response still fails the exchange.
+is read. The exchange owns that task and the input sequence. A final
+head allows the upload to continue while its response body arrives,
+including an echo service which needs the complete request. Before
+the final head an upload failure fails the exchange. Afterwards a
+failed output retires that direction only. Read the response to its
+end. At response completion retire any unfinished output, drop its
+task and close the connection. An abandoned response aborts everything.
+Retired output never writes a further byte, including a TLS alert or
+KeyUpdate after an incomplete record. Do not return that connection
+to a pool. Node’s public HTTP writer retains its own explicit end.
 
 Informational answers such as 100 and 103 precede the final response.
 The head reader supplies each one to the service before advancing.

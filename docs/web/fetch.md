@@ -27,7 +27,8 @@ The public entry is `fetch.ts`. These files belong to `src/fetch`.
 `Headers` and `FormData` each own an ordered list under a shared mutex.
 Explicit copies share mutations. Constructing a new header list from an
 existing one takes a snapshot. Callbacks iterate a snapshot after unlocking.
-Header names are nonempty ASCII tokens. Normalize names to lowercase and
+Header names are nonempty ASCII tokens. The token predicate and the
+trimming of horizontal whitespace come from `network/headers.ts`. Normalize names to lowercase and
 trim horizontal whitespace around a value. Reject NUL, CR and LF within a
 value. Keep names sorted. Join duplicates with a comma and space. The Cookie
 header uses a semicolon and space. Keep each Set-Cookie entry separate
