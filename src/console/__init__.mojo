@@ -1,8 +1,8 @@
 """The output channels and state of js:globals console."""
 
 from std.ffi import external_call
-from .pipe import write_all
-from ..network.errors import failure
+from ..system.write import write_all
+from ..system.errno import failure
 
 
 struct ConsoleState(Defaultable, Movable):
