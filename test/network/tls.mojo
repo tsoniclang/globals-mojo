@@ -350,7 +350,35 @@ def flights(version: Int32) raises:
     check(next >= 4, "missing handshake flights")
 
 
+def legacy() raises:
+    var limited = tlsContext(True, False, True, 0x301, 0x302)
+    credentials(limited, "cert.pem")
+    try:
+        _ = tlsSession(limited, False)
+        raise Error("empty intersection at session creation")
+    except problem:
+        check(String(problem).startswith("ERR_TLS_INVALID_PROTOCOL_VERSION:"), String(problem))
+    var client = tlsSession(context(False, 0x303), False)
+    tlsName(client, "localhost", False, "localhost")
+    var initial = tlsContext(True, False, True, 0x301, 0x303)
+    check(initial.state[].policy.minimum == 0x303, "legacy lower bound")
+    var server = tlsSession(initial, True)
+    try:
+        handshake(server, client, limited)
+        raise Error("empty selection installed")
+    except problem:
+        check(String(problem).startswith("ERR_TLS_INVALID_PROTOCOL_VERSION:"), String(problem))
+    check(server.state[].active is initial and len(tlsTake(server)) == 0, "session changed or sent a byte")
+    var broken: List[UInt8] = [1, 2]
+    try:
+        contextPfx(initial, Span(broken), "")
+        raise Error("malformed bundle accepted")
+    except problem:
+        check("not enough data" in String(problem), String(problem))
+
+
 def main() raises:
+    legacy()
     bundles()
     for minor in range(3, 5):
         var version = Int32(0x300 + minor)

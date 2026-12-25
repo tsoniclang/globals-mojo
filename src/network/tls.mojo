@@ -209,6 +209,7 @@ struct NativeSession(ImplicitlyCopyable, Identifiable):
 
 
 def tlsSession(context: NativeContext, pause: Bool) raises -> NativeSession:
+    context.state[].policy.require_versions()
     var session = Session(context, pause)
     session.create()
     return NativeSession(ArcPointer(session^))
@@ -250,6 +251,7 @@ def tlsSelect(session: NativeSession, context: NativeContext, var protocols: Lis
         raise Error("ERR_TLS_INVALID_STATE: No pending ClientHello")
     validate_alpn(protocols)
     state.begin()
+    context.state[].policy.require_versions()
     var select = state.initial.state[].library.tls().get_function[Int]("SSL_set_SSL_CTX")
     if select(state.ssl, context.state[].pointer) != context.state[].pointer:
         raise Error("ERR_TLS_CONTEXT: SSL_set_SSL_CTX")
