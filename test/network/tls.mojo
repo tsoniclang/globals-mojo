@@ -203,10 +203,75 @@ def bundles() raises:
         check(String(error).startswith("ERR_OSSL_PEM_NO_START_LINE"), String(error))
 
 
+def missingName(version: Int32) raises:
+    var cfg = context(False, version)
+    var client = tlsSession(cfg, False)
+    try:
+        _ = tlsHandshake(client)
+        raise Error("missing identity silently accepted")
+    except problem:
+        check(String(problem).startswith("ERR_TLS_INVALID_STATE"), String(problem))
+    try:
+        _ = tlsRead(client, 1)
+        raise Error("implicit handshake accepted")
+    except problem:
+        check(String(problem).startswith("ERR_TLS_INVALID_STATE"), String(problem))
+    check(len(tlsTake(client)) == 0, "anonymous verified ClientHello")
+    var explicit = tlsContext(False, False, False, version, version)
+    var unverified = tlsSession(explicit, False)
+    check(not tlsHandshake(unverified) and len(tlsTake(unverified)) > 0, "explicit verification policy")
+
+
+def resume(version: Int32, name: String) raises:
+    var one = context(True, version)
+    var two = context(True, version)
+    var keys = contextTickets(one)
+    setContextTickets(two, Span(keys))
+    var cfg = context(False, version)
+    var first = tlsSession(cfg, False)
+    tlsName(first, "localhost", False, "localhost")
+    var original = tlsSession(one, False)
+    basicHandshake(original, first)
+    _ = tlsRead(first, 1)  # consume any post-handshake tickets
+    ref lib = cfg.state[].library.tls()
+    var get = lib.get_function[Int]("SSL_get1_session")
+    var set = lib.get_function[Int32]("SSL_set_session")
+    var reused = lib.get_function[Int32]("SSL_session_reused")
+    var release = lib.get_function[NoneType]("SSL_SESSION_free")
+    var ticket = get(first.state[].ssl)
+    check(ticket != 0, "session unavailable")
+    var resumed: NativeSession
+    try:
+        _ = tlsShutdown(first)
+        transfer(first, original)
+        _ = tlsShutdown(original)
+        transfer(original, first)
+        _ = tlsShutdown(first)
+        resumed = tlsSession(cfg, False)
+        tlsName(resumed, name, False, "localhost")
+        check(set(resumed.state[].ssl, ticket) == 1, "session installation")
+    finally:
+        release(ticket)
+    var next = tlsSession(two, False)
+    if name == "localhost":
+        basicHandshake(next, resumed)
+        check(tlsAuthorized(resumed), "resumed verification")
+    else:
+        try:
+            basicHandshake(next, resumed)
+            raise Error("wrong identity accepted on resumption")
+        except error:
+            check(String(error).startswith("ERR_TLS_CERT_ALTNAME_INVALID"), String(error))
+    check(reused(resumed.state[].ssl) == 1, "second server did not resume")
+
+
 def main() raises:
     bundles()
     for minor in range(3, 5):
         var version = Int32(0x300 + minor)
+        missingName(version)
+        resume(version, "localhost")
+        resume(version, "wrong.example")
         roundtrip(version)
         refused(version, "cert.pem", "", "localhost", "DEPTH_ZERO_SELF_SIGNED_CERT")
         refused(version, "cert.pem", "cert.pem", "wrong.example", "ERR_TLS_CERT_ALTNAME_INVALID")

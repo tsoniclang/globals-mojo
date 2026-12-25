@@ -67,6 +67,10 @@ struct Session(Movable):
     var input: Int
     var output: Int
     var status: Int32
+    var identity: String
+    var numeric: Bool
+    var started: Bool
+    var mismatch: Bool
     var finished: Bool
     var failed: Bool
 
@@ -79,6 +83,10 @@ struct Session(Movable):
         self.input = 0
         self.output = 0
         self.status = 0
+        self.identity = ""
+        self.numeric = False
+        self.started = False
+        self.mismatch = False
         self.finished = False
         self.failed = False
 
@@ -94,6 +102,11 @@ struct Session(Movable):
             raise Error("ERR_TLS_INVALID_STATE: Failed TLS session")
         self.status = 0
         clear_errors(self.initial.state[].library.crypto())
+
+    def application(mut self) raises:
+        if not self.finished:
+            raise Error("ERR_TLS_INVALID_STATE: TLS handshake incomplete")
+        self.begin()
 
     def classify(mut self, result: Int32) raises:
         # This must be the very next OpenSSL call on this thread.
@@ -197,7 +210,9 @@ def tlsSession(context: NativeContext, pause: Bool) raises -> NativeSession:
     return NativeSession(ArcPointer(session^))
 
 
-def tlsName(session: NativeSession, identity: String, numeric: Bool, sni: String) raises:
+def tlsName(session: NativeSession, var identity: String, numeric: Bool, sni: String) raises:
+    if session.state[].started or session.state[].initial.state[].policy.server:
+        raise Error("ERR_TLS_INVALID_STATE: Cannot set a TLS identity now")
     if not identity or "\0" in identity or "\0" in sni:
         raise Error("ERR_INVALID_ARG_VALUE: Invalid TLS name")
     ref state = session.state[]
@@ -221,6 +236,8 @@ def tlsName(session: NativeSession, identity: String, numeric: Bool, sni: String
         var host = crypto.get_function[Int32]("X509_VERIFY_PARAM_set1_host")
         if host(parameters, identity.as_bytes().unsafe_ptr(), identity.byte_length()) != 1:
             raise Error("ERR_TLS_CONTEXT: Invalid hostname")
+    state.identity = identity^
+    state.numeric = numeric
 
 
 def tlsSelect(session: NativeSession, context: NativeContext, var protocols: List[UInt8], required: Bool) raises:
@@ -250,13 +267,43 @@ def tlsReject(session: NativeSession):
     session.state[].hello[].rejected = True
 
 
+def _check_resumed(mut state: Session) raises:
+    ref context = state.initial.state[]
+    var reused = context.library.tls().get_function[Int32]("SSL_session_reused")
+    if not reused(state.ssl):
+        return
+    var peer = state.api.peer(state.ssl)
+    if not peer:
+        state.mismatch = True
+    elif state.numeric:
+        var ip = context.library.crypto().get_function[Int32]("X509_check_ip_asc")
+        var address = state.identity + "\0"
+        state.mismatch = ip(peer, address.as_bytes().unsafe_ptr(), UInt32(0)) != 1
+    else:
+        var host = context.library.crypto().get_function[Int32]("X509_check_host")
+        state.mismatch = host(peer, state.identity.as_bytes().unsafe_ptr(), state.identity.byte_length(),
+                              UInt32(0), Int(0)) != 1
+    if state.mismatch and context.policy.strict:
+        state.failed = True
+        raise Error("ERR_TLS_CERT_ALTNAME_INVALID: Resumed session has a different identity")
+
+
 def tlsHandshake(session: NativeSession) raises -> Bool:
     ref state = session.state[]
+    var policy = state.initial.state[].policy
+    if not policy.server and policy.strict and not state.identity:
+        raise Error("ERR_TLS_INVALID_STATE: A verified TLS client needs a peer identity")
+    state.started = True
     state.begin()
     var result = state.api.handshake(state.ssl)
     if result != 1:
         state.classify(result)
         return False
+    if not policy.server:
+        if state.identity:
+            _check_resumed(state)
+        else:
+            state.mismatch = True
     state.finished = True
     return True
 
@@ -267,7 +314,7 @@ def tlsStatus(session: NativeSession) -> Int32:
 
 def tlsRead(session: NativeSession, size: UInt32) raises -> Optional[List[UInt8]]:
     ref state = session.state[]
-    state.begin()
+    state.application()
     var limit = min(16384, Int(size))
     if limit == 0:
         raise Error("ERR_OUT_OF_RANGE: TLS read size must be positive")
@@ -286,7 +333,7 @@ def tlsRead(session: NativeSession, size: UInt32) raises -> Optional[List[UInt8]
 
 def tlsWrite(session: NativeSession, data: Span[UInt8, _], offset: UInt32) raises -> UInt32:
     ref state = session.state[]
-    state.begin()
+    state.application()
     if Int(offset) >= len(data):
         raise Error("ERR_OUT_OF_RANGE: Empty TLS write")
     var part = data[Int(offset):]
@@ -326,7 +373,7 @@ def tlsFeed(session: NativeSession, bytes: Span[UInt8, _]) raises:
 
 def tlsShutdown(session: NativeSession) raises -> Bool:
     ref state = session.state[]
-    state.begin()
+    state.application()
     var result = state.api.shutdown(state.ssl)
     if result == 0:
         state.status = 2
@@ -337,11 +384,13 @@ def tlsShutdown(session: NativeSession) raises -> Bool:
 
 def tlsAuthorized(session: NativeSession) -> Bool:
     ref state = session.state[]
-    return state.finished and state.api.peer(state.ssl) != 0 and state.api.verify(state.ssl) == 0
+    return state.finished and not state.mismatch and state.api.peer(state.ssl) != 0 and state.api.verify(state.ssl) == 0
 
 
 def tlsAuthorizationError(session: NativeSession) -> String:
     ref state = session.state[]
+    if state.mismatch:
+        return "ERR_TLS_CERT_ALTNAME_INVALID"
     if not state.api.peer(state.ssl):
         return "PEER_DID_NOT_RETURN_A_CERTIFICATE"
     var code = state.api.verify(state.ssl)
