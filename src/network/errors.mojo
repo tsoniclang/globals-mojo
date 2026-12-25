@@ -26,9 +26,9 @@ def copied(address: Int) -> String:
 def describe(code: Int32) -> String:
     """`ENOENT: No such file or directory`."""
     var name = external_call["strerrorname_np", Int](code)
-    var text = external_call["strerror", Int](code)
+    var text = external_call["strerror", Pointer[UInt8, ImmUnsafeAnyOrigin]](code)
     var known = copied(name) if name != 0 else String("E", code)
-    return known + ": " + copied(text)
+    return known + ": " + copied(Int(text))
 
 
 def failure(call: StaticString, code: Int32) -> Error:
