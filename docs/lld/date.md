@@ -25,7 +25,12 @@ gap. A repeated time thus selects its earlier occurrence.
 
 The shared `date/zone.ts` checks Paris in 1874, transitions in Paris and
 Dublin in 2026, the skipped date in Apia in 2011, negative and large
-fields and both range boundaries.
+fields and both range boundaries. Compare `toUTCString`, `toDateString`,
+the date, time and numeric offset of `toString` and `toTimeString`. The
+local display name in parentheses is temporarily platform-specific.
+For example, glibc prints `CET` where Node's ICU prints
+`Central European Standard Time`. The `js:intl` phase supplies the full
+display name and compares the entire local strings.
 
 ## Rules
 
