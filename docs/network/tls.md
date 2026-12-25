@@ -123,6 +123,9 @@ and shutdown. The driver uses no outstanding loan while waiting.
    ([RFC 8446 §6.1](https://www.rfc-editor.org/rfc/rfc8446#section-6.1)).
    While the application still consumes input, read through outstanding
    data and final tickets until the peer’s close_notify.
+   Pass the plaintext through the same [short read](socket.md#socket-operations)
+   storage rule as an ordinary socket. The native TLS test links the
+   runtime for that shared socket module.
    SSL_ERROR_ZERO_RETURN ends TLS input. A transport EOF without the
    alert is truncation, reported by OpenSSL 3 as SSL_ERROR_SSL with
    SSL_R_UNEXPECTED_EOF_WHILE_READING. Report ECONNRESET to the reader.
