@@ -2,6 +2,7 @@ from std.memory import ArcPointer
 from .context import Control, Get, NativeContext, Release, _OPTIONS, validate_alpn
 from .openssl import OpenSSL, clear_errors, symbol, take_error
 from .selection import Hello
+from .socket import received
 
 comptime _Call = def(Int) thin abi(.c) -> Int32
 comptime _Error = def(Int, Int32) thin abi(.c) -> Int32
@@ -353,8 +354,7 @@ def tlsRead(session: NativeSession, size: UInt32) raises -> Optional[List[UInt8]
         state.classify(result)
         if state.status != 6:
             return None
-    data.resize(unsafe_uninit_length=read)
-    return data^
+    return received(data^, read)
 
 
 def tlsWrite(session: NativeSession, data: Span[UInt8, _], offset: UInt32) raises -> UInt32:

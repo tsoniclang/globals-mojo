@@ -69,6 +69,7 @@ def roundtrip(version: Int32) raises:
     check(len(tlsRead(server, 1).value()) == 1 and not tlsIdle(server), "pending plaintext")
     var got = tlsRead(server, 16)
     check(got and len(got.value()) == 3 and got.value()[1] == 5, "read")
+    check(got.value().capacity() == 3, "short TLS read")
     check(tlsIdle(server), "empty session")
     check(not tlsShutdown(client), "waiting for peer")
     check(not tlsIdle(client), "shutdown session")

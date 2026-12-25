@@ -115,6 +115,29 @@ def tcp(mut loop: Loop, address: NativeAddress) raises:
     socketClose(loop, client)
 
 
+def shortReads(mut loop: Loop) raises:
+    var address = unixAddress(String("\0kept-", external_call["getpid", Int32]()))
+    var listener = server(address)
+    var client = socketOpen(0, False)
+    start(loop, client, address)
+    var peer = socketAccept(listener).value().copy()
+    var data = Array[UInt8, 10](fill=37)
+    var kept = List[List[UInt8]]()
+    for _ in range(10000):
+        check(socketWrite(client, Span(data), 0) == 10, "ten-byte message")
+        var got = socketRead(peer, 65536)
+        check(got and len(got.value()) == 10, "short socket read")
+        kept.append(got.take())
+    var total = 0
+    for part in kept:
+        total += part.capacity()
+        check(part[9] == 37, "kept data")
+    check(total == 100000, String("short-read capacity: ", total))
+    socketClose(loop, peer)
+    socketClose(loop, client)
+    socketClose(loop, listener)
+
+
 def refusal(mut loop: Loop) raises:
     var addr = numericAddress("127.0.0.1", 0, 0).value().copy()
     var bound = socketOpen(4, False)
@@ -240,6 +263,7 @@ def main() raises:
         pathOwnership(loop)
         refusal(loop)
         interruption(loop)
+        shortReads(loop)
         check(loop.waiting == 0, "leaked wait")
     finally:
         try:
