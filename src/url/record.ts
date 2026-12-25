@@ -61,6 +61,10 @@ export function hostText(url: UrlRecord): string {
 
 // The text of the URL with this query, which is not the one of the record if searchParams changed it.
 export function serialize(url: UrlRecord, query: string | null): string {
+    return serializePath(url, query, pathText(url));
+}
+
+export function serializePath(url: UrlRecord, query: string | null, path: string): string {
     let out = url.scheme + ":";
     const host = url.host;
     if (host !== null) {
@@ -71,10 +75,10 @@ export function serialize(url: UrlRecord, query: string | null): string {
             out += "@";
         }
         out += hostText(url);
-    } else if (url.opaque === null && url.segments.count > 1 && url.segments[0] === "") {
+    } else if (url.opaque === null && path.startsWith("//")) {
         out += "/.";
     }
-    out += pathText(url);
+    out += path;
     if (query !== null) out += "?" + query;
     const fragment = url.fragment;
     if (fragment !== null) out += "#" + fragment;
