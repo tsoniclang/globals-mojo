@@ -1,4 +1,4 @@
-import { isFinite as finiteValue, isNaN as nanValue } from "./core";
+import { isFinite as finiteValue, isNaN as nanValue } from "./number";
 
 // Owns the Math class and its native declarations.
 declare function nativeAbs(x: float64): float64;

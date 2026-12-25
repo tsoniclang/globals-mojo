@@ -1,4 +1,4 @@
-# The clock and the local time of Date. The design is docs/lld/date.md.
+# The clock and the local time of Date. The design is docs/web/date.md.
 
 from std.ffi import external_call
 

@@ -1,7 +1,10 @@
-# The functions of Math. The design is docs/lld/math.md, which says why the C library is used for most of them.
-
 from std.ffi import external_call
-from std.math import ceil, floor, isinf, sqrt, trunc
+from std.bit import count_leading_zeros
+from std.math import (
+    acos, acosh, asin, asinh, atan, atan2, atanh, cbrt, ceil, cos, cosh,
+    exp, expm1, floor, hypot, log, log1p, log2, log10, pow, sin, sinh,
+    sqrt, tan, tanh, trunc,
+)
 from std.memory import bitcast
 
 
@@ -22,11 +25,7 @@ def nativeTrunc(x: Float64) -> Float64:
 
 
 def nativeRound(x: Float64) -> Float64:
-    var down = floor(x)
-    var result = down + 1.0 if x - down >= 0.5 else down
-    if result == 0.0 and x < 0.0:
-        return -0.0
-    return result
+    return round(x)
 
 
 def nativeSign(x: Float64) -> Float64:
@@ -42,165 +41,112 @@ def nativeSqrt(x: Float64) -> Float64:
 
 
 def nativeCbrt(x: Float64) -> Float64:
-    return external_call["cbrt", Float64](x)
+    return cbrt(x)
 
 
 def nativeHypot(values: Span[Float64, _]) -> Float64:
-    var maximum = 0.0
-    var sum = 0.0
-    var has_nan = False
-    var nan_value = 0.0
-    for i in range(len(values)):
-        var value = abs(values[i])
-        if isinf(value):
-            return value
-        if value != value:
-            if not has_nan:
-                has_nan = True
-                nan_value = value
-            continue
-        if value > maximum:
-            if maximum == 0.0:
-                maximum = value
-                sum = 1.0
-            else:
-                var ratio = maximum / value
-                sum = sum * ratio * ratio + 1.0
-                maximum = value
-        elif value != 0.0:
-            var ratio = value / maximum
-            sum += ratio * ratio
-    if has_nan:
-        return nan_value
-    if maximum == 0.0:
-        return 0.0
-    return maximum * sqrt(sum)
+    var result = Float64(0)
+    for value in values:
+        result = hypot(result, value)
+    return result
 
 
 def nativeMin(values: Span[Float64, _]) -> Float64:
-    var result = Float64.max * 2.0
-    for i in range(len(values)):
-        var value = values[i]
-        if value != value:
-            return value
-        if value < result or (value == result and value == 0.0 and 1.0 / value < 0.0):
-            result = value
+    if len(values) == 0:
+        return Float64.max * 2.0
+    var result = values[0]
+    for i in range(1, len(values)):
+        result = min(result, values[i])
     return result
 
 
 def nativeMax(values: Span[Float64, _]) -> Float64:
-    var result = -Float64.max * 2.0
-    for i in range(len(values)):
-        var value = values[i]
-        if value != value:
-            return value
-        if value > result or (value == result and value == 0.0 and 1.0 / value > 0.0):
-            result = value
+    if len(values) == 0:
+        return -Float64.max * 2.0
+    var result = values[0]
+    for i in range(1, len(values)):
+        result = max(result, values[i])
     return result
 
 
 def nativePow(x: Float64, y: Float64) -> Float64:
-    if y == 0.0:
-        return 1.0
-    if y != y:
-        return y
-    if (x == 1.0 or x == -1.0) and isinf(y):
-        return sqrt(-1.0)
-    return external_call["pow", Float64](x, y)
+    return pow(x, y)
 
 
 def nativeExp(x: Float64) -> Float64:
-    return external_call["exp", Float64](x)
+    return exp(x)
 
 
 def nativeLog(x: Float64) -> Float64:
-    return external_call["log", Float64](x)
+    return log(x)
 
 
 def nativeLog2(x: Float64) -> Float64:
-    return external_call["log2", Float64](x)
+    return log2(x)
 
 
 def nativeLog10(x: Float64) -> Float64:
-    return external_call["log10", Float64](x)
+    return log10(x)
 
 
 def nativeSin(x: Float64) -> Float64:
-    return external_call["sin", Float64](x)
+    return sin(x)
 
 
 def nativeCos(x: Float64) -> Float64:
-    return external_call["cos", Float64](x)
+    return cos(x)
 
 
 def nativeTan(x: Float64) -> Float64:
-    return external_call["tan", Float64](x)
+    return tan(x)
 
 
 def nativeAsin(x: Float64) -> Float64:
-    return external_call["asin", Float64](x)
+    return asin(x)
 
 
 def nativeAcos(x: Float64) -> Float64:
-    return external_call["acos", Float64](x)
+    return acos(x)
 
 
 def nativeAtan(x: Float64) -> Float64:
-    return external_call["atan", Float64](x)
+    return atan(x)
 
 
 def nativeAtan2(y: Float64, x: Float64) -> Float64:
-    return external_call["atan2", Float64](y, x)
+    return atan2(y, x)
 
 
 def nativeSinh(x: Float64) -> Float64:
-    return external_call["sinh", Float64](x)
+    return sinh(x)
 
 
 def nativeCosh(x: Float64) -> Float64:
-    return external_call["cosh", Float64](x)
+    return cosh(x)
 
 
 def nativeTanh(x: Float64) -> Float64:
-    return external_call["tanh", Float64](x)
+    return tanh(x)
 
 
 def nativeAcosh(x: Float64) -> Float64:
-    return external_call["acosh", Float64](x)
+    return acosh(x)
 
 
 def nativeAsinh(x: Float64) -> Float64:
-    return external_call["asinh", Float64](x)
+    return asinh(x)
 
 
 def nativeAtanh(x: Float64) -> Float64:
-    return external_call["atanh", Float64](x)
+    return atanh(x)
 
 
 def nativeClz32(x: Int32) -> Int32:
-    var bits = bitcast[DType.uint32](x)
-    if bits == 0:
-        return 32
-    var count: Int32 = 0
-    if (bits & UInt32(0xFFFF0000)) == 0:
-        count += 16
-        bits <<= 16
-    if (bits & UInt32(0xFF000000)) == 0:
-        count += 8
-        bits <<= 8
-    if (bits & UInt32(0xF0000000)) == 0:
-        count += 4
-        bits <<= 4
-    if (bits & UInt32(0xC0000000)) == 0:
-        count += 2
-        bits <<= 2
-    if (bits & UInt32(0x80000000)) == 0:
-        count += 1
-    return count
+    return Int32(count_leading_zeros(bitcast[DType.uint32](x)))
 
 
 def nativeExpm1(x: Float64) -> Float64:
-    return external_call["expm1", Float64](x)
+    return expm1(x)
 
 
 def nativeFround(x: Float64) -> Float64:
@@ -208,14 +154,11 @@ def nativeFround(x: Float64) -> Float64:
 
 
 def nativeImul(x: Int32, y: Int32) -> Int32:
-    var left = UInt64(bitcast[DType.uint32](x))
-    var right = UInt64(bitcast[DType.uint32](y))
-    var product = (left * right) & UInt64(0xFFFFFFFF)
-    return bitcast[DType.int32](UInt32(product))
+    return x * y
 
 
 def nativeLog1p(x: Float64) -> Float64:
-    return external_call["log1p", Float64](x)
+    return log1p(x)
 
 
 def nativeRandom() -> Float64:

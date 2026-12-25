@@ -1,0 +1,102 @@
+# Design
+
+[Public interface](HLD.md) · [Implementation status](state.md)
+
+## 1. Rules
+
+Use the [common module designs](https://github.com/tsoniclang/globals-js/blob/main/docs/design.md)
+for public types and behavior. This design records platform ownership
+and native differences. Do not add a platform omission to accommodate
+unfinished implementation. Each public module has the same import path
+as its counterpart on JavaScript.
+
+## 2. Module map
+
+Each row owns one decision. Paths below are relative to `src`. Each
+entry has its public type and value declarations in a `.ts` file.
+The installed programs are in `contract/cases` in the reference checkout,
+grouped under the same names.
+
+| Layer | Module | Owns | May import | Part |
+| --- | --- | --- | --- | --- |
+| values | number | Whole numeric inputs and predicates | — | [number](web/number.md) |
+| values | base64 | Latin-1 and Base64 conversion | text | [base64](web/base64.md) |
+| values | math | Constants and math operations | number | [math](web/math.md) |
+| values | uri | Whole URI, components and escapes | text | [URI](web/uri.md) |
+| values | clone | Copy by language ability | — | [clone](web/clone.md) |
+| values | text | Encoding and byte conversions | — | [text](web/text.md) |
+| values | date | Calendar and time zone | — | [Date](web/date.md) |
+| values | url | Address and search parameter state | text, ICU | [URL](web/url.md) |
+| delivery | performance | Clock and timeline | — | [performance](web/performance.md) |
+| services | console | Output and groups | pipe | [console](web/console.md) |
+| exports | globals | Re-exports only | public modules except Intl | [entry](HLD.md) |
+
+Use a folder for each subject. The limit is 20 units per folder.
+Companions with the same base name implement one unit. Files have at
+most 600 lines. Implementation functions have at most 60 lines and five
+inputs. Public signatures retain the arities specified in the contract.
+
+## 3. Shared sources
+
+`form.json` records one commit of globals-js. The form consists of
+portable Tsonic files, native declarations shared with JavaScript and
+their common rules. Run `scripts/take-form.mjs` to take them from the
+commit. Change their source only at the owner. `FORM_SOURCE` or the
+sibling `globals-js` selects the checkout. Verify its revision before
+using the live inventory or executing a client from it.
+
+## 4. Shared platform operations
+
+This package owns the URL algorithm, byte and text helpers, Linux
+`console/pipe.mojo` and `intl/icu.mojo`. It also owns the [network layer](network/design.md).
+The node-mojo form consumes the private modules it uses. Shared source
+fixes land here first. No process-global table bridges the packages.
+
+## 5. Native files
+
+Use the [target's native file rules](https://github.com/tsoniclang/tsonic-mojo/blob/main/docs/design/lld/06-libraries.md#8-native-files).
+Each native package has an initializer. Relative imports stay in the
+installed source tree. The target gives a function an optional mutable
+loop and optional state before its declared inputs. A state has a
+default constructor, is local to one thread, and ends with the loop.
+A native function takes no loan past the call.
+
+The only retained function at the native scheduling boundary has type
+`() => void`. Its trait refines the runtime's `Callback`. A loop handler
+owns it, calls `invoke` on the owning loop and calls `end` once on
+completion, cancellation or teardown. Release all state loans before
+calling program code. Tsonic owns listener arguments and dispatch.
+
+| Linux source | Host interface |
+| --- | --- |
+| `console/pipe.mojo` | `pwritev2`, `RWF_NOSIGNAL`, errno, signal masks and `sigtimedwait` |
+| `console/__init__.mojo` | Error names, backtrace and monotonic clock |
+| `performance.mojo` | Process start from `/proc/self/stat`, `CLOCK_BOOTTIME` and `sysconf` |
+| `date.mojo` | glibc calendar, 64-bit time and real-time clock |
+| `intl/icu.mojo` | Versioned `libicuuc.so` and `RTLD_NODELETE` |
+
+## 6. Tests
+
+`test/form.mjs` verifies the revision and the bytes of every shared file.
+The native programs exercise the platform directly. The portable probes
+compare larger tables with Node. The [shared runner](https://github.com/tsoniclang/globals-js/blob/main/docs/design.md#6-tests)
+runs the installed clients through the Mojo driver and checks output,
+error output and exit status. Use `TSONIC_DRIVER` for the client driver,
+`TSONIC_MOJO` for Mojo and `TSONIC_JS` for portable probes.
+
+The reference contract owns signatures, including public fields in their
+declared order and every overload. The provider's
+`test/contract/missing.json` lists missing signatures by public module.
+`test/pending.json` lists each unfinished client with its exact diagnostics.
+Only successfully built, executed and verified clients contribute to the
+use count. Resolve these clients against the reference sources, so that
+a declaration's location stays the same for both targets. The file
+`test/contract/uncovered.json` holds every unused declaration by defining
+file. Stale, extra or missing entries in any list fail the run. These
+three inventories only shrink. Completion requires all three empty and
+the temporary scope exception removed.
+
+The installed programs in `test/mojo` cover native results that a
+portable client cannot assume. `test/installed.mjs` builds and runs
+them with the same driver as the shared suite. They check results and
+errors independently of the shared declaration count.

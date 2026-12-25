@@ -1,4 +1,4 @@
-# The clock and the timeline of performance. The design is docs/lld/performance.md.
+# The clock and the timeline of performance. The design is docs/web/performance.md.
 
 from std.ffi import external_call
 

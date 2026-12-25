@@ -12,15 +12,15 @@ const rule = count => ({ fails: true, reenters: false, thread: "program", requir
 
 // The native files that the modules need on JavaScript. The URL parser uses the Node domain conversion.
 function natives(folder) {
-    for (const name of ["console", "math", "date"]) {
+    for (const name of ["console", "date"]) {
         writeFileSync(join(folder, name + ".mjs"), taken(`src/${name}.mjs`));
         const rules = JSON.parse(taken(`src/${name}.rules.json`));
         const here = JSON.parse(readFileSync(join(root, "src", name + ".rules.json")));
         const shared = Object.entries(rules).filter(([key]) => Object.hasOwn(here, key));
         writeFileSync(join(folder, name + ".rules.json"), JSON.stringify(Object.fromEntries(shared)));
     }
-    mkdirSync(join(folder, "intl"));
-    writeFileSync(join(folder, "intl/shared.mjs"), taken("src/intl/shared.mjs"));
+    mkdirSync(join(folder, "intl"), { recursive: true });
+    writeFileSync(join(folder, "intl/options.mjs"), taken("src/intl/options.mjs"));
     writeFileSync(join(folder, "url/host.mjs"), `import { domainToASCII, domainToUnicode } from "node:url";
 export function nativeDomainToAscii(domain) { return domainToASCII(domain) || null; }
 export function nativeDomainToUnicode(domain) { return domainToUnicode(domain) || null; }
@@ -31,7 +31,7 @@ export function nativeDomainToUnicode(domain) { return domainToUnicode(domain) |
 function build(program) {
     mkdirSync(join(root, ".temp"), { recursive: true });
     const folder = mkdtempSync(join(root, ".temp/language-"));
-    cpSync(join(root, "src"), join(folder, "src"), { recursive: true, filter: path => !/(?:\.(?:mojo|rules\.json)|\/(?:globals|performance)\.ts)$/.test(path) });
+    cpSync(join(root, "src"), join(folder, "src"), { recursive: true, filter: path => !/(?:\.(?:mojo|rules\.json)|\/(?:globals|performance|math|number)\.ts)$/.test(path) });
     natives(join(folder, "src"));
     writeFileSync(join(folder, "src/main.ts"), program);
     writeFileSync(join(folder, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["js"] }));
@@ -67,7 +67,7 @@ process.exitCode = failures === 0 ? 0 : 1;
 const reference = resolve(process.env.GLOBALS_JS ?? process.env.FORM_SOURCE ?? join(root, "../globals-js"));
 const env = { ...process.env, TSONIC_PROVIDER: root,
     TSONIC_DRIVER: resolve(process.env.TSONIC_DRIVER ?? join(root, "../tsonic-mojo/test/support/client.mjs")) };
-for (const script of ["scope", "run"]) {
+for (const script of ["contract/scope", "support/run"]) {
     const result = spawnSync(process.execPath, [join(reference, "test", script + ".mjs"), ...process.argv.slice(2)],
         { env, timeout: 3600000, maxBuffer: 16 * 1024 * 1024, encoding: "utf8" });
     if (result.error) throw result.error;

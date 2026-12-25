@@ -1,5 +1,5 @@
 from std.ffi import external_call
-from src.pipe import _masked, write_all, write_once
+from src.console.pipe import _masked, write_all, write_once
 
 comptime SignalSet = Array[UInt64, 16]
 

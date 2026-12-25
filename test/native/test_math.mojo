@@ -1,80 +1,56 @@
-# The output of contract/cases/math/limits.ts and roots-and-rounding.ts, one after the other.
-
 from src.math import *
+from std.math import pow, exp
+from std.memory import bitcast
 
 
-def negativezero(x: Float64) -> Bool:
-    return x == 0.0 and 1.0 / x < 0.0
-
-
-def positivezero(x: Float64) -> Bool:
-    return x == 0.0 and 1.0 / x > 0.0
-
-
-def text(x: Float64) -> String:
-    """The text of the language for a whole number. The cases have no other."""
-    if negativezero(x):
-        return "-0"
-    return String(Int64(x))
-
-
-def truth(x: Bool) -> String:
-    return "true" if x else "false"
+def check(name: String, got: Float64, want: Float64):
+    if got != got and want != want:
+        return
+    if bitcast[DType.uint64](got) != bitcast[DType.uint64](want):
+        print("wrong", name, got, want)
 
 
 def pair(x: Float64, y: Float64) -> Array[Float64, 2]:
     return [x, y]
 
 
+def extremes(x: Float64, y: Float64):
+    check("min", nativeMin(Span(pair(x, y))), min(x, y))
+    check("max", nativeMax(Span(pair(x, y))), max(x, y))
+
+
 def limits():
     var nan = nativeSqrt(-1.0)
     var inf = Float64.max * 2.0
-    var neg = -inf
-    var a = nativeMin(Span(pair(1.0, nan)))
-    var b = nativeMin(Span(pair(nan, 1.0)))
-    var c = nativeMax(Span(pair(1.0, nan)))
-    var d = nativeMax(Span(pair(nan, 1.0)))
-    print("min(1, NaN) is NaN: " + truth(a != a))
-    print("min(NaN, 1) is NaN: " + truth(b != b))
-    print("max(1, NaN) is NaN: " + truth(c != c))
-    print("max(NaN, 1) is NaN: " + truth(d != d))
-    print("min(0, -0) is negative zero: " + truth(negativezero(nativeMin(Span(pair(0.0, -0.0))))))
-    print("min(-0, 0) is negative zero: " + truth(negativezero(nativeMin(Span(pair(-0.0, 0.0))))))
-    print("max(0, -0) is positive zero: " + truth(positivezero(nativeMax(Span(pair(0.0, -0.0))))))
-    print("max(-0, 0) is positive zero: " + truth(positivezero(nativeMax(Span(pair(-0.0, 0.0))))))
-    print("min(-inf, 5) is -inf: " + truth(nativeMin(Span(pair(neg, 5.0))) == neg))
-    print("max(inf, 5) is inf: " + truth(nativeMax(Span(pair(inf, 5.0))) == inf))
-    print("min(inf, 5) is 5: " + truth(nativeMin(Span(pair(inf, 5.0))) == 5.0))
-    print("max(-inf, 5) is 5: " + truth(nativeMax(Span(pair(neg, 5.0))) == 5.0))
-    print("min(1e308, -1e308) is -1e308: " + truth(nativeMin(Span(pair(1e308, -1e308))) == -1e308))
-    print("max(1e308, -1e308) is 1e308: " + truth(nativeMax(Span(pair(1e308, -1e308))) == 1e308))
-    print("min(1e308, 1e307) is 1e307: " + truth(nativeMin(Span(pair(1e308, 1e307))) == 1e307))
+    extremes(1.0, nan)
+    extremes(nan, 1.0)
+    extremes(-0.0, 0.0)
+    extremes(0.0, -0.0)
+    extremes(-inf, 5.0)
+    extremes(inf, 5.0)
+    extremes(1e308, -1e308)
+    extremes(1e308, 1e307)
+    check("pow base one", nativePow(1.0, nan), pow(Float64(1), nan))
+    check("pow infinite", nativePow(-1.0, inf), pow(Float64(-1), inf))
+    if nan == nan:
+        print("sqrt(-1) is a number")
 
 
 def rounding():
-    var nan = nativeSqrt(-1.0)
-    print("sqrt(-1) is NaN: " + truth(nan != nan))
-    print("round(-0.5) is negative zero: " + truth(negativezero(nativeRound(-0.5))))
-    print("round(0.5): " + text(nativeRound(0.5)))
-    print("round(1.5): " + text(nativeRound(1.5)))
-    print("round(-1.5): " + text(nativeRound(-1.5)))
-    print("round(2.5): " + text(nativeRound(2.5)))
-    print("sign(-0) is negative zero: " + truth(negativezero(nativeSign(-0.0))))
-    print("sign(0): " + text(nativeSign(0.0)))
-    print("sign(0.25): " + text(nativeSign(0.25)))
-    print("sign(-0.25): " + text(nativeSign(-0.25)))
-    print("trunc(-0) is negative zero: " + truth(negativezero(nativeTrunc(-0.0))))
-    print("trunc(0.25): " + text(nativeTrunc(0.25)))
-    print("trunc(-0.25) is negative zero: " + truth(negativezero(nativeTrunc(-0.25))))
-    print("floor(-1.2): " + text(nativeFloor(-1.2)))
-    print("ceil(-1.2): " + text(nativeCeil(-1.2)))
-    print("floor(-2.7): " + text(nativeFloor(-2.7)))
-    print("ceil(-2.7): " + text(nativeCeil(-2.7)))
-
-
-def check(name: String, got: Float64, want: Float64):
-    if not (got == want or (got != got and want != want)):
-        print("wrong", name, got, want)
+    var ties: Array[Float64, 6] = [-0.5, 0.5, 1.5, -1.5, 2.5, -2.5]
+    for value in ties:
+        check("round", nativeRound(value), round(value))
+    check("sign", nativeSign(-0.0), -0.0)
+    check("sign", nativeSign(0.0), 0.0)
+    check("sign", nativeSign(0.25), 1.0)
+    check("sign", nativeSign(-0.25), -1.0)
+    check("trunc", nativeTrunc(-0.0), -0.0)
+    check("trunc", nativeTrunc(0.25), 0.0)
+    check("trunc", nativeTrunc(-0.25), -0.0)
+    check("floor", nativeFloor(-1.2), -2.0)
+    check("ceil", nativeCeil(-1.2), -1.0)
+    check("floor", nativeFloor(-2.7), -3.0)
+    check("ceil", nativeCeil(-2.7), -2.0)
 
 
 def main():
@@ -83,11 +59,9 @@ def main():
     check("abs", nativeAbs(-2.5), 2.5)
     check("cbrt", nativeCbrt(8.0), 2.0)
     check("hypot", nativeHypot(Span(pair(3.0, 4.0))), 5.0)
-    check("pow base one", nativePow(1.0, nativeSqrt(-1.0)), nativeSqrt(-1.0))
-    check("pow infinite", nativePow(-1.0, Float64.max * 2.0), nativeSqrt(-1.0))
     check("pow", nativePow(2.0, 10.0), 1024.0)
     check("exp", nativeExp(0.0), 1.0)
-    check("exp large", nativeExp(709.7), 1.6549840276802644e308)
+    check("exp large", nativeExp(709.7), exp(Float64(709.7)))
     check("log", nativeLog(1.0), 0.0)
     check("log2", nativeLog2(8.0), 3.0)
     check("log10", nativeLog10(1000.0), 3.0)

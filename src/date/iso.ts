@@ -1,14 +1,7 @@
 // ISO 8601 parsing and writing for Date.
 
-import { inRange, localMilliseconds, Moment, momentOf } from "./calendar";
-
-function isDigit(code: uint32 | null): boolean {
-    return code !== null && code >= "0".code && code <= "9".code;
-}
-
-function digitValue(code: uint32): int32 {
-    return int32(code - "0".code);
-}
+import { inRange, signedYearDigits } from "./range";
+import { localMilliseconds, Moment, momentOf } from "./calendar";
 
 class Place {
     readonly text: string;
@@ -19,17 +12,8 @@ class Place {
         this.pos = pos;
     }
 
-    peek(): uint32 | null {
-        return this.pos.code;
-    }
-
     atEnd(): boolean {
         return this.pos === this.text.end;
-    }
-
-    advance(this: mut<Place>): void {
-        const next = this.pos.next();
-        if (next !== null) this.pos = next;
     }
 
     consume(this: mut<Place>, ch: string): boolean {
@@ -39,24 +23,23 @@ class Place {
         return true;
     }
 
-    readDigits(this: mut<Place>, count: uint32): string | null {
-        let out = "";
-        for (let i: uint32 = 0; i < count; i += 1) {
-            const c = this.pos.code;
-            if (!isDigit(c)) return null;
-            const next = this.pos.next();
-            if (next === null) return null;
-            out += this.text.slice(this.pos, next);
-            this.pos = next;
-        }
-        return out;
+    digit(this: mut<Place>): int32 | null {
+        const c = this.pos.code;
+        const next = this.pos.next();
+        if (c === null || next === null || c < "0".code || c > "9".code) return null;
+        this.pos = next;
+        return int32(c - "0".code);
     }
 }
 
 function readUnsigned(place: mut<Place>, count: uint32): int32 | null {
-    const text = place.readDigits(count);
-    if (text === null) return null;
-    return int32.parse(text);
+    let value = 0;
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const digit = place.digit();
+        if (digit === null) return null;
+        value = value * 10 + digit;
+    }
+    return value;
 }
 
 function readYear(place: mut<Place>): int32 | null {
@@ -68,10 +51,15 @@ function readYear(place: mut<Place>): int32 | null {
         negative = true;
         count = 6;
     }
-    const text = place.readDigits(count);
-    if (text === null) return null;
-    const value = int32.parse(text);
-    if (value === null) return null;
+    const first = readUnsigned(place, count);
+    if (first === null) return null;
+    let value: int32 = first;
+    while (count >= 6 && count < signedYearDigits) {
+        const digit = place.digit();
+        if (digit === null) break;
+        value = value * 10 + digit;
+        count += 1;
+    }
     if (negative && value === 0) return null;
     if (negative) return -value;
     return value;
@@ -81,12 +69,10 @@ function readFraction(place: mut<Place>): int32 | null {
     let count: uint32 = 0;
     let milliseconds: int32 = 0;
     while (true) {
-        const c = place.peek();
-        if (c === null) break;
-        if (c < "0".code || c > "9".code) break;
+        const digit = place.digit();
+        if (digit === null) break;
         if (count === 9) return null;
-        if (count < 3) milliseconds = milliseconds * 10 + digitValue(c);
-        place.advance();
+        if (count < 3) milliseconds = milliseconds * 10 + digit;
         count += 1;
     }
     if (count === 0) return null;

@@ -9,7 +9,7 @@ All of it is written in the language; there is no native file. A string of Mojo 
 | `text/utf8.ts`, `text/utf16.ts` | decoders that keep an unfinished character between two pieces; wrong input gives U+FFFD, or an error `ERR_ENCODING_INVALID` with `fatal` |
 | `text/singlebyte.ts` | windows-1252 |
 
-`TextEncodeIntoResult.read` counts units of UTF-16 and `written` counts bytes, as in the standard.
+`TextEncodeIntoResult.read` counts the UTF-8 bytes consumed from the input. `written` counts bytes produced. Encoding stops before a partial character.
 
 ## TextDecoder
 

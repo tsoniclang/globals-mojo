@@ -1,9 +1,11 @@
 // Owns the public surface of the JS globals library.
 export { Math, Number } from "./math";
 export { console } from "./console";
-export { encodeURIComponent, decodeURIComponent } from "./uri";
+export { encodeURIComponent, decodeURIComponent, encodeURI, decodeURI, escape, unescape } from "./uri";
 export { Date } from "./date";
-export { encodeURI, decodeURI, escape, unescape, atob, btoa, parseFloat, parseInt, isNaN, isFinite } from "./core";
+export { structuredClone } from "./clone";
+export { btoa, atob } from "./base64";
+export { isFinite, isNaN, parseInt, parseFloat } from "./number";
 export { TextEncoder, TextEncodeIntoResult, TextDecoderOptions, TextDecodeOptions } from "./text";
 export { performance, PerformanceEntry, PerformanceMarkOptions, PerformanceMeasureOptions } from "./performance";
 export { URL, URLSearchParams, URLSearchParamsEntry } from "./url";

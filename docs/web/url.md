@@ -13,7 +13,7 @@ URL without a host, write `/.` ahead of a path starting with `//` to keep
 that path distinct from an authority. Opaque paths need no such prefix.
 Both calls preserve an empty query or fragment exactly.
 
-`url/query` reads and writes `application/x-www-form-urlencoded`. `url/list` removes, sets and sorts entries; the order of names is that of their UTF-16 units.
+`url/query` reads and writes `application/x-www-form-urlencoded`. `url/list` removes, sets and sorts entries; compare names in UTF-8 order by scalar value, retaining the original order of equal names.
 
 ## Domains
 
@@ -25,7 +25,7 @@ whole. That mixed example is invalid. In either case the parser then
 checks forbidden characters and whether to parse an IPv4 address.
 A name containing NUL cannot cross into the conversion library.
 
-`icu.mojo` opens the common ICU library (`icu` from conda-forge or the
+`intl/icu.mojo` opens the common ICU library (`icu` from conda-forge or the
 system library) on first use. Try `libicuuc.so.78` down to
 `libicuuc.so.74` in order. The symbol suffix matches the selected major
 version. Keep the library loaded. A missing ICU library is an explicit

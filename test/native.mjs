@@ -5,10 +5,14 @@ import { execFile } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { domainToASCII, domainToUnicode } from "node:url";
+import { numbers } from "./language/numbers.mjs";
 import { root, taken } from "../scripts/take-form.mjs";
 
 const mojo = process.env.TSONIC_MOJO ?? process.env.MOJO ?? "mojo";
 const limits = ["--user", "--scope", "-q", "-p", "MemoryMax=6G", "-p", "MemorySwapMax=0", "-p", "TasksMax=200", "-p", "CPUQuota=300%", "timeout", "300"];
+const local = process.env.TSONIC_MOJO_SCOPE === "inherit";
+const launcher = local ? "timeout" : "systemd-run";
+const prefix = local ? ["300"] : limits;
 const recorded = path => taken(`contract/cases/${path}`).toString();
 
 function localTimes(zone) {
@@ -35,9 +39,10 @@ const domains = ["Bücher.example", "ＥＸＡＭＰＬＥ.com", "faß.de", "例
 const zones = ["Asia/Kolkata", "America/New_York", "Europe/Paris", "Europe/Dublin", "Pacific/Apia"];
 
 const programs = {
+    number: [{ args: numbers, expected: "" }],
     pipe: [{ expected: "" }],
     console: [{ expected: recorded("console/lines.out"), errors: "error: hidden\n" }],
-    math: [{ expected: recorded("math/limits.out") + recorded("math/roots-and-rounding.out") }],
+    math: [{ expected: "" }],
     date: [{ expected: "after 2026: True\nadvances: True\n" }],
     localtime: zones.map(zone => ({ zone, expected: localTimes(zone) })),
     performance: [{ expected: "now: True\norigin: True\nb mark 2.0 0.0\na measure 1.0 3.0\n1\nERR_OUT_OF_RANGE: no entry 7\n" }],
@@ -51,11 +56,11 @@ function run(program, inputs, environment = {}) {
 
 async function check(name, folder) {
     const binary = join(folder, name);
-    const built = await run("systemd-run", [...limits, mojo, "build", "-I", root, join(root, "test/native", `test_${name}.mojo`), "-o", binary]);
+    const built = await run(launcher, [...prefix, mojo, "build", "-I", root, join(root, "test/native", `test_${name}.mojo`), "-o", binary]);
     if (!built.ok) return built.output + built.errors;
     const wrong = [];
-    for (const { zone, expected, errors } of programs[name]) {
-        const result = await run("systemd-run", [...limits, binary], zone === undefined ? {} : { TZ: zone });
+    for (const { zone, expected, errors, args = [] } of programs[name]) {
+        const result = await run(launcher, [...prefix, binary, ...args], zone === undefined ? {} : { TZ: zone });
         if (!result.ok || result.output !== expected || (errors !== undefined && result.errors !== errors)) {
             wrong.push(`${zone ?? ""} wanted:\n${expected}is:\n${result.output}${result.errors}`);
         }

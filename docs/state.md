@@ -1,32 +1,32 @@
 # Implementation status
 
-[The public contract and phases](HLD.md#4-coverage) set the scope. No
-operation has a confirmed platform exclusion.
+[The public contract](HLD.md) sets the scope. The implementation is
+in progress. No operation has a confirmed platform exclusion.
 
-## Available code and evidence
+## Implemented
 
-Phase A supplies console, Math, Number, non-locale Date operations, URL,
-URLSearchParams, URI and core operations. The package also supplies
-TextEncoder, byte and text helpers, and performance measurements. The
-checked scope covers 226 signatures and members of `js:globals`.
+Console, math, number parsing, non-locale Date operations, URL,
+URLSearchParams, URI, base64, clone, TextEncoder, byte and text helpers,
+and performance measurements are available. The installed contract
+checks 227 of the 1,118 signatures and members in the two export
+modules. [Missing signatures](../test/contract/missing.json) are
+listed by import path, including the export modules.
 
-The installed runner exercises the public entry point through the Mojo
-command. It builds 73 shared clients. Of these, 31 run and match their
-controls. The [pending list](../test/pending.json) names each of the
-other 42 clients and its exact unresolved operations. A failure for a
-different reason fails the run.
+The [pending list](../test/pending.json) records the exact diagnostics
+for each client that cannot yet run. The [use list](../test/contract/uncovered.json)
+records every declaration without a successful installed client.
+The [test procedure](design.md#6-tests) rejects any stale entry.
 
-The native suite checks output, closed pipes, math, dates, local time,
-the performance timeline and both directions of ICU domain conversion.
-ICU 74 and 78 agree on the native cases. The portable suite compares
-the URL parser, setters, queries, codecs, number parsing, URI and base64
-operations with Node. Its JavaScript host files supply only the declared
-native operations. The installed cases check the real Mojo links too.
+Native tests cover output, closed pipes, math, number conversion, dates,
+local time, the performance timeline and both directions of ICU domain
+conversion. An installed Mojo client exercises the boundaries of the
+calendar, UTF-8 counts and ordering, and numeric operations. Portable
+probes compare URL parsing, setters, search parameters, codecs, URI
+and base64 with independent controls.
 
 ## Remaining groups
 
-Phase B supplies the remaining text and performance operations,
-structured clone, timers, events, abort, crypto, streams, fetch and
-WebSocket. Intl and locale formatting follow the common clients and site
-generator. Until then, the zone label in the Date text is the system
-abbreviation as described in [Date](lld/date.md).
+Implement events, abort, timers, streams, the remaining text and
+performance operations, crypto, fetch, WebSocket, Intl and locale
+formatting. Until then the time zone label is the system abbreviation
+as described in [Date](web/date.md).

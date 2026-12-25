@@ -2,7 +2,7 @@
 
 `src/date/calendar.ts`, `src/date/iso.ts` and `src/date/local.ts` are
 copied. `src/date.ts` has the public constructors, queries and conversions
-of the reference class. Its `toLocale*` methods depend on `js:intl`.
+of the reference class. Local construction takes exactly seven signed parts in a fixed array. Its `toLocale*` methods depend on `js:intl`.
 `src/date.mojo` owns the clock and host conversions. `src/date.rules.json`
 records these effects.
 
@@ -25,12 +25,23 @@ gap. A repeated time thus selects its earlier occurrence.
 
 The shared `date/zone.ts` checks Paris in 1874, transitions in Paris and
 Dublin in 2026, the skipped date in Apia in 2011, negative and large
-fields and both range boundaries. Compare `toUTCString`, `toDateString`,
+fields and dates with large signed years. Compare `toUTCString`, `toDateString`,
 the date, time and numeric offset of `toString` and `toTimeString`. The
 local display name in parentheses is temporarily platform-specific.
 For example, glibc prints `CET` where Node's ICU prints
 `Central European Standard Time`. The `js:intl` phase supplies the full
 display name and compares the entire local strings.
+
+## Millisecond interval
+
+`src/date/range.ts` chooses complete days whose milliseconds and
+any zone offset fit a signed 64-bit count. Dividing 9223372036854775807
+by 86400000 gives 106751991167 whole days. Leave one day at each
+end for offsets. Reject a wall day outside the remaining interval
+before multiplying. Check the final instant in the same interval.
+Signed years use six to nine digits so each supported year round trips.
+The installed native client checks the first and last millisecond,
+one millisecond beyond each end, and dates outside the JavaScript range.
 
 ## Rules
 

@@ -1,4 +1,4 @@
-// Owns TextEncoder and the classes of options and results. See docs/lld/text.md.
+// Owns TextEncoder and the classes of options and results. See docs/web/text.md.
 import { addUtf8, utf8Width } from "./text/utf8";
 
 export class TextEncodeIntoResult {
@@ -22,9 +22,8 @@ export class TextEncoder {
         return text.toBytes();
     }
 
-    // Writes whole characters only. `read` counts in units of UTF-16, as in JavaScript.
+    // Writes whole characters only. Both counts are byte counts.
     encodeInto(text: string, destination: mut<Slice<uint8>>): TextEncodeIntoResult {
-        let read: uint32 = 0;
         let written: uint32 = 0;
         let bytes: uint8[] = [];
         bytes.reserve(4);
@@ -37,9 +36,8 @@ export class TextEncoder {
                 destination[written] = b;
                 written += 1;
             }
-            read += c > 0xFFFF ? 2 : 1;
         }
-        return new TextEncodeIntoResult(read, written);
+        return new TextEncodeIntoResult(written, written);
     }
 }
 

@@ -1,7 +1,7 @@
 # console
 
 The public class in `src/console.ts` is copied from globals-js. It joins
-text parts with a space. `src/console.mojo` implements its declarations
+text parts with a space. `src/console/__init__.mojo` implements its declarations
 and `src/console.rules.json` describes their effects.
 
 | Native operations, with prefix `native` | Effect |
@@ -30,7 +30,7 @@ valid Linux clock id and writes to a local timespec.
 
 ## Output
 
-`src/pipe.mojo` owns the Linux write operation, also copied by node-mojo.
+`src/console/pipe.mojo` owns the Linux write operation, also copied by node-mojo.
 Every non-socket cursor write uses `pwritev2` with offset −1 and `RWF_NOSIGNAL`
 (0x100). Linux [6.18 defines the flag](https://github.com/torvalds/linux/blob/v6.18/include/uapi/linux/fs.h#L400-L406)
 and [applies it to pipe writes](https://github.com/torvalds/linux/blob/v6.18/fs/pipe.c#L428-L432).

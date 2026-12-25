@@ -1,67 +1,139 @@
-// Owns encodeURIComponent and decodeURIComponent for the JS globals library.
+export { encodeURIComponent, decodeURIComponent } from "./uri/component";
+import { addEscape, escapedByte, hexDigit, hexValue } from "./text/hex";
+import { addUtf8 } from "./text/utf8";
+import { leadSurrogate, pairedCharacter, trailSurrogate } from "./text/utf16";
 
-function inRange(b: uint8, low: uint8, high: uint8): boolean {
-    return b >= low && b <= high;
+function isLetterOrDigit(c: uint32): boolean {
+    return (c >= "a".code && c <= "z".code) || (c >= "A".code && c <= "Z".code) || (c >= "0".code && c <= "9".code);
 }
 
-function isUnreserved(b: uint8): boolean {
-    if (inRange(b, 0x41, 0x5A)) return true;
-    if (inRange(b, 0x61, 0x7A)) return true;
-    if (inRange(b, 0x30, 0x39)) return true;
-    return b === 0x2D || b === 0x5F || b === 0x2E || b === 0x21
-        || b === 0x7E || b === 0x2A || b === 0x27
-        || b === 0x28 || b === 0x29;
+// The characters that have a meaning in a URI, which encodeURI and decodeURI leave as they are.
+function isReserved(c: uint32): boolean {
+    return c === ";".code || c === ",".code || c === "/".code || c === "?".code || c === ":".code || c === "@".code
+        || c === "&".code || c === "=".code || c === "+".code || c === "$".code || c === "#".code;
 }
 
-function hexDigit(value: uint8): uint8 {
-    if (value < 10) return 0x30 + value;
-    return 0x41 + (value - 10);
+function isMark(c: uint32): boolean {
+    return c === "-".code || c === "_".code || c === ".".code || c === "!".code || c === "~".code || c === "*".code
+        || c === "'".code || c === "(".code || c === ")".code;
 }
 
-function hexValue(b: uint8): int32 {
-    if (inRange(b, 0x30, 0x39)) return int32(b - 0x30);
-    if (inRange(b, 0x41, 0x46)) return int32(b - 0x41) + 10;
-    if (inRange(b, 0x61, 0x66)) return int32(b - 0x61) + 10;
-    return -1;
+function textOf(bytes: Slice<uint8>): string {
+    const text = string.fromBytes(bytes);
+    if (text === null) throw new Error("URI malformed");
+    return text;
 }
 
-export function encodeURIComponent(text: string): string {
+export function encodeURI(text: string): string {
     const source = text.toBytes();
-    let result: uint8[] = [];
-    for (let i: uint32 = 0; i < source.count; i += 1) {
-        const b = source[i];
-        if (isUnreserved(b)) {
-            result.add(b);
-        } else {
-            result.add(0x25);
-            result.add(hexDigit(b >> 4));
-            result.add(hexDigit(b & 0x0F));
-        }
+    let out: uint8[] = [];
+    for (const b of source) {
+        const c = uint32(b);
+        if (isLetterOrDigit(c) || isMark(c) || isReserved(c)) out.add(b);
+        else addEscape(out, b);
     }
-    const encoded = string.fromBytes(result);
-    if (encoded === null) throw new Error("The encoded text is not valid UTF-8");
-    return encoded;
+    return textOf(out);
 }
 
-export function decodeURIComponent(text: string): string {
+export function decodeURI(text: string): string {
     const source = text.toBytes();
-    let result: uint8[] = [];
+    let out: uint8[] = [];
     let i: uint32 = 0;
     while (i < source.count) {
-        const b = source[i];
-        if (b !== 0x25) {
-            result.add(b);
+        if (source[i] !== 0x25) {
+            out.add(source[i]);
             i += 1;
             continue;
         }
-        if (source.count - i < 3) throw new Error("A percent escape is incomplete");
-        const high = hexValue(source[i + 1]);
-        const low = hexValue(source[i + 2]);
-        if (high < 0 || low < 0) throw new Error("A percent escape has a non-hexadecimal digit");
-        result.add(uint8(high * 16 + low));
+        const value = escapedByte(source, i);
+        if (value < 0) throw new Error("URI malformed");
+        if (value < 128 && isReserved(uint32(value))) {
+            for (const b of source.slice(i, i + 3)) out.add(b);
+        } else {
+            out.add(uint8(value));
+        }
         i += 3;
     }
-    const decoded = string.fromBytes(result);
-    if (decoded === null) throw new Error("The decoded bytes are not valid UTF-8");
-    return decoded;
+    return textOf(out);
+}
+
+function addUnitEscape(out: mut<uint8[]>, unit: uint32): void {
+    out.add(0x25);
+    out.add(0x75);
+    out.add(hexDigit(unit >> 12));
+    out.add(hexDigit((unit >> 8) & 0x0F));
+    out.add(hexDigit((unit >> 4) & 0x0F));
+    out.add(hexDigit(unit & 0x0F));
+}
+
+export function escape(text: string): string {
+    let out: uint8[] = [];
+    for (const c of text) {
+        if (isLetterOrDigit(c) || c === "@".code || c === "*".code || c === "_".code || c === "+".code
+            || c === "-".code || c === ".".code || c === "/".code) {
+            out.add(uint8(c));
+        } else if (c < 256) {
+            addEscape(out, uint8(c));
+        } else if (c < 0x10000) {
+            addUnitEscape(out, c);
+        } else {
+            addUnitEscape(out, leadSurrogate(c));
+            addUnitEscape(out, trailSurrogate(c));
+        }
+    }
+    return textOf(out);
+}
+
+class Unit {
+    readonly value: uint32;
+    readonly length: uint32;
+
+    constructor(value: uint32, length: uint32) {
+        this.value = value;
+        this.length = length;
+    }
+}
+
+// The unit of UTF-16 that the old escape at source[at] stands for, or null if there is none.
+function unitAt(source: Slice<uint8>, at: uint32): Unit | null {
+    if (source.count - at >= 6 && source[at] === 0x25 && source[at + 1] === 0x75) {
+        let value: uint32 = 0;
+        for (const b of source.slice(at + 2, at + 6)) {
+            const digit = hexValue(uint32(b));
+            if (digit < 0) return null;
+            value = value * 16 + uint32(digit);
+        }
+        return new Unit(value, 6);
+    }
+    const byte = escapedByte(source, at);
+    if (byte < 0) return null;
+    return new Unit(uint32(byte), 3);
+}
+
+// What is no escape stays. An escape of half a surrogate pair without the other half is an error, because a text holds
+// whole characters only.
+export function unescape(text: string): string {
+    const source = text.toBytes();
+    let out: uint8[] = [];
+    let i: uint32 = 0;
+    while (i < source.count) {
+        const unit = unitAt(source, i);
+        if (unit === null) {
+            out.add(source[i]);
+            i += 1;
+            continue;
+        }
+        let c = unit.value;
+        i += unit.length;
+        if (c >= 0xD800 && c <= 0xDFFF) {
+            const next = i < source.count ? unitAt(source, i) : null;
+            if (c >= 0xDC00 || next === null || next.value < 0xDC00 || next.value > 0xDFFF) {
+                throw new Error("URI malformed");
+            }
+            c = pairedCharacter(c, next.value);
+            i += next.length;
+        }
+        addUtf8(out, c);
+    }
+    return textOf(out);
 }
