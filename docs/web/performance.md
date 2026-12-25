@@ -46,7 +46,7 @@ The calling thread's timeline owns its active subscriptions. Each
 observer has one private handle with the selected entry types, a buffer
 of pending entries in recording order and an idle registration on the
 loop. The registration owns the zero-argument callback through the
-same `Tick` boundary used for timers. Only the program thread registers
+shared [Delivery handler](timers.md#scheduling) in `src/timers/handles.mojo`. Only the program thread registers
 observers. Recording a mark or measure copies the entry to each matching
 buffer. The transition from an empty to a nonempty buffer requests one
 turn through `refresh(timer, 0)`.

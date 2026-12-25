@@ -22,6 +22,14 @@ contains no callback. The state outlives a discarded user handle
 until the call or its cancellation. A state loan never spans an
 invocation, cancellation or callback release.
 
+The same file supplies `Delivery[F: Tick]` for an idle
+`loop.register` handler. Performance observers and Node transport
+listeners request a turn with `loop.refresh`. Delivery invokes the
+callback once on that turn and returns to idle. On cancellation or
+shutdown it ends the callback on the owner loop. A pending delivery
+uses no additional timer and owns no application data outside its
+closure.
+
 ## Transitions
 
 - A one-shot callback becomes inactive before invocation. A refresh
