@@ -92,6 +92,12 @@ writing peer gives the loop a turn. At expiry release the outstanding wait
 and close the descriptor. The limit covers the whole sequence. It never
 restarts after a read. Abort closes immediately.
 
+A reset or an already disconnected peer during the final half-close
+or discard ends that cleanup. It cannot invalidate a complete HTTP
+response. At the syscall distinguish ECONNRESET and ENOTCONN by errno.
+Application reads, writes and explicit output shutdown keep reporting
+the original error. A reset before a complete message still fails it.
+
 ## Native rules and proof
 
 The address converters use local storage and are safe on any thread.
