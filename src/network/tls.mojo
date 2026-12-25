@@ -267,11 +267,31 @@ def tlsReject(session: NativeSession):
     session.state[].hello[].rejected = True
 
 
+def resume_from(session: NativeSession, previous: NativeSession) raises:
+    ref state = session.state[]
+    ref old = previous.state[]
+    if state.started or not old.finished or state.initial.state[].policy.server:
+        raise Error("ERR_TLS_INVALID_STATE: Cannot resume session")
+    if not (state.initial is old.initial):
+        raise Error("ERR_TLS_INVALID_STATE: Session belongs to another client context")
+    state.begin()
+    ref tls = state.initial.state[].library.tls()
+    var get = tls.get_function[Int]("SSL_get_session")
+    var set = tls.get_function[Int32]("SSL_set_session")
+    var ticket = get(old.ssl)
+    if not ticket or set(state.ssl, ticket) != 1:
+        raise Error("ERR_TLS_INVALID_STATE: Session unavailable")
+
+
 def _check_resumed(mut state: Session) raises:
     ref context = state.initial.state[]
     var reused = context.library.tls().get_function[Int32]("SSL_session_reused")
     if not reused(state.ssl):
         return
+    var result = state.api.verify(state.ssl)
+    if result != 0 and context.policy.strict:
+        state.failed = True
+        raise Error(_identity(result) + ": The resumed peer did not pass verification")
     var peer = state.api.peer(state.ssl)
     if not peer:
         state.mismatch = True

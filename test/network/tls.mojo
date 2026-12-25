@@ -5,7 +5,7 @@ from src.network.context import (
 from src.network.tls import (
     NativeSession, tlsSession, tlsName, tlsStatus, tlsHandshake, tlsSelect, tlsTake, tlsFeed, tlsRead,
     tlsWrite, tlsAlpn, tlsAuthorized, tlsAuthorizationError, tlsOfferedName, tlsOfferedProtocols,
-    tlsShutdown
+    tlsShutdown, resume_from
 )
 
 
@@ -234,24 +234,15 @@ def resume(version: Int32, name: String) raises:
     basicHandshake(original, first)
     _ = tlsRead(first, 1)  # consume any post-handshake tickets
     ref lib = cfg.state[].library.tls()
-    var get = lib.get_function[Int]("SSL_get1_session")
-    var set = lib.get_function[Int32]("SSL_set_session")
     var reused = lib.get_function[Int32]("SSL_session_reused")
-    var release = lib.get_function[NoneType]("SSL_SESSION_free")
-    var ticket = get(first.state[].ssl)
-    check(ticket != 0, "session unavailable")
-    var resumed: NativeSession
-    try:
-        _ = tlsShutdown(first)
-        transfer(first, original)
-        _ = tlsShutdown(original)
-        transfer(original, first)
-        _ = tlsShutdown(first)
-        resumed = tlsSession(cfg, False)
-        tlsName(resumed, name, False, "localhost")
-        check(set(resumed.state[].ssl, ticket) == 1, "session installation")
-    finally:
-        release(ticket)
+    _ = tlsShutdown(first)
+    transfer(first, original)
+    _ = tlsShutdown(original)
+    transfer(original, first)
+    _ = tlsShutdown(first)
+    var resumed = tlsSession(cfg, False)
+    tlsName(resumed, name, False, "localhost")
+    resume_from(resumed, first)
     var next = tlsSession(two, False)
     if name == "localhost":
         basicHandshake(next, resumed)
@@ -265,10 +256,61 @@ def resume(version: Int32, name: String) raises:
     check(reused(resumed.state[].ssl) == 1, "second server did not resume")
 
 
+def changedTrust(version: Int32, strict: Bool) raises:
+    var server = context(True, version)
+    var peer = tlsContext(False, False, strict, version, version)
+    if strict:
+        trust(peer, "cert.pem")
+    else:
+        contextSystem(peer)
+    var first = tlsSession(peer, False)
+    var original = tlsSession(server, False)
+    tlsName(first, "localhost", False, "localhost")
+    basicHandshake(original, first)
+    _ = tlsRead(first, 1)
+    check(tlsAuthorized(first) == strict, "initial trust")
+    _ = tlsShutdown(first)
+    transfer(first, original)
+    _ = tlsShutdown(original)
+    transfer(original, first)
+    _ = tlsShutdown(first)
+    var replacement = tlsContext(False, False, True, version, version)
+    contextSystem(replacement)
+    var client = tlsSession(replacement, False)
+    tlsName(client, "localhost", False, "localhost")
+    try:
+        resume_from(client, first)
+        raise Error("authority change accepted")
+    except error:
+        check(String(error).startswith("ERR_TLS_INVALID_STATE"), String(error))
+    if strict:
+        return
+    # Exercise the post-handshake verification check independently of the context check.
+    ref provider = peer.state[].library.tls()
+    var session = provider.get_function[Int]("SSL_get1_session")
+    var release = provider.get_function[NoneType]("SSL_SESSION_free")
+    var set = provider.get_function[Int32]("SSL_set_session")
+    var reused = provider.get_function[Int32]("SSL_session_reused")
+    var current = session(first.state[].ssl)
+    check(current != 0, "retained session")
+    var installed = set(client.state[].ssl, current)
+    release(current)
+    check(installed == 1, "native session handoff")
+    var second = tlsSession(server, False)
+    try:
+        basicHandshake(second, client)
+        raise Error("lenient result admitted by strict client")
+    except error:
+        check(String(error).startswith("DEPTH_ZERO_SELF_SIGNED_CERT"), String(error))
+    check(reused(client.state[].ssl) == 1, "expected native resumption")
+
+
 def main() raises:
     bundles()
     for minor in range(3, 5):
         var version = Int32(0x300 + minor)
+        changedTrust(version, False)
+        changedTrust(version, True)
         missingName(version)
         resume(version, "localhost")
         resume(version, "wrong.example")
