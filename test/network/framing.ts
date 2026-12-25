@@ -1,4 +1,4 @@
-import { Decoder, Header, fieldLimit, headLimit, chunkLineLimit, requestLine, statusLine } from "js:globals";
+import { Decoder, Header, Payload, answer, fieldLimit, headLimit, chunkLineLimit, requestLine, statusLine } from "js:globals";
 
 function text(data: uint8[]): string {
     const result = string.fromBytes(data);
@@ -166,7 +166,33 @@ function limits(): void {
     rejected("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n1;" + repeated(chunkLineLimit), 1, fieldLimit);
 }
 
+function payload(): void {
+    const head = answer(200, "OK", [], true);
+    let chunks = new Payload(head.chunked, head.length);
+    const empty = chunks.piece([]);
+    if (empty.count !== 0) throw new Error("unexpected terminator");
+    const first = chunks.piece([97, 98]);
+    const last = chunks.end([new Header("X", "A"), new Header("X", "B")]);
+    splitEvery("GET", text(head.head) + text(first) + text(last), "HTTP/1.1 200 OK|Transfer-Encoding=chunked;ab|X=A|X=B/");
+    let exact = new Payload(false, 1);
+    if (text(exact.piece([97])) !== "a" || exact.end([]).count !== 0) throw new Error("wrong length");
+    let rejected: uint32 = 0;
+    try { exact.end([]); }
+    catch (error) { if (error.message.startsWith("ERR_STREAM_WRITE_AFTER_END")) rejected += 1; else throw move(error); }
+    let more = new Payload(false, 1);
+    try { more.piece([97, 98]); }
+    catch (error) { if (error.message.startsWith("ERR_HTTP_CONTENT_LENGTH_MISMATCH")) rejected += 1; else throw move(error); }
+    let less = new Payload(false, 1);
+    try { less.end([]); }
+    catch (error) { if (error.message.startsWith("ERR_HTTP_CONTENT_LENGTH_MISMATCH")) rejected += 1; else throw move(error); }
+    let framing = new Payload(true, null);
+    try { framing.end([new Header("Content-Length", "1")]); }
+    catch (error) { if (error.message.startsWith("HPE_INVALID_HEADER_TOKEN")) rejected += 1; else throw move(error); }
+    if (rejected !== 4) throw new Error("invalid output accepted");
+}
+
 export function main(): void {
+    payload();
     accepted();
     failures();
     limits();

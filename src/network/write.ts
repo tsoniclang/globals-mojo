@@ -1,4 +1,4 @@
-import { Header, Format, requestLine, statusLine } from "./headers";
+import { Header, Format, requestLine, statusLine, checkTrailer } from "./headers";
 import { headLimit, fieldLimit, checkSize } from "./framing";
 import { Connection } from "./connection";
 import { hexDigit } from "../text/hex";
@@ -75,21 +75,48 @@ function chunk(bytes: Slice<uint8>): uint8[] {
     return [...prefix.slice(start), ...bytes, 13, 10];
 }
 
+export class Payload {
+    private readonly chunked: boolean;
+    private readonly bounded: boolean;
+    private remaining: uint64;
+    private ended: boolean;
+
+    constructor(chunked: boolean, length: uint64 | null) {
+        this.chunked = chunked;
+        this.bounded = length !== null;
+        this.remaining = length ?? 0;
+        this.ended = false;
+    }
+
+    piece(this: mut<Payload>, bytes: owned<uint8[]>): uint8[] {
+        if (this.ended) throw new Error("ERR_STREAM_WRITE_AFTER_END: HTTP output ended");
+        if (this.bounded) {
+            if (this.remaining < uint64(bytes.count)) throw new Error("ERR_HTTP_CONTENT_LENGTH_MISMATCH: Too many bytes");
+            this.remaining -= uint64(bytes.count);
+        }
+        if (bytes.count > 0 && this.chunked) return chunk(bytes);
+        return move(bytes);
+    }
+
+    end(this: mut<Payload>, trailers: Header[]): uint8[] {
+        if (this.ended) throw new Error("ERR_STREAM_WRITE_AFTER_END: HTTP output ended");
+        this.ended = true;
+        if (this.remaining !== 0) throw new Error("ERR_HTTP_CONTENT_LENGTH_MISMATCH: Too few bytes");
+        if (!this.chunked) return [];
+        for (const entry of trailers) checkTrailer(entry.name);
+        return headBytes("0", trailers);
+    }
+}
+
 export async function send(
     connection: owned<Connection>, source: owned<AsyncSequence<uint8[]> | null>, chunked: boolean, length: uint64 | null
 ): Task<void> {
-    let remaining = length ?? 0;
+    let payload = new Payload(chunked, length);
     if (source !== null) {
         for await (const bytes of move(source)) {
-            if (bytes.count === 0) continue;
-            if (length !== null) {
-                if (remaining < uint64(bytes.count)) throw new Error("ERR_HTTP_CONTENT_LENGTH_MISMATCH: Too many bytes");
-                remaining -= uint64(bytes.count);
-            }
-            if (chunked) await connection.upload(chunk(bytes));
-            else await connection.upload(move(bytes));
+            if (bytes.count > 0) await connection.upload(payload.piece(move(bytes)));
         }
     }
-    if (remaining !== 0) throw new Error("ERR_HTTP_CONTENT_LENGTH_MISMATCH: Too few bytes");
-    if (chunked) await connection.upload([48, 13, 10, 13, 10]);
+    const tail = payload.end([]);
+    if (tail.count > 0) await connection.upload(move(tail));
 }

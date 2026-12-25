@@ -1,12 +1,8 @@
 // Syntax shared by HTTP messages and the names and trimming of Fetch fields.
 import { hexValue } from "../text/hex";
+import { token } from "./token";
 
-export function token(code: uint32): boolean {
-    if (code >= 48 && code <= 57 || code >= 65 && code <= 90 || code >= 97 && code <= 122) return true;
-    return code === 33 || code === 35 || code === 36 || code === 37 || code === 38 || code === 39
-        || code === 42 || code === 43 || code === 45 || code === 46 || code === 94 || code === 95
-        || code === 96 || code === 124 || code === 126;
-}
+export { token } from "./token";
 
 export function trimOWS(value: string): string {
     let start = value.start;
@@ -47,17 +43,19 @@ export class Header implements ImplicitlyCopyable {
     }
 }
 
+export function checkTrailer(name: string): void {
+    const key = name.lower();
+    if (key === "transfer-encoding" || key === "content-length" || key === "connection"
+        || key === "trailer" || key === "host" || key === "upgrade") {
+        throw new Error("HPE_INVALID_HEADER_TOKEN: Invalid trailer");
+    }
+}
+
 export function field(line: string, trailer: boolean): Header {
     const at = line.find(":");
     if (at === null) throw new Error("HPE_INVALID_HEADER_TOKEN: Missing colon");
     const name = line.slice(line.start, at);
-    if (trailer) {
-        const key = name.lower();
-        if (key === "transfer-encoding" || key === "content-length" || key === "connection"
-            || key === "trailer" || key === "host" || key === "upgrade") {
-            throw new Error("HPE_INVALID_HEADER_TOKEN: Invalid trailer");
-        }
-    }
+    if (trailer) checkTrailer(name);
     return new Header(name, line.slice(at.next() ?? line.end));
 }
 

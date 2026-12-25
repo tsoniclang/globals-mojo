@@ -1,8 +1,3 @@
 {
-    "NativeIdle": {"category": "handle", "identity": true, "sendable": false, "shareable": false},
-    "NativeIdle.constructor": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []},
-    "takeIdle": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
-    "saveIdle": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}]},
-    "idleSocket": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
-    "idleSession": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]}
+    "fetchPool": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []}
 }

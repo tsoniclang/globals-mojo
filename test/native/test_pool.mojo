@@ -1,6 +1,7 @@
 from tsonic_runtime.loop import Loop, now
 from src.network.socket import socketOpen, socketClosed, socketClose
-from src.fetch.pool import Pool, takeIdle, saveIdle, idleSocket
+from src.fetch.pool import Pool, fetchPool
+from src.network.pool import NativePool, takeIdle, saveIdle, idleSocket, clearIdle
 
 
 def check(found: Bool, message: String) raises:
@@ -8,11 +9,34 @@ def check(found: Bool, message: String) raises:
         raise Error(message)
 
 
+def check_agents(mut loop: Loop) raises:
+    var pool = NativePool(2, 2, 0, False, False)
+    var first = socketOpen(4, False)
+    var second = socketOpen(4, False)
+    var excess = socketOpen(4, False)
+    var global_excess = socketOpen(4, False)
+    saveIdle(loop, pool, "k", first, None)
+    saveIdle(loop, pool, "k", second, None)
+    saveIdle(loop, pool, "k", excess, None)
+    saveIdle(loop, pool, "other", global_excess, None)
+    check(socketClosed(excess) and socketClosed(global_excess), "Agent limits")
+    pool.state[].expire(loop, now() + 60_000_000_000)
+    check(not takeIdle(loop, NativePool(2, 2, 0, False, False), "k"), "Agent isolation")
+    var taken = takeIdle(loop, pool, "k")
+    check(taken and idleSocket(taken.value()) is first, "Agent FIFO")
+    clearIdle(loop, pool)
+    check(socketClosed(second) and not socketClosed(first), "clear idle only")
+    socketClose(loop, first)
+
+
 def main() raises:
     var at_exit = socketOpen(4, False)
     var loop = Loop()
     try:
-        var p = Pool()
+        var local = Pool()
+        var p = fetchPool(local)
+        check(p is fetchPool(local), "Fetch pool identity")
+        check_agents(loop)
         var a1 = socketOpen(4, False)
         var b1 = socketOpen(4, False)
         var a2 = socketOpen(4, False)
@@ -42,7 +66,7 @@ def main() raises:
         check(not takeIdle(loop, p, "a"), "not takeIdle(loop, p, 'a')")
         check(not takeIdle(loop, p, "b"), "not takeIdle(loop, p, 'b')")
 
-        var kp = Pool()
+        var kp = Pool().idle
         var oldest = socketOpen(4, False)
         saveIdle(loop, kp, "k", oldest, None)
         for _ in range(1, 8):
@@ -54,7 +78,7 @@ def main() raises:
         kp.state[].expire(loop, now() + 5_000_000_000)
         check(socketClosed(newest), "socketClosed(newest)")
 
-        var big = Pool()
+        var big = Pool().idle
         var first = socketOpen(4, False)
         saveIdle(loop, big, "k0", first, None)
         for i in range(1, 64):
@@ -66,7 +90,7 @@ def main() raises:
         big.state[].expire(loop, now() + 5_000_000_000)
         check(socketClosed(last), "socketClosed(last)")
 
-        var state = Pool()
+        var state = Pool().idle
         var t = socketOpen(4, False)
         saveIdle(loop, state, "t", t, None)
         state.state[].expire(loop, now())

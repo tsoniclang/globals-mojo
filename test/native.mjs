@@ -148,7 +148,7 @@ if (selected("shutdown")) {
     names.push("shutdown");
 }
 if (selected("framing")) {
-    await installed(folder, "framing", ["headers", "framing"]);
+    await installed(folder, "framing", ["headers", "framing", "write"]);
     console.log("Installed HTTP framing checks passed");
     names.push("framing");
 }
