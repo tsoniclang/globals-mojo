@@ -31,6 +31,7 @@ grouped under the same names.
 | delivery | abort | Cancellation and linked signals | subscriptions, timers | [abort](web/abort.md) |
 | delivery | timers | Scheduled callback handles | runtime loop | [timers](web/timers.md) |
 | delivery | performance | Clock and timeline | — | [performance](web/performance.md) |
+| services | streams | Byte streams and transforms | subscriptions, abort, zlib, runtime loop | [streams](web/streams.md) |
 | services | console | Output and groups | pipe | [console](web/console.md) |
 | exports | globals | Re-exports only | public modules except Intl | [entry](HLD.md) |
 
