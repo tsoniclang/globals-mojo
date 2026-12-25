@@ -398,7 +398,20 @@ def cipher_groups() raises:
             check(String(error).startswith("ERR_SSL_NO_CIPHER_MATCH"), String(error))
 
 
+def keys() raises:
+    var standalone = tlsContext(False, False, True, 0x303, 0x304)
+    with open("key.pem", "r") as file:
+        contextKey(standalone, file.read(), "")
+    var mismatch = tlsContext(False, False, True, 0x303, 0x304)
+    try:
+        credentials(mismatch, "ca.pem")
+        raise Error("mismatched key accepted")
+    except problem:
+        check(String(problem).startswith("ERR_OSSL_X509_KEY_VALUES_MISMATCH:"), String(problem))
+
+
 def main() raises:
+    keys()
     cipher_groups()
     legacy()
     bundles()
