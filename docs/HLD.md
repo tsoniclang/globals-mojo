@@ -111,7 +111,7 @@ The tree includes the phase A native package layout.
       native/test_*.mojo       call the native files
       language.mjs             builds the modules in the language with tsonic-js and compares with Node
       language/groups.mjs      the programs and what Node gives
-      language/urls.mjs        the inputs for URLs
+      language/urls.mjs        loads the URL inputs owned by globals-js
 
 ## 4. Coverage
 
