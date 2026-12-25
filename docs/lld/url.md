@@ -12,21 +12,42 @@ The parser of the URL Standard is written in the language in `url/`. Domain conv
 
 ## Domains
 
-`url/host` lowercases every all-ASCII domain, including labels beginning with `xn--`. Every other domain goes to `nativeDomainToAscii(domain): string | null`, which is `idn2_to_ascii_8z` of libidn2 with NFC and UTS 46 without transitional mappings. The library is loaded at the first such name and stays loaded. Without `libidn2.so.0` the call raises.
+The conversion in `url/host.ts` follows Node's URL result. Lowercase an
+all-ASCII name without asking ICU. This includes `xn--` labels. Node 26
+keeps `xn--a.com` in this path even though decoding that label is invalid.
+A non-ASCII name, including every label of `xn--a.ß.de`, goes to ICU as a
+whole. That mixed example is invalid. In either case the parser then
+checks forbidden characters and whether to parse an IPv4 address.
+A name containing NUL cannot cross into the conversion library.
 
-The declaration, native function and rules belong to `url/host`.
-Domain conversion can run on any thread. The loader and conversion
-operations are thread-safe and the result buffer belongs to the call.
-Reject embedded NUL before passing text to C. Release each allocated
-result once. Invalid labels produce null, and a library load failure
-raises. No callback or loan survives the call.
+`icu.mojo` opens the common ICU library (`icu` from conda-forge or the
+system library) on first use. Try `libicuuc.so.78` down to
+`libicuuc.so.74` in order. The symbol suffix matches the selected major
+version. Keep the library loaded. A missing ICU library is an explicit
+failure of a conversion that needs it. No work occurs on import. ICU 74
+and 78 can differ for newly assigned characters and changed mappings in
+their Unicode data. Use stable names from both versions in comparisons.
 
-The [shared files](../HLD.md#2-files-that-are-copied-from-globals-js)
-are owned here. The node-mojo wrapper also uses the Unicode direction
-of domain conversion, with the same buffer and thread rules.
+`url/host.mojo` owns the [ICU UTS 46 service](https://github.com/unicode-org/icu/blob/release-78.1/icu4c/source/common/unicode/uidna.h).
+A `Defaultable` state on the calling thread holds the opened service,
+initially empty. Close it on release. Use nontransitional conversion in
+both directions, with the Bidi and ContextJ checks. Ignore only the
+empty-label, label and domain length and three hyphen errors. All other
+label errors make `nativeDomainToAscii` return null. The Unicode direction
+of node-mojo needs `nativeDomainToUnicode` only for an ASCII host with an
+`xn--` label. If that conversion fails validation, keep the original ASCII
+form. Use explicit byte lengths and retry only on buffer overflow.
 
-Node decides the result even where libidn2 disagrees. For example, Node 26 accepts
-`https://xn--a/`. The common URL cases check host conversion against Node.
+The declarations and rules belong to `url/host`. Both conversions can
+run on any thread. The loader and ICU service are thread-safe, the
+state belongs to one thread, and the output buffer belongs to one call.
+Opening a library or service can fail. A system error from ICU raises,
+separately from invalid domain input. No callback or loan survives the
+call. Both providers take the [same files](../HLD.md#2-files-that-are-copied-from-globals-js).
+
+Compare with Node for emoji, sharp s, final sigma, valid and invalid
+Punycode, hyphens, a long label, right-to-left text with mixed digits,
+and a joiner in Latin text. Exercise the reverse conversion too.
 
 ## Classes
 

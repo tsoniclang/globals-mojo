@@ -38,7 +38,7 @@ methods while its locale methods depend on the separate `js:intl` group.
 This package owns the [URL parser and domain conversion](lld/url.md).
 The private source set is `src/url/{authority,host,ipv4,ipv6,list,parser,path,percent,query,record,setters}.ts`,
 `src/text/{hex,utf8,utf16}.ts`, `src/url/__init__.mojo`,
-`src/url/host.mojo` and `src/url/host.rules.json`. The node-mojo form pins
+`src/icu.mojo`, `src/url/host.mojo` and `src/url/host.rules.json`. The node-mojo form pins
 these files here and compares every byte. Correct them here only.
 This package also owns `src/pipe.mojo`, the Linux write guard shared by
 both packages. The node-mojo form pins and checks it with the URL files.
@@ -86,6 +86,7 @@ The tree includes the phase A native package layout.
       text/utf16.ts            decoding UTF-16, and UTF-16 units of a character
       text/singlebyte.ts       decoding windows-1252
       text/hex.ts              hexadecimal digits and percent escapes
+      icu.mojo                 loader for the system or conda ICU library
       url.ts                   URL and URLSearchParams
       url/record.ts            the parts of a URL and their text
       url/parser.ts            scheme, relative URLs and files
