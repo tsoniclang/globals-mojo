@@ -31,6 +31,7 @@ valid Linux clock id and writes to a local timespec.
 ## Output
 
 `src/console/pipe.mojo` owns the Linux write operation, also copied by node-mojo.
+Read errno and report a system failure through `src/network/errors.mojo`.
 Every non-socket cursor write uses `pwritev2` with offset −1 and `RWF_NOSIGNAL`
 (0x100). Linux [6.18 defines the flag](https://github.com/torvalds/linux/blob/v6.18/include/uapi/linux/fs.h#L400-L406)
 and [applies it to pipe writes](https://github.com/torvalds/linux/blob/v6.18/fs/pipe.c#L428-L432).

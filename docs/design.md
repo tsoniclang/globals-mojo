@@ -52,7 +52,7 @@ using the live inventory or executing a client from it.
 ## 4. Shared platform operations
 
 This package owns the URL algorithm, byte and text helpers, Linux
-`console/pipe.mojo` and `intl/icu.mojo`. It also owns the [network layer](network/design.md).
+`console/pipe.mojo`, `network/errors.mojo` and `intl/icu.mojo`. It also owns the [network layer](network/design.md).
 The node-mojo form consumes the private modules it uses. Shared source
 fixes land here first. No process-global table bridges the packages.
 
@@ -73,10 +73,11 @@ calling program code. Tsonic owns listener arguments and dispatch.
 
 | Linux source | Host interface |
 | --- | --- |
-| `console/pipe.mojo` | `pwritev2`, `RWF_NOSIGNAL`, errno, signal masks and `sigtimedwait` |
+| `network/errors.mojo` | Thread-local errno, `strerrorname_np`, `strerror` and C string conversion |
+| `console/pipe.mojo` | `pwritev2`, `RWF_NOSIGNAL`, signal masks and `sigtimedwait` |
 | `subscriptions/report.mojo` | A failed listener scheduled on the current loop |
 | `timers/__init__.mojo` and `timers/handles.mojo` | Loop registration with the runtime timer token |
-| `console/__init__.mojo` | Error names, backtrace and monotonic clock |
+| `console/__init__.mojo` | Backtrace and monotonic clock |
 | `performance.mojo` | Process start from `/proc/self/stat`, `CLOCK_BOOTTIME` and `sysconf` |
 | `date.mojo` | glibc calendar, 64-bit time and real-time clock |
 | `intl/icu.mojo` | Versioned `libicuuc.so` and `RTLD_NODELETE` |

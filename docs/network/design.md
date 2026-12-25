@@ -9,6 +9,7 @@ Neither package uses the other at run time.
 
 | Module in `src/network` | Responsibility |
 | --- | --- |
+| `errors.mojo` | Linux errno, C text conversion and system error messages |
 | `address.ts`, `address.mojo`, `address.rules.json` | Address records, numeric addresses, forward and reverse lookup |
 | `socket.ts`, `socket.mojo`, `socket.rules.json` | Descriptor, ownership, native operations, readiness and socket options |
 | `connection.ts` | Transport, ordered writes, close and abort |
@@ -93,7 +94,12 @@ or failed TLS initialization owns its partial state until it is released.
 ## Platform boundary
 
 The Linux x86-64 host supplies libc. OpenSSL is loaded only on demand.
-Every system error retains its structured code. Keep the optional
+Every system error retains its structured code. `errors.mojo` owns
+`errno`, `clear_errno`, `copied`, `describe` and `failure(call, code)`.
+The saved number belongs to the calling thread. Capture it before
+allocation, conversion or cleanup. A message begins with the symbolic
+name and a colon. File-specific path context belongs to node-mojo.
+These helpers never load OpenSSL or start a socket. Keep the optional
 facility's name in any library or symbol error. No loader decision
 changes the API of a service which does not need it.
 
