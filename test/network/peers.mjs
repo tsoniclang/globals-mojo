@@ -1,5 +1,6 @@
 import { strict as assert } from "node:assert";
 import { execFile } from "node:child_process";
+import { connect as tcp } from "node:net";
 import { once } from "node:events";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -130,10 +131,58 @@ async function exercise(run, app, certs, version) {
     }
 }
 
+async function closeCase(run, app, mode) {
+    const large = mode === "large";
+    const test = run(app, [large ? "large" : "plain"]);
+    const port = await test.listening();
+    const socket = tcp({ host: "127.0.0.1", port, allowHalfOpen: true });
+    socket.setTimeout(8000, () => socket.destroy(new Error("timeout waiting for half-close")));
+    const chunks = [];
+    socket.on("data", bytes => chunks.push(bytes));
+    const reset = [];
+    socket.on("error", error => reset.push(error.code));
+    let interval;
+    try {
+        await once(socket, "connect");
+        const start = performance.now();
+        const fin = once(socket, "end");
+        if (large) socket.end(Buffer.alloc(1048576, 42));
+        else socket.write(Buffer.of(42));
+        if (mode === "continuous") interval = setInterval(() => socket.write(Buffer.alloc(2048)), 5);
+        await fin;
+        assert.deepEqual(Buffer.concat(chunks), Buffer.alloc(large ? 1048576 : 1, 97));
+        assert.equal(await test.output(), `port ${port}\nclosing\nclosed\n`);
+        const elapsed = performance.now() - start;
+        if (!large) assert.ok(elapsed >= 1800 && elapsed < 6000, `${mode} took ${elapsed} ms`);
+        if (mode !== "continuous") assert.deepEqual(reset, []);
+    } finally {
+        clearInterval(interval);
+        socket.destroy();
+    }
+}
+
+async function cancelledSelection(run, app, certs, version) {
+    const test = run(app, ["cancel", version]);
+    const port = await test.listening();
+    const socket = connect({ host: "127.0.0.1", servername: "localhost", port, ...certs });
+    const failed = once(socket, "error");
+    socket.setTimeout(8000, () => socket.destroy(new Error("abort during selection timed out")));
+    try {
+        const [problem] = await failed;
+        assert.equal(problem.code, "ECONNRESET");
+        assert.equal(await test.output(), `port ${port}\nselecting\ncancelled\n`);
+    } finally {
+        socket.destroy();
+    }
+}
+
 export async function checkPeers(folder, prefix) {
     const app = await installed(folder, "peer", ["address", "socket", "context", "tls", "connection"]);
     const run = (tool, args, input) => launch(folder, prefix, tool, args, input);
+    for (const mode of ["silent", "continuous", "large"]) await closeCase(run, app, mode);
+    console.log("Three close cases passed");
     for (const version of ["12", "13"]) {
+        await cancelledSelection(run, app, credentials(folder, version), version);
         await exercise(run, app, credentials(folder, version), version);
         console.log("TLS 1." + version.at(-1) + " passed against Node and OpenSSL in both roles");
     }

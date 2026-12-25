@@ -1,5 +1,4 @@
 {
     "argument": {"fails": false, "reenters": false, "inputs": [{}], "thread": "program", "requires": "nothing"},
-    "fixture": {"fails": true, "reenters": false, "inputs": [{}], "thread": "program", "requires": "nothing"},
-    "sleep": {"fails": false, "reenters": false, "inputs": [{}], "thread": "program", "requires": "nothing"}
+    "fixture": {"fails": true, "reenters": false, "inputs": [{}], "thread": "program", "requires": "nothing"}
 }

@@ -142,13 +142,6 @@ export async function writeSecure(secure: owned<Secure>, data: owned<uint8[]>): 
 }
 
 export async function closeSecure(secure: owned<Secure>): Task<void> {
-    if (!tlsShutdown(secure.session)) {
-        await flush(copy(secure));
-        while (true) {
-            const data = await readSecure(copy(secure), 16384);
-            if (data === null) break;
-        }
-        while (!tlsShutdown(secure.session)) await progress(copy(secure), tlsStatus(secure.session));
-    }
+    tlsShutdown(secure.session);
     await flush(copy(secure));
 }

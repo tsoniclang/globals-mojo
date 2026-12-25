@@ -14,6 +14,7 @@
     "socketConnected": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
     "socketDisconnect": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
     "socketEnd": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
+    "socketDelay": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
     "socketReadable": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
     "socketWritable": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
     "socketRead": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}]},

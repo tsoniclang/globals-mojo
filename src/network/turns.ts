@@ -1,4 +1,5 @@
-import { Waiters, NativeSignal, nativeSignal, nativeWake } from "../streams/wait";
+import { Waiters, NativeSignal, nativeSignal, nativeWait, nativeWake } from "../streams/wait";
+import { socketDelay } from "./socket";
 
 class Ticket {
     readonly number: uint64;
@@ -78,4 +79,33 @@ export async function interruptible<T>(
     await move(wait);
     if (closed.value.load()) throw new Error("ABORT_ERR: Connection aborted");
     return await move(observed);
+}
+
+// All contenders complete on the same loop, with no wait between reading and writing the winner.
+async function finish(
+    work: owned<Task<void>>, ready: NativeSignal, winner: owned<Shared<Atomic<uint32>>>, index: uint32
+): Task<void> {
+    try {
+        await move(work);
+    } finally {
+        if (winner.value.load() === 0) {
+            winner.value.store(index);
+            nativeWake(ready);
+        }
+    }
+}
+
+export async function within(work: owned<Task<void>>, milliseconds: uint32): Task<boolean> {
+    const ready = nativeSignal();
+    const winner = new Shared<Atomic<uint32>>(new Atomic<uint32>(0));
+    const wait = nativeWait(ready);
+    const result = finish(move(work), ready, copy(winner), 1);
+    const alarm = finish(socketDelay(milliseconds), ready, copy(winner), 2);
+    await move(wait);
+    if (winner.value.load() === 2) {
+        await move(alarm);
+        return false;
+    }
+    await move(result);
+    return true;
 }

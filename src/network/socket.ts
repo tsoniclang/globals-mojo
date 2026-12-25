@@ -19,6 +19,7 @@ declare function socketStart(sock: NativeSocket, address: NativeAddress): boolea
 declare function socketConnected(sock: NativeSocket): void;
 export declare function socketDisconnect(sock: NativeSocket): void;
 export declare function socketEnd(sock: NativeSocket): void;
+export declare function socketDelay(milliseconds: uint32): Task<void>;
 declare function socketReadable(sock: NativeSocket): Task<void>;
 declare function socketWritable(sock: NativeSocket): Task<void>;
 declare function socketRead(sock: NativeSocket, count: uint32): uint8[] | null;
@@ -62,6 +63,14 @@ export async function readFrom(sock: NativeSocket, count: uint32): Task<uint8[] 
             return move(data);
         }
         await socketReadable(sock);
+    }
+}
+
+export async function discard(sock: NativeSocket): Task<void> {
+    while (true) {
+        await socketReadable(sock);
+        const data = socketRead(sock, 16384);
+        if (data !== null && data.count === 0) return;
     }
 }
 

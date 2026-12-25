@@ -1,8 +1,12 @@
 import { NativeAddress, addressFamily, lookup } from "./address";
-import { NativeSocket, connectTo, socketOpen, socketClose, readFrom, writeTo } from "./socket";
+import { NativeSocket, connectTo, socketOpen, socketClose, socketEnd, discard, readFrom, writeTo } from "./socket";
 import { Secure, TlsOptions, NativeSession, establish, readSecure, writeSecure, closeSecure } from "./tls";
 import { Waiters } from "../streams/wait";
-import { Turns, interruptible } from "./turns";
+import { Turns, interruptible, within } from "./turns";
+
+export const defaultAttemptLimit: uint32 = 500;
+const handshakeLimit: uint32 = 120_000;
+const closeLimit: uint32 = 2_000;
 
 class Link {
     socket: NativeSocket | null;
@@ -57,6 +61,11 @@ class Channel implements Copyable {
         guard.value.ready = true;
     }
 
+    connected(): boolean {
+        using guard = this.state.value.lock();
+        return guard.value.ready;
+    }
+
     transport(): NativeSocket {
         this.check();
         using guard = this.state.value.lock();
@@ -84,39 +93,64 @@ class Channel implements Copyable {
     }
 }
 
-async function negotiate(channel: owned<Channel>, socket: NativeSocket, options: owned<TlsOptions | null>): Task<void> {
+async function negotiate(
+    channel: owned<Channel>, socket: NativeSocket, options: owned<TlsOptions | null>, server: boolean
+): Task<void> {
     if (options === null) {
         channel.ready(null);
         return;
     }
     const secure = new Secure(socket, options);
-    await establish(copy(secure), copy(options), copy(channel.changed), copy(channel.closed));
+    const handshake = establish(copy(secure), copy(options), copy(channel.changed), copy(channel.closed));
+    if (server) {
+        if (!await within(move(handshake), handshakeLimit)) {
+            throw new Error("ERR_TLS_HANDSHAKE_TIMEOUT: TLS handshake timeout");
+        }
+    } else {
+        await move(handshake);
+    }
     channel.ready(secure);
 }
 
+async function attempt(
+    channel: owned<Channel>, address: NativeAddress, limit: uint32 | null
+): Task<NativeSocket | null> {
+    const socket = socketOpen(addressFamily(address), false);
+    let connected = false;
+    try {
+        channel.attach(socket);
+        const pending = connectTo(socket, address);
+        if (limit === null) await move(pending);
+        else if (!await within(move(pending), limit)) return null;
+        connected = true;
+        return socket;
+    } finally {
+        if (!connected) socketClose(socket);
+    }
+}
+
 async function open(
-    channel: owned<Channel>, host: string, port: uint16, options: owned<TlsOptions | null>
+    channel: owned<Channel>, found: owned<Task<NativeAddress[]>>, options: owned<TlsOptions | null>, limit: uint32
 ): Task<void> {
     channel.start();
     let ready = false;
     try {
-        const found = lookup(host, port, 0, false, 0);
         const addresses = await interruptible<NativeAddress[]>(move(found), copy(channel.changed), copy(channel.closed));
         let index: uint32 = 0;
         while (index < addresses.count) {
             channel.check();
             const address = addresses[index];
-            const socket = socketOpen(addressFamily(address), false);
-            channel.attach(socket);
+            index += 1;
+            const last = index === addresses.count;
+            let socket: NativeSocket | null = null;
             try {
-                await connectTo(socket, address);
+                socket = await attempt(copy(channel), address, last ? null : limit);
             } catch (error) {
-                socketClose(socket);
-                index += 1;
-                if (index === addresses.count) throw move(error);
+                if (last) throw move(error);
                 continue;
             }
-            await negotiate(copy(channel), socket, move(options));
+            if (socket === null) continue;
+            await negotiate(copy(channel), socket, move(options), false);
             ready = true;
             return;
         }
@@ -131,7 +165,7 @@ async function accept(channel: owned<Channel>, socket: NativeSocket, options: ow
     let ready = false;
     try {
         channel.attach(socket);
-        await negotiate(copy(channel), socket, move(options));
+        await negotiate(copy(channel), socket, move(options), true);
         ready = true;
     } finally {
         if (!ready) channel.abort();
@@ -171,6 +205,21 @@ async function write(channel: owned<Channel>, bytes: owned<uint8[]>): Task<void>
     }
 }
 
+async function drain(channel: owned<Channel>): Task<void> {
+    const socket = channel.transport();
+    const secure = channel.tls();
+    if (secure !== null) await closeSecure(move(secure));
+    socketEnd(socket);
+    const ticket = channel.reader.join();
+    try {
+        const wait = channel.reader.wait(ticket);
+        if (wait !== null) await move(wait);
+        await discard(socket);
+    } finally {
+        channel.reader.leave(ticket);
+    }
+}
+
 async function close(channel: owned<Channel>): Task<void> {
     if (channel.closed.value.load()) return;
     const ticket = channel.writer.join();
@@ -178,8 +227,7 @@ async function close(channel: owned<Channel>): Task<void> {
         const wait = channel.writer.wait(ticket);
         if (wait !== null) await move(wait);
         if (channel.closed.value.load()) return;
-        const secure = channel.tls();
-        if (secure !== null) await closeSecure(move(secure));
+        if (channel.connected()) await within(drain(copy(channel)), closeLimit);
     } finally {
         channel.writer.leave(ticket);
         channel.abort();
@@ -192,7 +240,11 @@ export class Connection implements Copyable {
     constructor() { this.channel = new Channel(); }
 
     connect(host: string, port: uint16, tls: TlsOptions | null): Task<void> {
-        return open(copy(this.channel), host, port, copy(tls));
+        return this.connect(lookup(host, port, 0, false, 0), tls, defaultAttemptLimit);
+    }
+
+    connect(found: owned<Task<NativeAddress[]>>, tls: TlsOptions | null, limit: uint32): Task<void> {
+        return open(copy(this.channel), move(found), copy(tls), limit);
     }
 
     accept(socket: NativeSocket, tls: TlsOptions | null): Task<void> {

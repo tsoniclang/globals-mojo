@@ -198,6 +198,10 @@ def socketEnd(sock: NativeSocket) raises:
         raise failure("shutdown", saved)
 
 
+def socketDelay(mut loop: Loop, milliseconds: UInt32) -> Pending[NoneType]:
+    return loop.sleep(UInt64(milliseconds) * 1_000_000)
+
+
 def socketReadable(mut loop: Loop, sock: NativeSocket) raises -> Pending[NoneType]:
     return loop.readable(sock.descriptor())
 

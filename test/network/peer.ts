@@ -1,26 +1,34 @@
 import {
     console, NativeContext, Connection, TlsOptions, Selection, Selector, tlsContext,
     contextCertificates, contextKey, contextAlpn, tlsAuthorized, tlsAlpn, socketOpen,
-    socketClose, socketBind, socketName, socketListen, acceptFrom, literal, addressPort
+    socketClose, socketBind, socketName, socketListen, acceptFrom, literal, addressPort, connectTo, socketDelay, NativeSocket, NativeAddress
 } from "js:globals";
 
 declare function argument(index: uint32): string;
 declare function fixture(name: string): string;
-declare function sleep(ms: uint32): Task<void>;
 
-async function reply(context: NativeContext, name: string, protocol: string): Task<Selection> {
+async function reply(context: NativeContext, name: string, protocol: string, active: owned<Shared<Atomic<boolean>>>): Task<Selection> {
     console.log("selecting");
-    await sleep(5);
+    active.value.store(true);
+    try {
+        await socketDelay(argument(1) === "cancel" ? 30000 : 5);
+    } finally {
+        active.value.store(false);
+    }
     if (name !== "localhost" || protocol !== "h2") throw new Error("wrong offer");
     return new Selection(context, "h2");
 }
 
 class Choose implements Selector {
     readonly context: NativeContext;
-    constructor(context: NativeContext) { this.context = context; }
+    readonly active: Shared<Atomic<boolean>>;
+    constructor(context: NativeContext, active: Shared<Atomic<boolean>>) {
+        this.context = context;
+        this.active = copy(active);
+    }
 
     select(name: string, offered: string[]): Task<Selection> {
-        return reply(this.context, name, offered[0]);
+        return reply(this.context, name, offered[0], copy(this.active));
     }
 }
 
@@ -42,19 +50,43 @@ function verify(connection: Connection): void {
     }
 }
 
-async function serve(version: int32): Task<void> {
+function listen(backlog: int32): NativeSocket {
     const addr = literal("127.0.0.1", 0);
     if (addr === null) throw new Error("loopback");
     const listener = socketOpen(4, false);
     socketBind(listener, addr);
-    socketListen(listener, 4);
+    socketListen(listener, backlog);
+    return listener;
+}
+
+async function accept(): Task<NativeSocket> {
+    const listener = listen(4);
     console.log(`port ${addressPort(socketName(listener, false))}`);
     const incoming = await acceptFrom(listener);
     socketClose(listener);
+    return incoming;
+}
+
+async function serve(version: int32, cancel: boolean): Task<void> {
+    const incoming = await accept();
     const server = new Connection();
-    const selector = new Shared<Selector>(new Choose(settings(true, version)));
+    const active = new Shared<Atomic<boolean>>(new Atomic<boolean>(false));
+    const selector = new Shared<Selector>(new Choose(settings(true, version), active));
     const options = new TlsOptions(tlsContext(true, false, false, version, version), "", "", selector);
-    await server.accept(incoming, options);
+    const started = server.accept(incoming, options);
+    if (cancel) {
+        while (!active.value.load()) await socketDelay(1);
+        server.abort();
+        try {
+            await move(started);
+        } catch (error) {
+            if (active.value.load() || !error.message.startsWith("ABORT_ERR:")) throw move(error);
+            console.log("cancelled");
+            return;
+        }
+        throw new Error("cancel lost");
+    }
+    await move(started);
     verify(server);
     let count: uint32 = 0;
     while (count < 16385) {
@@ -103,10 +135,51 @@ async function abortLookup(): Task<void> {
     throw new Error("abort lost");
 }
 
+async function choices(first: NativeAddress, second: NativeAddress): Task<NativeAddress[]> {
+    await socketDelay(0);
+    return [first, second];
+}
+
+async function fallback(): Task<void> {
+    const stalled = listen(0);
+    const working = listen(1);
+    const a = socketName(stalled, false);
+    const b = socketName(working, false);
+    const occupying = socketOpen(4, false);
+    await connectTo(occupying, a);
+    const client = new Connection();
+    await client.connect(choices(a, b), null, 40);
+    if (addressPort(socketName(client.socket(), true)) !== addressPort(b)) throw new Error("wrong address");
+    client.abort();
+    socketClose(occupying);
+    socketClose(stalled);
+    socketClose(working);
+}
+
+async function earlyAnswer(large: boolean): Task<void> {
+    const incoming = await accept();
+    const server = new Connection();
+    await server.accept(incoming, null);
+    const first = await server.read(1);
+    if (first === null || first[0] !== 42) throw new Error("missing request");
+    let answer: uint8[] = [];
+    const count: uint32 = large ? 1048576 : 1;
+    while (answer.count < count) answer.add(97);
+    await server.write(move(answer));
+    console.log("closing");
+    await server.close();
+    if (!server.closed()) throw new Error("not closed");
+    console.log("closed");
+}
+
 export async function main(): Task<void> {
     const role = argument(1);
     const version: int32 = argument(2) === "12" ? 0x303 : 0x304;
-    if (role === "server") await serve(version);
+    if (role === "server" || role === "cancel") await serve(version, role === "cancel");
+    else if (role === "plain" || role === "large") await earlyAnswer(role === "large");
     else if (role === "client") await client(version, uint16.parse(argument(3)) ?? 0);
-    else await abortLookup();
+    else {
+        await abortLookup();
+        await fallback();
+    }
 }

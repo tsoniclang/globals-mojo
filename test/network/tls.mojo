@@ -305,10 +305,51 @@ def changedTrust(version: Int32, strict: Bool) raises:
     check(reused(client.state[].ssl) == 1, "expected native resumption")
 
 
+def cut_after_flight(version: Int32, cut: Int) raises -> Bool:
+    var server = tlsSession(context(True, version), False)
+    var client = tlsSession(context(False, version), False)
+    tlsName(client, "localhost", False, "localhost")
+    var sent = 0
+    for step in range(10):
+        var current = client if step % 2 == 0 else server
+        var other = server if step % 2 == 0 else client
+        if current.state[].finished:
+            return False
+        var ready = tlsHandshake(current)
+        var bytes = tlsTake(current)
+        if not bytes:
+            check(ready, "stalled on a flight")
+            return False
+        sent += 1
+        if sent != cut:
+            tlsFeed(other, Span(bytes))
+            continue
+        var eof = List[UInt8]()
+        tlsFeed(current, Span(eof))
+        try:
+            if ready:
+                _ = tlsRead(current, 1)
+            else:
+                _ = tlsHandshake(current)
+            raise Error("missing transport EOF")
+        except error:
+            check(String(error).startswith("ECONNRESET:"), String(error))
+        return True
+    raise Error("unexpected handshake loop")
+
+
+def flights(version: Int32) raises:
+    var next = 1
+    while cut_after_flight(version, next):
+        next += 1
+    check(next >= 4, "missing handshake flights")
+
+
 def main() raises:
     bundles()
     for minor in range(3, 5):
         var version = Int32(0x300 + minor)
+        flights(version)
         changedTrust(version, False)
         changedTrust(version, True)
         missingName(version)
