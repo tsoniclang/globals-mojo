@@ -3,7 +3,9 @@
 `src/date/calendar.ts`, `src/date/iso.ts` and `src/date/local.ts` are
 copied. `src/date.ts` has the public constructors, queries and conversions
 of the reference class. Local construction takes exactly seven signed parts in a fixed array. Its `toLocale*` methods depend on `js:intl`.
-`src/date.mojo` owns the clock and host conversions. `src/date.rules.json`
+`src/date.mojo` owns local time conversion and delegates real time and
+UTC formatting to `src/text/clock.mojo`. The Node HTTP implementation
+uses the same clock and English UTC date without a local time zone lookup. `src/date.rules.json`
 records these effects.
 
 | Function | Mojo |

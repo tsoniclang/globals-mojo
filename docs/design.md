@@ -25,7 +25,7 @@ to this target and the source copier have their own rows.
 | values | clone | Copy by language ability | — | `src` | `src/clone.ts` | `docs/web/clone.md` | `contract/cases/clone` |
 | values | text | Encoding and byte conversions | — | `src`, `src/text` | `src/text.ts` | `docs/web/text.md` | `contract/cases/text` |
 | values | intl | Locale selection, calendars, presentation and segmentation | text | `src`, `src/intl` | `src/intl.ts` | `docs/web/intl.md` | `contract/cases/intl` |
-| values | date | Calendar and time zone | intl | `src`, `src/date` | `src/date.ts` | `docs/web/date.md` | `contract/cases/date` |
+| values | date | Calendar and time zone | intl, text | `src`, `src/date` | `src/date.ts` | `docs/web/date.md` | `contract/cases/date` |
 | values | url | Address and search parameter state | intl, text | `src`, `src/url` | `src/url.ts` | `docs/web/url.md` | `contract/cases/url` |
 | values | system | Linux error text and descriptor writes | text | `src/system` | — | `docs/design.md` | `test/native` |
 | values | package | Native package initializer | — | `src` | — | `docs/design.md` | `test/support` |
@@ -108,8 +108,8 @@ using the live inventory or executing a client from it.
 
 ## 4. Shared platform operations
 
-This package owns the URL algorithm, byte and text helpers, Linux
-`system/write.mojo`, `text/cstring.mojo`, `system/errno.mojo` and `intl/icu.mojo`. It also owns the [network layer](network/design.md).
+This package owns the URL algorithm, byte and text helpers, the UTC clock and date text in
+`text/clock.mojo`, Linux `system/write.mojo`, `text/cstring.mojo`, `system/errno.mojo` and `intl/icu.mojo`. It also owns the [network layer](network/design.md).
 The private loop signal in `events/wake.mojo` serves stream and network
 waiters in both packages. The node-mojo form consumes the private modules it uses. Shared source
 fixes land here first. No process-global table bridges the packages.
@@ -149,7 +149,7 @@ calling program code. Tsonic owns listener arguments and dispatch.
 | `websocket/lifetime.mojo` | Starts and retains a WebSocket activity on the loop |
 | `websocket/frames.mojo` | Frames and masks a borrowed payload in one allocation |
 | `performance.mojo` | Process start from `/proc/self/stat`, `CLOCK_BOOTTIME` and `sysconf` |
-| `date.mojo` | glibc calendar, 64-bit time and real-time clock |
+| `date.mojo` and `text/clock.mojo` | glibc calendar, 64-bit time and real-time clock |
 | `intl/icu.mojo` | Versioned `libicuuc.so`, matching `libicui18n.so` for Intl and `RTLD_NODELETE` |
 
 Use the array spread for a snapshot of contiguous values. Use

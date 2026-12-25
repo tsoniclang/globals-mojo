@@ -38,7 +38,10 @@ writing the start line or any field. Never accept CR or LF in a value.
 
 The Tsonic `Decoder` consumes an owned input at a time. Keep a byte
 cursor and scan a split line once. Deliver each head before reading
-body framing. A completed head changes the state to fixed length, unbounded
+body framing. Expose the parser's buffered-byte test separately from
+the test for a complete, persistent and reusable connection. Only the
+former determines whether the server can read ahead. Parse the upgrade
+token of Connection case-insensitively with the other tokens. A completed head changes the state to fixed length, unbounded
 response, chunk size or complete. A chunk uses separate states for
 size, payload, payload terminator and trailers. Transfer a complete
 buffer directly for a body chunk. Copy only a requested subrange
@@ -54,7 +57,11 @@ the message. Validate the same field grammar before output.
    requires faulty framing treatment even though Node 26.13.1 accepts
    a chunked HTTP/1.0 response.
 2. Informational responses before the final response have no body.
-   HEAD responses, 204 and 304 have no body. A successful CONNECT or
+   HEAD responses, 204 and 304 have no body. Their declared length
+   describes the resource. Preserve that field without requiring or
+   emitting data. For a request without data keep rejecting a nonzero
+   length. A response to HTTP/1.0 retains the HTTP/1.1 status line but
+   uses a known length or close instead of chunked framing. A successful CONNECT or
    accepted 101 leaves HTTP framing at the empty line. Hand over all
    following bytes in order even when received in that same read.
 3. An exact length requires that many bytes. A missing length and transfer

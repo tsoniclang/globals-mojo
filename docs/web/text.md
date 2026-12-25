@@ -37,6 +37,13 @@ first half of that mark leaves the decision open. An end of input or
 fatal decoding error resets both the pending bytes and that decision.
 The same decoder is then ready for a new text.
 
+### Clock and date text
+
+`src/text/clock.mojo` supplies the real-time clock, the glibc calendar
+record and the English date and time fields used by [Date](date.md)
+and the Node HTTP Date header. UTC formatting has no locale dependency.
+The operations use caller-owned buffers and no shared state.
+
 ### Files of text
 
 - `src/text.ts`
@@ -44,6 +51,7 @@ The same decoder is then ready for a new text.
 - `src/text/base64.mojo`
 - `src/text/base64.rules.json`
 - `src/text/base64.ts`
+- `src/text/clock.mojo`
 - `src/text/cstring.mojo`
 - `src/text/hex.ts`
 - `src/text/join.mojo`
