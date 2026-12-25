@@ -5,7 +5,7 @@ import { execFile } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { domainToASCII, domainToUnicode } from "node:url";
-import { preparePeers } from "./network/peers.mjs";
+import { preparePeers, checkPeers } from "./network/peers.mjs";
 import { numbers } from "./language/numbers.mjs";
 import { root, taken } from "../scripts/take-form.mjs";
 
@@ -112,6 +112,7 @@ await Promise.all(Array.from({ length: 2 }, async () => {
         if (reason !== null) failed.push(`FAIL ${name}\n${reason}`);
     }
 }));
+if (names.includes("tls") && !failed.length) await checkPeers(folder, [launcher, ...prefix]);
 rmSync(folder, { recursive: true });
 for (const text of failed) console.log(text);
 console.log(`${names.length - failed.length} of ${names.length} programs passed`);

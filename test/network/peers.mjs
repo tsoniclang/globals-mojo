@@ -1,3 +1,11 @@
+import { strict as assert } from "node:assert";
+import { execFile } from "node:child_process";
+import { once } from "node:events";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { connect, createServer } from "node:tls";
+import { installed } from "./check.mjs";
+
 // All certificate material stays in the private directory of this run.
 export async function preparePeers(run, folder) {
     const subject = "/CN=localhost";
@@ -17,5 +25,116 @@ export async function preparePeers(run, folder) {
     for (const args of commands) {
         const result = await run("openssl", args, folder);
         if (!result.ok) throw new Error("Local TLS setup failed. " + result.errors);
+    }
+}
+
+const body = Buffer.concat([Buffer.of(42), Buffer.alloc(16384, 55)]);
+const request = "GET / HTTP/1.0\r\n\r\n";
+
+function launch(folder, prefix, tool, args, input) {
+    const [program, ...params] = [...prefix, tool, ...args];
+    const ended = Promise.withResolvers(), port = Promise.withResolvers();
+    const proc = execFile(program, params, { cwd: folder, timeout: 20000, maxBuffer: 1024 * 1024 },
+        (error, out, err) => ended.resolve({ error, out, err }));
+    let text = "";
+    proc.stdout.on("data", chunk => {
+        text += chunk;
+        const match = text.match(/(?:^|\n)(?:port |ACCEPT 127\.0\.0\.1:)(\d+)\r?\n/);
+        if (match) port.resolve(Number(match[1]));
+    });
+    proc.stdin.on("error", error => ended.resolve({ error, out: "", err: "" }));
+    proc.stdin.end(input);
+    async function output() {
+        const { error, out, err } = await ended.promise;
+        if (error) throw new Error(tool + " " + args.join(" ") + "\n" + error.message + "\n" + out + err);
+        return out;
+    }
+    async function listening() {
+        return Promise.race([port.promise, output().then(() => { throw new Error("Peer closed before listen"); })]);
+    }
+    return { output, listening };
+}
+
+function credentials(folder, version) {
+    const protocol = version === "12" ? "TLSv1.2" : "TLSv1.3";
+    return {
+        key: readFileSync(join(folder, "key.pem")), cert: readFileSync(join(folder, "signed.pem")),
+        ca: readFileSync(join(folder, "ca.pem")), ALPNProtocols: ["h2"],
+        maxVersion: protocol, minVersion: protocol
+    };
+}
+
+async function nodeServer(certs, client) {
+    const received = Promise.withResolvers();
+    const server = createServer(certs, socket => {
+        socket.setTimeout(12000, () => socket.destroy());
+        let data = "";
+        socket.on("error", error => received.resolve(error));
+        socket.on("data", part => {
+            data += part;
+            if (data.includes("\r\n\r\n")) socket.end("HTTP/1.0 200 OK\r\n\r\n");
+        });
+        socket.on("close", () => received.resolve([socket.alpnProtocol, socket.servername, data]));
+    });
+    server.on("tlsClientError", error => received.resolve(error));
+    server.listen(0, "127.0.0.1");
+    await once(server, "listening");
+    try {
+        await client(server.address().port);
+        assert.deepEqual(await received.promise, ["h2", "localhost", request]);
+    } finally {
+        server.close();
+    }
+}
+
+async function nodeClient(certs, port) {
+    const socket = connect({ host: "127.0.0.1", servername: "localhost", port, ...certs });
+    socket.setTimeout(12000, () => socket.destroy(new Error("client timeout")));
+    let data = "";
+    socket.on("data", chunk => { data += chunk; });
+    try {
+        await once(socket, "secureConnect");
+        assert.equal(socket.alpnProtocol, "h2");
+        assert.equal(socket.authorized, true);
+        socket.write(body.subarray(0, 1));
+        socket.write(body.subarray(1));
+        await once(socket, "end");
+        assert.equal(data, "ack\n");
+    } finally {
+        socket.destroy();
+    }
+}
+
+async function exercise(run, app, certs, version) {
+    const client = async port => {
+        const test = run(app, ["client", version, String(port)]);
+        assert.equal(await test.output(), "received\n");
+    };
+    await nodeServer(certs, client);
+    const options = [version === "12" ? "-tls1_2" : "-tls1_3", "-cert", "signed.pem", "-key", "key.pem", "-alpn", "h2"];
+    const server = run("openssl", ["s_server", "-accept", "127.0.0.1:0", "-www", "-naccept", "1", ...options]);
+    await client(await server.listening());
+    await server.output();
+    for (const node of [true, false]) {
+        const test = run(app, ["server", version]);
+        const port = await test.listening();
+        if (node) {
+            await nodeClient(certs, port);
+        } else {
+            const peer = run("openssl", ["s_client", "-connect", "127.0.0.1:" + port, "-quiet", "-ign_eof",
+                "-servername", "localhost", "-verify_hostname", "localhost", "-CAfile", "ca.pem", "-verify_return_error",
+                ...options], body);
+            assert.equal(await peer.output(), "ack\n");
+        }
+        assert.equal(await test.output(), `port ${port}\nselecting\nreceived\n`);
+    }
+}
+
+export async function checkPeers(folder, prefix) {
+    const app = await installed(folder, "peer", ["address", "socket", "context", "tls", "connection"]);
+    const run = (tool, args, input) => launch(folder, prefix, tool, args, input);
+    for (const version of ["12", "13"]) {
+        await exercise(run, app, credentials(folder, version), version);
+        console.log("TLS 1." + version.at(-1) + " passed against Node and OpenSSL in both roles");
     }
 }
