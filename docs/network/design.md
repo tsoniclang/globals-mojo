@@ -31,8 +31,9 @@ before opening the connection. The method
 `connect(host: string, port: uint16, tls: TlsOptions | null): Task<void>`
 starts a lookup, TCP connection and optional TLS session. An overload
 takes a pending address list, TLS options and the address attempt limit
-in milliseconds. Node can supply its family-filtered resolution. Both
-forms use the same address attempts and cancellation. The
+in milliseconds. A fourth input can supply a local `NativeAddress` to
+bind on each attempt before connecting. Node supplies its family-filtered
+resolution. All forms use the same address attempts and cancellation. The
 [shared socket rules](socket.md) own attempt and close limits. The public
 operation validates a wider port once before converting. An accepted
 socket can enter the same connected state directly. TLS options include
@@ -40,7 +41,10 @@ verification name, trust policy and offered ALPN protocols.
 
 `read(count: uint32): Task<uint8[] | null>` returns null at end.
 `write(data: owned<uint8[]>): Task<void>` writes every byte under
-backpressure. `close(): Task<void>` finishes an orderly shutdown. `abort()`
+backpressure. `end(): Task<void>` joins that queue behind prior writes,
+sends the TLS close alert when present and shuts down only output.
+The peer may continue to send data. A cancelled half-close aborts the
+transport. `close(): Task<void>` finishes an orderly shutdown. `abort()`
 invalidates any pending lookup, TCP connect, handshake or I/O and
 interrupts both directions. Dropping the last holder closes its socket
 even during a handshake. No pending operation or handler owns that
@@ -53,7 +57,10 @@ before parsing or user callbacks. The count starts at zero for each
 lease and survives failure. A failed exchange which advanced the
 count saw part of a response, including any informational answer.
 The caller decides whether retry is permitted. It cannot replay after
-any such byte.
+any such byte. `bytesWritten(): uint64` counts plaintext bytes accepted
+into the output queue, excluding TLS framing. A new lease starts both
+counts at zero. Check a local bind, a write followed immediately by
+`end` and a reply sent after the peer observes end of input.
 
 `idle(): boolean` checks for a connected transport without an active
 reader or writer, retired output, a [pending TLS record](tls.md),
