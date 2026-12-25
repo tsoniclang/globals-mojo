@@ -75,6 +75,7 @@
         "subscriptions/report",
         "text/base64",
         "text/hex",
+        "text/join",
         "text/label",
         "text/singlebyte",
         "text/utf16",

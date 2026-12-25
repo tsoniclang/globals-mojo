@@ -52,9 +52,7 @@ export class CryptoKey {
     }
 
     usages(): string[] {
-        let result: string[] = [];
-        for (const usage of this.usageNames) result.add(usage);
-        return move(result);
+        return [...this.usageNames];
     }
 
     supply(target: mut<KeyInput>): void {

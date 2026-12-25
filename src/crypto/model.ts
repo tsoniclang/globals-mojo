@@ -1,16 +1,8 @@
 // Plain Web Crypto snapshot records and algorithm parameter value classes.
 
-function copyBytes(source: Slice<uint8>): uint8[] {
-    let result: uint8[] = [];
-    for (const byte of source) {
-        result.add(byte);
-    }
-    return move(result);
-}
-
 function copyBytesOrNull(source: uint8[] | null): uint8[] | null {
     if (source === null) return null;
-    return copyBytes(source);
+    return [...source];
 }
 
 export class CryptoKeyAlgorithm {
@@ -112,7 +104,7 @@ export class AesCbcParams {
 
     constructor(name: string, iv: Slice<uint8>) {
         this.name = name;
-        this.iv = copyBytes(iv);
+        this.iv = [...iv];
     }
 }
 
@@ -123,7 +115,7 @@ export class AesCtrParams {
 
     constructor(name: string, counter: Slice<uint8>, length: int32) {
         this.name = name;
-        this.counter = copyBytes(counter);
+        this.counter = [...counter];
         this.length = length;
     }
 }
@@ -136,7 +128,7 @@ export class AesGcmParams {
 
     constructor(name: string, iv: Slice<uint8>) {
         this.name = name;
-        this.iv = copyBytes(iv);
+        this.iv = [...iv];
         this.additionalData = null;
         this.tagLength = null;
     }
@@ -191,7 +183,7 @@ export class RsaHashedKeyGenParams {
     constructor(name: string, modulusLength: int32, publicExponent: Slice<uint8>, hash: string) {
         this.name = name;
         this.modulusLength = modulusLength;
-        this.publicExponent = copyBytes(publicExponent);
+        this.publicExponent = [...publicExponent];
         this.hash = hash;
     }
 }
@@ -265,8 +257,8 @@ export class HkdfParams {
     constructor(name: string, hash: string, salt: Slice<uint8>, info: Slice<uint8>) {
         this.name = name;
         this.hash = hash;
-        this.salt = copyBytes(salt);
-        this.info = copyBytes(info);
+        this.salt = [...salt];
+        this.info = [...info];
     }
 }
 
@@ -279,7 +271,7 @@ export class Pbkdf2Params {
     constructor(name: string, hash: string, salt: Slice<uint8>, iterations: int32) {
         this.name = name;
         this.hash = hash;
-        this.salt = copyBytes(salt);
+        this.salt = [...salt];
         this.iterations = iterations;
     }
 }

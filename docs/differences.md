@@ -6,6 +6,7 @@ still defines operators, conversions and the text of numbers in templates.
 
 | Operation | Linux x64 with Mojo | JavaScript |
 | --- | --- | --- |
+| HTTP/1.0 transfer coding | The parser rejects a Transfer-Encoding field under RFC 9112 section 6.1. | Node 26.13.1 accepts a chunked HTTP/1.0 response. |
 | TLS trust | OpenSSL uses the system trust locations, including SSL_CERT_FILE and SSL_CERT_DIR. An explicit ca replaces those locations. | Node uses its configured trust roots. An explicit ca replaces them. |
 | Numeric operations | Native arithmetic and math. For example `round(2.5)` is 2 and `min(1, NaN)` is 1. | ECMAScript math, giving 3 and NaN respectively. |
 | Reading a number | `atol` and `atof` read a complete value or fail. `parseInt("12px")` gives null. | Numeric prefixes are accepted. The same call gives 12. |

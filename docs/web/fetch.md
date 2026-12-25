@@ -57,6 +57,11 @@ block the remaining reader. No callback or suspension holds a
 slot guard. A transferred stream carries any live response lease through
 the last pending read.
 
+A whole-body read moves one complete chunk directly. For several
+chunks, keep the parts until the stream ends and call `text/join` once.
+Multipart serialization joins the boundary, headers, byte bodies and
+line endings in one pass after choosing a collision-free boundary.
+
 A multipart name and file name are UTF-8. Encode quotes and line breaks
 as percent escapes and normalize line endings of text fields to CRLF.
 Keep binary contents unchanged. A new boundary must not occur in the

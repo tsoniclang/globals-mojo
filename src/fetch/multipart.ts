@@ -1,11 +1,8 @@
+import { joinBytes } from "../text/join";
 import { URLSearchParams } from "../url";
 import { Blob, bytesOf } from "./blob";
 import { Field, FormData, fieldsOf } from "./formdata";
 import { decodeUtf8 } from "./validation";
-
-function append(out: mut<uint8[]>, bytes: Slice<uint8>): void {
-    for (const byte of bytes) out.add(byte);
-}
 
 function lines(text: string): string {
     return text.replaceAll("\r\n", "\n").replaceAll("\r", "\n").replaceAll("\n", "\r\n");
@@ -15,18 +12,18 @@ function escapeName(name: string): string {
     return name.replaceAll("\r", "%0D").replaceAll("\n", "%0A").replaceAll("\"", "%22");
 }
 
-function part(item: Field): uint8[] {
+function addField(parts: mut<uint8[][]>, item: Field): void {
     const name = escapeName(lines(item.name));
     let field = "Content-Disposition: form-data; name=\"" + name + "\"";
-    if (is<string>(item.value)) return (field + "\r\n\r\n" + lines(item.value) + "\r\n").toBytes();
+    if (is<string>(item.value)) {
+        parts.add((field + "\r\n\r\n" + lines(item.value)).toBytes());
+        return;
+    }
     const filename = escapeName(item.fileName ?? "blob");
     field = field + "; filename=\"" + filename + "\"\r\n";
     const media = item.value.type === "" ? "application/octet-stream" : item.value.type;
-    let out = (field + "Content-Type: " + media + "\r\n\r\n").toBytes();
-    append(out, bytesOf(item.value));
-    out.add(13);
-    out.add(10);
-    return move(out);
+    parts.add((field + "Content-Type: " + media + "\r\n\r\n").toBytes());
+    parts.add(bytesOf(item.value));
 }
 
 function matches(bytes: Slice<uint8>, at: uint32, needle: Slice<uint8>): boolean {
@@ -67,16 +64,18 @@ export class Multipart {
 
     constructor(form: FormData) {
         let parts: uint8[][] = [];
-        for (const item of fieldsOf(form)) parts.add(part(item));
-        const boundary = boundaryFor(parts);
-        let out: uint8[] = [];
-        const start = ("--" + boundary + "\r\n").toBytes();
-        for (const data of parts) {
-            append(out, start);
-            append(out, data);
+        let positions: uint32[] = [];
+        for (const item of fieldsOf(form)) {
+            positions.add(parts.count);
+            parts.add([]);
+            addField(parts, item);
+            parts.add([13, 10]);
         }
-        append(out, ("--" + boundary + "--\r\n").toBytes());
-        this.bytes = move(out);
+        const boundary = boundaryFor(parts);
+        const start = ("--" + boundary + "\r\n").toBytes();
+        for (const index of positions) parts[index] = [...start];
+        parts.add(("--" + boundary + "--\r\n").toBytes());
+        this.bytes = joinBytes(parts);
         this.type = "multipart/form-data; boundary=" + boundary;
     }
 }

@@ -1,3 +1,4 @@
+import { joinBytes } from "../text/join";
 import { ReadableStream, ReadableStreamDefaultReader } from "../streams";
 import { Blob } from "./blob";
 import { FormData } from "./formdata";
@@ -43,14 +44,13 @@ function store(stream: owned<ReadableStream | null>): Shared<Mutex<BodyState>> {
 }
 
 async function collect(stream: owned<ReadableStream | null>): Task<uint8[]> {
-    let data: uint8[] = [];
-    if (stream !== null) {
-        for await (const chunk of stream.values()) {
-            if (data.count === 0) data = move(chunk);
-            else for (const byte of chunk) data.add(byte);
-        }
+    if (stream === null) return [];
+    let chunks: uint8[][] = [];
+    for await (const chunk of stream.values()) {
+        if (chunk.count > 0) chunks.add(move(chunk));
     }
-    return move(data);
+    if (chunks.count === 1) return chunks.remove(0);
+    return joinBytes(chunks);
 }
 
 async function read(

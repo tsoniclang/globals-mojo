@@ -155,10 +155,7 @@ export class URLSearchParams {
     }
 
     constructor(init: Slice<URLSearchParamsEntry>) {
-        let list: URLSearchParamsEntry[] = [];
-        list.reserve(init.count);
-        for (const entry of init) list.add(entry);
-        this.list = move(list);
+        this.list = [...init];
         this.changed = null;
     }
 
@@ -207,10 +204,7 @@ export class URLSearchParams {
 
     size(): uint32 { return this.list.count; }
     entries(): URLSearchParamsEntry[] {
-        let result: URLSearchParamsEntry[] = [];
-        result.reserve(this.list.count);
-        for (const entry of this.list) result.add(entry);
-        return move(result);
+        return [...this.list];
     }
 
     keys(): string[] {

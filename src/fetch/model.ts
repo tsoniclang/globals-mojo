@@ -42,9 +42,7 @@ export class FormDataEntry {
         if (bytes === null) {
             this.bytes = null;
         } else {
-            let copyBytes: uint8[] = [];
-            for (const value of bytes) copyBytes.add(value);
-            this.bytes = move(copyBytes);
+            this.bytes = [...bytes];
         }
     }
 }

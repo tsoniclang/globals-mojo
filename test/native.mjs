@@ -62,6 +62,7 @@ const zones = ["Asia/Kolkata", "America/New_York", "Europe/Paris", "Europe/Dubli
 const programs = {
     blob: [{ expected: "" }],
     base64: [{ expected: "" }],
+    join: [{ expected: "" }],
     number: [{ args: numbers, expected: "" }],
     pipe: [{ expected: "" }],
     openssl: [{ expected: "" }],

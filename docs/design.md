@@ -96,6 +96,13 @@ calling program code. Tsonic owns listener arguments and dispatch.
 | `date.mojo` | glibc calendar, 64-bit time and real-time clock |
 | `intl/icu.mojo` | Versioned `libicuuc.so`, matching `libicui18n.so` for Intl and `RTLD_NODELETE` |
 
+Use the array spread for a snapshot of contiguous values. Use
+`text/join` to concatenate byte chunks. It checks the total against the
+32-bit array bound before allocation, reserves once and copies each
+nonempty part as a block. The output owns its storage. This is the
+common operation for Fetch bodies, multipart forms and Node buffers.
+It keeps no loan and calls no program code.
+
 ## 6. Tests
 
 `test/form.mjs` verifies the revision and the bytes of every shared file.
