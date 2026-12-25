@@ -167,5 +167,11 @@ with the ordinary transform backpressure. They may have one output
 piece ready while waiting for demand. This lets a write that is finished
 return without waiting for an additional read. The Node adapter uses
 the same Brotli decoder with its configured chunk size.
+
+Use a single member for DecompressionStream. HTTP gzip and Node gunzip
+accept successive gzip members. At a member boundary, stop when the next
+byte is zero. Otherwise reset the native inflater with its gzip window
+unchanged. It checks the next header and keeps any partial header
+between calls. An incomplete following member fails like the first.
 This private operation leaves the formats of CompressionStream and
 DecompressionStream unchanged.

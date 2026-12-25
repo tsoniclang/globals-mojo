@@ -10,7 +10,7 @@ declare class NativeCodec implements ImplicitlyCopyable {
     private constructor();
 }
 
-declare function nativeCodec(window: int32, decompress: boolean): NativeCodec;
+declare function nativeCodec(window: int32, decompress: boolean, members: boolean): NativeCodec;
 declare function nativePut(codec: NativeCodec, data: owned<uint8[]>, finish: boolean): void;
 declare function nativeNext(codec: NativeCodec): uint8[] | null;
 
@@ -36,7 +36,7 @@ async function deliver(
 
 function stream(format: string, decompress: boolean): NativeTransformStream {
     let callbacks = new TransformStreamTransformer();
-    const codec = nativeCodec(window(format), decompress);
+    const codec = nativeCodec(window(format), decompress, false);
     const output = new NativeReadableStreamDefaultController(0);
     const write = copy(output);
     const flush = copy(output);
@@ -70,7 +70,7 @@ export class ContentDecoder {
         if (format === "br") this.codec = nativeBrotli();
         else {
             const raw = format === "deflate" && (first & 15) !== 8;
-            this.codec = nativeCodec(window(raw ? "deflate-raw" : format), true);
+            this.codec = nativeCodec(window(raw ? "deflate-raw" : format), true, format === "gzip");
         }
     }
 

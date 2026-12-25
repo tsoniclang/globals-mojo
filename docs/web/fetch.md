@@ -114,7 +114,8 @@ order before integrity verification and body delivery. Advertise
 `gzip, deflate` by default. Accept Brotli when a server sends it.
 Only then load `libbrotlidec.so.1`. Name the library on failure.
 Decoding advances with the reader. An empty encoded response is empty.
-After the first payload byte require a complete encoding. For HTTP
+After the first payload byte require a complete encoding. Decode all
+gzip members in sequence and stop at a zero byte between members. For HTTP
 Node 26.13.1 can instead return the decoded prefix of a truncated body.
 deflate select zlib framing when the first byte has compression method
 eight in its low four bits, otherwise use raw deflate. Each decoding

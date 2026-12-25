@@ -55,7 +55,63 @@ def check(window: Int32, original: List[UInt8]) raises:
         raise Error("truncated error changed")
 
 
+def gzip_member(var data: List[UInt8]) raises -> List[UInt8]:
+    var enc = nativeCodec(31, False)
+    nativePut(enc, data^, True)
+    return drain(enc, "gzip member")
+
+
+def reject(var data: List[UInt8], members: Bool) raises:
+    var decoder = nativeCodec(31, True, members)
+    nativePut(decoder, data^, True)
+    try:
+        _ = drain(decoder, "bad block")
+    except:
+        return
+    raise Error("accepted unexpected gzip suffix")
+
+
+def members() raises:
+    var first = gzip_member([7, 11])
+    var second = gzip_member([13, 17, 19])
+    var expected: List[UInt8] = [7, 11, 13, 17, 19]
+    var joined = first.copy()
+    joined.extend(Span(second))
+    for offset in range(len(joined) + 1):
+        var dec = nativeCodec(31, True, True)
+        var left = List[UInt8]()
+        left.extend(Span(joined)[:offset])
+        var right = List[UInt8]()
+        right.extend(Span(joined)[offset:])
+        nativePut(dec, left^, False)
+        var plain = drain(dec, "first part")
+        nativePut(dec, right^, True)
+        var rest = drain(dec, "second part")
+        plain.extend(Span(rest))
+        if plain != expected:
+            raise Error("split member mismatch")
+    var padded = nativeCodec(31, True, True)
+    var zeros = joined.copy()
+    zeros.append(0)
+    zeros.append(1)
+    nativePut(padded, zeros^, False)
+    if drain(padded, "padded gzip") != expected:
+        raise Error("padded member mismatch")
+    nativePut(padded, [3], True)
+    if nativeNext(padded):
+        raise Error("output after zero padding")
+    var garbage = joined.copy()
+    garbage.append(3)
+    garbage.append(4)
+    reject(garbage^, True)
+    var half = joined.copy()
+    half.append(31)
+    reject(half^, True)
+    reject(joined^, False)
+
+
 def main() raises:
+    members()
     var original = List[UInt8]()
     for i in range(250000):
         original.append(UInt8(i % 251))

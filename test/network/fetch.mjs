@@ -52,6 +52,14 @@ async function content(req, res) {
         res.end("cookies");
         return;
     }
+    if (u.pathname === "/members") {
+        const first = gzipSync("one");
+        const second = gzipSync("two");
+        res.writeHead(200, { "content-encoding": "gzip" });
+        res.write(Buffer.concat([first, second.subarray(0, 1)]));
+        res.end(Buffer.concat([second.subarray(1), Buffer.from([0, 1])]));
+        return;
+    }
     if (u.pathname === "/raw") {
         res.writeHead(200, { "content-encoding": "deflate" });
         res.end(deflateRawSync("decoded"));

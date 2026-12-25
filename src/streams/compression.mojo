@@ -35,8 +35,13 @@ struct _Codec(Movable):
     var stream: ArcPointer[_Stream]
     var decompress: Bool
     var input: CodecInput
+    var members: Bool
+    var boundary: Bool
+    var padding: Bool
 
-    def __init__(out self, window: Int32, decompress: Bool) raises:
+    def __init__(out self, window: Int32, decompress: Bool, members: Bool) raises:
+        if members and (window != 31 or not decompress):
+            raise Error("Multiple members require a gzip decoder")
         var library = OwnedDLHandle("libz.so.1", RTLD.NOW)
         var version = library.get_function[Int]("zlibVersion")
         var name = String("inflate" if decompress else "deflate")
@@ -58,6 +63,9 @@ struct _Codec(Movable):
         self.library = library^
         self.decompress = decompress
         self.input = CodecInput()
+        self.members = members
+        self.boundary = False
+        self.padding = False
 
     def __deinit__(deinit self):
         try:
@@ -81,14 +89,30 @@ struct _Codec(Movable):
             self.input.fail(String(problem))
             raise problem^
 
+    def _another(mut self) raises -> Bool:
+        if self.input.data[self.input.offset] == 0:
+            self.padding = True
+            self.input.consumed(True)
+            return False
+        var reset = self.library.get_function[Int32]("inflateReset")
+        if reset(Pointer(to=self.stream[])) != 0:
+            raise Error("Cannot reset gzip inflater")
+        self.boundary = False
+        return True
+
     def _pull(mut self) raises -> Optional[List[UInt8]]:
         var name = String("inflate" if self.decompress else "deflate")
         var call = self.library.get_function[Int32](name)
-        ref stream = self.stream[]
-        ref input = self.input
-        var mode = _FINISH if input.final else Int32(0)
+        if self.boundary and not self.input.data:
+            self.input.consumed(True)
+            return None
+        var mode = _FINISH if self.input.final else Int32(0)
         var block = List[UInt8](unsafe_uninit_length=_SIZE)
         while True:
+            if self.boundary and not self._another():
+                return None
+            ref stream = self.stream[]
+            ref input = self.input
             var before = len(input.data) - input.offset
             stream.next_in = Int(input.data.unsafe_ptr().unsafe_offset(input.offset)) if before else 0
             stream.avail_in = UInt32(before)
@@ -101,9 +125,11 @@ struct _Codec(Movable):
             var consumed = before - Int(stream.avail_in)
             input.offset += consumed
             if status == _END:
-                if stream.avail_in:
+                if stream.avail_in and not self.members:
                     raise Error("Unexpected bytes after compressed data")
-                input.consumed(True)
+                self.boundary = self.members
+                if not stream.avail_in:
+                    input.consumed(not self.members or input.final)
             elif status != 0 and status != _BUFFER:
                 raise Error(String("Invalid compressed data: ", status))
             elif stream.avail_in == 0 and not input.final and count < _SIZE:
@@ -125,12 +151,13 @@ struct NativeCodec(ImplicitlyCopyable, Identifiable):
         return self.state is other.state
 
 
-def nativeCodec(window: Int32, decompress: Bool) raises -> NativeCodec:
-    return NativeCodec(ArcPointer(_Codec(window, decompress)))
+def nativeCodec(window: Int32, decompress: Bool, members: Bool = False) raises -> NativeCodec:
+    return NativeCodec(ArcPointer(_Codec(window, decompress, members)))
 
 
 def nativePut(codec: NativeCodec, var data: List[UInt8], finish: Bool) raises:
-    codec.state[].input.put(data^, finish)
+    if not codec.state[].padding:
+        codec.state[].input.put(data^, finish)
 
 
 def nativeNext(codec: NativeCodec) raises -> Optional[List[UInt8]]:

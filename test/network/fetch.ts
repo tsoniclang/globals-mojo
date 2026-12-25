@@ -45,6 +45,7 @@ async function reject(url: string, init: owned<RequestInit>): Task<void> {
 
 async function codings(root: string): Task<void> {
     await text(await fetch(root + "/raw"), "decoded");
+    await text(await fetch(root + "/members"), "onetwo");
     for (const encoding of ["br", "gzip", "deflate"]) {
         await text(await fetch(root + "/empty-" + encoding), "");
         let short = await fetch(root + "/short-" + encoding);
