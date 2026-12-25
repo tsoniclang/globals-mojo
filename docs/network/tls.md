@@ -29,7 +29,14 @@ verification result and reason on the session even if the handshake
 can proceed. The Node wrapper reports false from `authorized()` for
 such a failure. Server client-certificate request and rejection are
 independent settings.
-Reject an empty required name. SNI for a DNS name and the verification
+The first handshake step of a strict client requires a configured
+identity. Fail before writing a byte if that identity is missing.
+Freeze it at the first step. A resumed client connection checks the
+peer certificate against the new name or numeric address with
+X509_check_host or X509_check_ip_asc before reporting success.
+An unverified client may explicitly decline a name. It cannot
+report the peer as authorized without verifying that name.
+SNI for a DNS name and the verification
 name have separate roles. An IP literal uses address verification.
 Keep ALPN in wire order, reject an empty or overlong entry and return
 the selected protocol. Server selection uses only the retained native
