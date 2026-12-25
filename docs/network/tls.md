@@ -142,3 +142,13 @@ different client-certificate policies. Exercise one byte and 16 KiB
 records and close after each handshake flight.
 Verify that failure releases the listener, connection,
 BIOs and credentials.
+
+`test/network/peers.mjs` binds only the loopback address on a port
+chosen by the kernel. The installed client verifies the local authority
+and a DNS identity, negotiates an application protocol, sends a request
+and reads the response through the close alert. The installed server
+awaits the selector and a client certificate, reads both short and
+full-sized records and acknowledges the complete body. The selector
+must preserve both the offered protocols and the server name across a
+suspension. Verify cancellation while resolution or selection is pending.
+A separate native test disconnects at the handshake flights in memory.

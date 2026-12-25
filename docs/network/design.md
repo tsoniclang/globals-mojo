@@ -157,6 +157,12 @@ The common clients check fetch, WebSocket, DNS, TCP, UDP, TLS and HTTP.
 `test/network/socket.mojo` checks readiness, cancellation and descriptor
 reuse. `test/network/tls.mojo` checks the native session.
 `test/network/peers.mjs` creates local certificate fixtures and compares
-connections with the OpenSSL tools and Node. It starts no remote service. The Tsonic
+connections with the OpenSSL tools and Node. It starts no remote service.
+`test/network/check.mjs` takes an isolated copy of the provider. Only
+that copy re-exports the private modules used by an installed test.
+`test/network/peer.ts` uses its native companion and rules for command
+arguments, the current run’s local certificate fixtures and a loop delay.
+The same executable serves and connects. All runs have time and output
+limits. The Tsonic
 client `test/network/framing.ts` checks every byte boundary of HTTP/1
 messages without relying on segmentation by the kernel.
