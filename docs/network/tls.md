@@ -119,6 +119,10 @@ and shutdown. The driver uses no outstanding loan while waiting.
    A ticket does not constitute a read of application data.
 5. On orderly local end, send close_notify and flush. Follow the
    [shared bounded half-close](socket.md#attempt-and-close-limits).
+   A successful SSL_shutdown result of one proves that the peer's alert
+   has been received. Only after flushing the outgoing bytes, treat the
+   subsequent descriptor shutdown as cleanup in this case. Without a
+   received alert an explicit end retains its original error rule.
    No response alert is required before abandoning the read side
    ([RFC 8446 §6.1](https://www.rfc-editor.org/rfc/rfc8446#section-6.1)).
    While the application still consumes input, read through outstanding

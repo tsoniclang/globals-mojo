@@ -49,6 +49,10 @@ invalidates any pending lookup, TCP connect, handshake or I/O and
 interrupts both directions. Dropping the last holder closes its socket
 even during a handshake. No pending operation or handler owns that
 last holder by a cycle.
+A service dropping a completed session can call `finishNow(): void`.
+On intact, idle output this makes one nonblocking attempt at the TLS
+close alert. It never registers a wait or retains the socket. With
+an outstanding write, retired output or failed handshake, abort directly.
 
 ## Idle transports
 
@@ -111,7 +115,7 @@ redirects and abort delivery. WebSocket owns its frames.
 
 Only a completely read body with both peers allowing reuse and no
 unconsumed bytes is eligible to return to a pool. Otherwise
-`finishResponse(): void` ends that connection without waiting.
+`finishNow(): void` ends that connection without waiting.
 Use the [HTTP close rules](http.md#exchange) at this boundary. The Agent or fetch service owns any pool. A server uses
 the same [framing rules](http.md) as the client. HTTP/2 and raw DNS
 belong to node-mojo alone.

@@ -122,7 +122,10 @@ A reset or an already disconnected peer during the final half-close
 or discard ends that cleanup. It cannot invalidate a complete HTTP
 response. At the syscall distinguish ECONNRESET and ENOTCONN by errno.
 Application reads, writes and explicit output shutdown keep reporting
-the original error. A reset before a complete message still fails it.
+the original error. After both TLS close alerts have been exchanged,
+the final descriptor shutdown is cleanup. The peer may have closed its
+descriptor already. The initial transport EOF without an alert remains
+an error. A reset before a complete message still fails it.
 
 ## Native rules and proof
 
