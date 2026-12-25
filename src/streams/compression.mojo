@@ -60,12 +60,16 @@ struct _Codec(Movable):
 
     def __deinit__(deinit self):
         try:
-            var name = String("inflateEnd" if self.decompress else "deflateEnd")
-            var end = self.library.get_function[Int32](name)
-            # An unfinished deflate reports discarded data even on ordinary cancellation.
-            _ = end(Pointer(to=self.stream[]))
+            self._close()
         except:
             abort()
+
+    def _close(self) raises:
+        # Keep the library and its state borrowed through the final call.
+        var name = String("inflateEnd" if self.decompress else "deflateEnd")
+        var end = self.library.get_function[Int32](name)
+        # An unfinished deflate reports discarded data even on ordinary cancellation.
+        _ = end(Pointer(to=self.stream[]))
 
     def process(mut self, bytes: List[UInt8], finish: Bool) raises -> List[List[UInt8]]:
         var result = List[List[UInt8]]()
