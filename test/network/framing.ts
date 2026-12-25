@@ -1,4 +1,4 @@
-import { Decoder, Header, Payload, answer, fieldLimit, headLimit, chunkLineLimit, requestLine, statusLine } from "js:globals";
+import { Decoder, Header, Payload, Reply, answer, fieldLimit, headLimit, chunkLineLimit, requestLine, statusLine } from "js:globals";
 
 function text(data: uint8[]): string {
     const result = string.fromBytes(data);
@@ -167,10 +167,10 @@ function limits(): void {
 }
 
 function payload(): void {
-    const head = answer(200, "OK", [], true, false);
-    const omitted = answer(200, "OK", [new Header("Content-Length", "5")], false, false);
+    const head = answer(200, "OK", [], true, new Reply(false, null, true, 0, null));
+    const omitted = answer(200, "OK", [new Header("Content-Length", "5")], false, new Reply(false, null, true, 0, null));
     if (!text(omitted.head).contains("Content-Length: 5") || omitted.length !== null) throw new Error("HEAD");
-    const legacy = answer(200, "OK", [], true, true);
+    const legacy = answer(200, "OK", [], true, new Reply(true, null, false, 0, null));
     if (legacy.chunked || legacy.persistent || text(legacy.head).contains("chunked")) throw new Error("HTTP/1.0");
     let chunks = new Payload(head.chunked, head.length);
     const empty = chunks.piece([]);
@@ -195,7 +195,28 @@ function payload(): void {
     if (rejected !== 4) throw new Error("invalid output accepted");
 }
 
+function outputFields(): void {
+    const config = new Reply(false, "Sun, 06 Nov 1994 08:49:37 GMT", true, 5000, 3);
+    const auto = answer(200, "OK", [], true, config);
+    const expected = "HTTP/1.1 200 OK\r\ncontent-length: 3\r\ndate: Sun, 06 Nov 1994 08:49:37 GMT\r\n"
+        + "connection: keep-alive\r\nkeep-alive: timeout=5\r\n\r\n";
+    if (auto.length === null || auto.length !== uint64(3) || text(auto.head) !== expected || auto.chunked) throw new Error("defaults");
+    const explicit = answer(200, "OK", [new Header("Date", "none"), new Header("CONNECTION", "close"),
+        new Header("Content-Length", "3")], true, config);
+    const whole = "HTTP/1.1 200 OK\r\nDate: none\r\nCONNECTION: close\r\nContent-Length: 3\r\n\r\n";
+    if (explicit.persistent || text(explicit.head) !== whole) throw new Error("overridden fields");
+    const latin = answer(200, "OK", [new Header("X", "é")], false, new Reply(false, null, true, 0, null));
+    const index = "HTTP/1.1 200 OK\r\nX: ".byteCount;
+    if (latin.head[index] !== 233 || latin.head[index + 1] !== 13) throw new Error("Latin-1");
+    let many: Header[] = [];
+    for (let i: uint32 = 0; i < fieldLimit; i += 1) many.add(new Header("Y", "1"));
+    try { answer(200, "OK", move(many), true, config); }
+    catch (error) { if (error.message.startsWith("HPE_HEADER_OVERFLOW:")) return; else throw move(error); }
+    throw new Error("automatic fields not counted");
+}
+
 export function main(): void {
+    outputFields();
     payload();
     accepted();
     failures();
