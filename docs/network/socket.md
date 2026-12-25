@@ -91,6 +91,11 @@ reuse after cancellation. Compare IPv4 and IPv6 numeric conversions and
 resolver errors. A worker completing after cancellation has no remaining
 socket or address storage.
 
+Mojo 1.3.0 emits a release decrement and a final acquire fence on
+both ArcPointer counts before freeing storage, so a TSan report solely
+between such a decrement and the free reflects libtsan.so.2 failing
+to track that fence (`mojo build --emit llvm`, `ArcPointer.__deinit__`).
+
 The native test runner uses the runtime built alongside the selected
 `TSONIC_DRIVER`, just like an installed client. It adds a private package
 initializer in its own temporary directory. The source runtime and the
