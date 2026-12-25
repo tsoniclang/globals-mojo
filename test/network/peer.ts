@@ -1,7 +1,7 @@
 import {
     console, NativeContext, Connection, TlsOptions, Selection, Selector, tlsContext,
     contextCertificates, contextKey, contextAlpn, tlsAuthorized, tlsAlpn, socketOpen,
-    socketClose, socketBind, socketName, socketListen, acceptFrom, literal, addressPort, connectTo, socketDelay, NativeSocket, NativeAddress
+    socketClose, socketBind, socketName, socketListen, acceptFrom, literal, addressText, addressPort, connectTo, socketDelay, NativeSocket, NativeAddress
 } from "js:globals";
 
 declare function argument(index: uint32): string;
@@ -156,6 +156,36 @@ async function fallback(): Task<void> {
     socketClose(working);
 }
 
+async function halfClose(): Task<void> {
+    const listener = listen(1);
+    const destination = socketName(listener, false);
+    const local = literal("127.0.0.2", 0);
+    if (local === null) throw new Error("no local address");
+    const client = new Connection();
+    const pending = acceptFrom(listener);
+    await client.connect(choices(destination, destination), null, 100, local);
+    const server = new Connection();
+    const accepted = await move(pending);
+    await server.accept(accepted, null);
+    socketClose(listener);
+    if (addressText(socketName(server.socket(), true)) !== "127.0.0.2") throw new Error("local address");
+    const sent = client.write([1, 2, 3]);
+    const ended = client.end();
+    await move(sent);
+    await move(ended);
+    if (client.bytesWritten() !== 3) throw new Error("write count");
+    while (true) {
+        const data = await server.read(2);
+        if (data === null) break;
+    }
+    if (server.bytesRead() !== 3) throw new Error("truncated write");
+    await server.write([4]);
+    const data = await client.read(1);
+    if (data === null || data[0] !== 4) throw new Error("half-close lost reply");
+    server.abort();
+    client.abort();
+}
+
 async function earlyAnswer(large: boolean): Task<void> {
     const incoming = await accept();
     const server = new Connection();
@@ -181,5 +211,6 @@ export async function main(): Task<void> {
     else {
         await abortLookup();
         await fallback();
+        await halfClose();
     }
 }

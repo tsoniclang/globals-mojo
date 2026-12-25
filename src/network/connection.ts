@@ -1,5 +1,5 @@
 import { NativeAddress, addressFamily, lookup } from "./address";
-import { NativeSocket, connectTo, socketOpen, socketIdle, socketClose, socketEnd, discard, readFrom, writeTo } from "./socket";
+import { NativeSocket, connectTo, socketOpen, socketIdle, socketClose, socketBind, socketEnd, discard, readFrom, writeTo } from "./socket";
 import { Secure, TlsOptions, NativeSession, startSecure, establish, tlsIdle, readSecure, writeSecure, closeSecure, notify } from "./tls";
 import { Waiters } from "../streams/wait";
 import { Turns, interruptible, within } from "./turns";
@@ -22,6 +22,7 @@ class Link {
     socket: NativeSocket | null;
     secure: Secure | null;
     received: uint64;
+    written: uint64;
     opening: boolean;
     ready: boolean;
 
@@ -29,6 +30,7 @@ class Link {
         this.socket = null;
         this.secure = null;
         this.received = 0;
+        this.written = 0;
         this.opening = false;
         this.ready = false;
     }
@@ -142,12 +144,13 @@ async function negotiate(
 }
 
 async function attempt(
-    channel: owned<Channel>, address: NativeAddress, limit: uint32 | null
+    channel: owned<Channel>, address: NativeAddress, limit: uint32 | null, local: NativeAddress | null
 ): Task<NativeSocket | null> {
     const socket = socketOpen(addressFamily(address), false);
     let connected = false;
     try {
         channel.attach(socket);
+        if (local !== null) socketBind(socket, local);
         const pending = connectTo(socket, address);
         if (limit === null) await move(pending);
         else if (!await within(move(pending), limit)) return null;
@@ -159,7 +162,8 @@ async function attempt(
 }
 
 async function open(
-    channel: owned<Channel>, found: owned<Task<NativeAddress[]>>, options: owned<TlsOptions | null>, limit: uint32
+    channel: owned<Channel>, found: owned<Task<NativeAddress[]>>, options: owned<TlsOptions | null>,
+    limit: uint32, local: NativeAddress | null
 ): Task<void> {
     channel.start();
     let ready = false;
@@ -173,7 +177,7 @@ async function open(
             const last = index === addresses.count;
             let socket: NativeSocket | null = null;
             try {
-                socket = await attempt(copy(channel), address, last ? null : limit);
+                socket = await attempt(copy(channel), address, last ? null : limit, local);
             } catch (error) {
                 if (last) throw move(error);
                 continue;
@@ -217,6 +221,10 @@ async function read(channel: owned<Channel>, count: uint32): Task<uint8[] | null
 }
 
 async function write(channel: owned<Channel>, bytes: owned<uint8[]>, keepInput: boolean): Task<void> {
+    {
+        using guard = channel.state.value.lock();
+        guard.value.written += uint64(bytes.count);
+    }
     const ticket = channel.writer.join();
     let started = false;
     let done = false;
@@ -239,11 +247,31 @@ async function write(channel: owned<Channel>, bytes: owned<uint8[]>, keepInput: 
     }
 }
 
-async function drain(channel: owned<Channel>): Task<void> {
+async function shutdown(channel: owned<Channel>, closing: boolean): Task<void> {
     const socket = channel.transport();
     const secure = channel.tls();
     if (secure !== null && !channel.retired.value.load()) await closeSecure(move(secure));
-    socketEnd(socket, true);
+    socketEnd(socket, closing);
+    channel.retired.value.store(true);
+}
+
+async function end(channel: owned<Channel>): Task<void> {
+    const ticket = channel.writer.join();
+    let done = false;
+    try {
+        const wait = channel.writer.wait(ticket);
+        if (wait !== null) await move(wait);
+        if (!channel.retired.value.load()) await shutdown(copy(channel), false);
+        done = true;
+    } finally {
+        channel.writer.leave(ticket);
+        if (!done) channel.abort();
+    }
+}
+
+async function drain(channel: owned<Channel>): Task<void> {
+    const socket = channel.transport();
+    await shutdown(copy(channel), true);
     const ticket = channel.reader.join();
     try {
         const wait = channel.reader.wait(ticket);
@@ -278,7 +306,13 @@ export class Connection implements Copyable {
     }
 
     connect(found: owned<Task<NativeAddress[]>>, tls: TlsOptions | null, limit: uint32): Task<void> {
-        return open(copy(this.channel), move(found), copy(tls), limit);
+        return this.connect(move(found), tls, limit, null);
+    }
+
+    connect(
+        found: owned<Task<NativeAddress[]>>, tls: TlsOptions | null, limit: uint32, local: NativeAddress | null
+    ): Task<void> {
+        return open(copy(this.channel), move(found), copy(tls), limit, local);
     }
 
     accept(socket: NativeSocket, tls: TlsOptions | null): Task<void> {
@@ -288,6 +322,11 @@ export class Connection implements Copyable {
     bytesRead(): uint64 {
         using guard = this.channel.state.value.lock();
         return guard.value.received;
+    }
+
+    bytesWritten(): uint64 {
+        using guard = this.channel.state.value.lock();
+        return guard.value.written;
     }
 
     idle(): boolean { return this.channel.idle(); }
@@ -333,6 +372,7 @@ export class Connection implements Copyable {
         }
     }
 
+    end(): Task<void> { return end(copy(this.channel)); }
     close(): Task<void> { return close(copy(this.channel)); }
     abort(): void { this.channel.abort(); }
     closed(): boolean { return this.channel.closed.value.load(); }
