@@ -54,6 +54,19 @@ Keep ALPN in wire order, reject an empty or overlong entry and return
 the selected protocol. Server selection uses only the retained native
 list in the handshake. A C callback catches errors before returning to C.
 
+## Algorithm lists
+
+`contextAlgorithms` accepts separate lists for older ciphers and TLS 1.3
+suites. Send nonempty lists to SSL_CTX_set_cipher_list and
+SSL_CTX_set_ciphersuites respectively. Leave the TLS 1.3 defaults intact
+when that list is absent. If only TLS 1.3 suites are present, intersect
+the allowed range with TLS 1.3 and check it at session creation.
+OpenSSL ignores unknown names inside a list in which another name fits.
+No match in either supplied list is `ERR_SSL_NO_CIPHER_MATCH`.
+The caller determines the group of each entry. No provider parses
+OpenSSL cipher expressions. Test a selection from each list, an
+unmatched group and a TLS 1.3 selection with a TLS 1.2 maximum.
+
 ## Context lifetime
 
 A native context owns OpenSSL's context pointer, its provider handles
