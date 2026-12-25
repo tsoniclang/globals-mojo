@@ -53,7 +53,7 @@ using the live inventory or executing a client from it.
 ## 4. Shared platform operations
 
 This package owns the URL algorithm, byte and text helpers, Linux
-`console/pipe.mojo`, `network/errors.mojo` and `intl/icu.mojo`. It also owns the [network layer](network/design.md).
+`console/pipe.mojo`, `text/cstring.mojo`, `network/errors.mojo` and `intl/icu.mojo`. It also owns the [network layer](network/design.md).
 The node-mojo form consumes the private modules it uses. Shared source
 fixes land here first. No process-global table bridges the packages.
 
@@ -76,7 +76,8 @@ calling program code. Tsonic owns listener arguments and dispatch.
 | --- | --- |
 | `text/base64.mojo` | Base64 for Latin-1 text, JWK and Node buffers |
 | `network/openssl.mojo` | Independent lazy opens of OpenSSL 3 libcrypto and libssl, thread-local errors |
-| `network/errors.mojo` | Thread-local errno, `strerrorname_np`, `strerror` and C string conversion |
+| `text/cstring.mojo` | Copies of terminated C strings and bounded byte buffers |
+| `network/errors.mojo` | Thread-local errno, `strerrorname_np` and `strerror` |
 | `console/pipe.mojo` | `pwritev2`, `RWF_NOSIGNAL`, signal masks and `sigtimedwait` |
 | `subscriptions/report.mojo` | A failed listener scheduled on the current loop |
 | `timers/__init__.mojo` and `timers/handles.mojo` | Loop registration with the runtime timer token |

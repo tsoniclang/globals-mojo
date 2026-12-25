@@ -2,7 +2,8 @@ from std.ffi import external_call
 from std.memory import ArcPointer
 from tsonic_runtime.loop import Loop
 from tsonic_runtime.task import Pending, Work
-from .errors import c_string, copied, errno, failure
+from ..text.cstring import c_string, copied
+from .errors import errno, failure
 
 comptime INET = Int32(2)
 comptime INET6 = Int32(10)

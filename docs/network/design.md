@@ -9,7 +9,7 @@ Neither package uses the other at run time.
 
 | Module in `src/network` | Responsibility |
 | --- | --- |
-| `errors.mojo` | Linux errno, C text conversion and system error messages |
+| `errors.mojo` | Linux errno and system error messages |
 | `address.ts`, `address.mojo`, `address.rules.json` | Address records, numeric addresses, forward and reverse lookup |
 | `socket.ts`, `socket.mojo`, `socket.rules.json` | Descriptor, ownership, native operations, readiness and socket options |
 | `turns.ts` | Order the operations waiting for one direction and observe cancellation |
@@ -115,13 +115,14 @@ send a later message on that connection.
 
 The Linux x86-64 host supplies libc. OpenSSL is loaded only on demand.
 Every system error retains its structured code. `errors.mojo` owns
-`errno`, `clear_errno`, `copied`, `c_string`, `describe` and `failure(call, code)`.
+`errno`, `clear_errno`, `describe` and `failure(call, code)`.
 Read and clear the calling thread’s error through `std.ffi.get_errno`
 and `std.ffi.set_errno`. For `strerror`, the C result is a pointer to
 bytes as in the standard library. Keep that declaration in this module
 only. The Node native suite links all three packages together.
-Use `c_string` on a span of a caller-owned buffer to keep the loan
-through conversion. Use `copied` for an external null-terminated pointer.
+Use the common conversions from `src/text/cstring.mojo`. Pass a span
+of a caller-owned buffer to `c_string` to keep the loan through conversion.
+Use `copied` only for a valid, non-null external pointer to terminated text.
 The saved number belongs to the calling thread. Capture it before
 allocation, conversion or cleanup. A message begins with the symbolic
 name and a colon. File-specific path context belongs to node-mojo.
