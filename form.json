@@ -9,6 +9,8 @@
     "src/date/iso.ts",
     "src/date/local.ts",
     "src/events.ts",
+    "src/fetch/model.ts",
+    "src/fetch/validation.ts",
     "src/math.ts",
     "src/streams/model.ts",
     "src/subscriptions/handle.ts",

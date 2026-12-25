@@ -57,66 +57,16 @@
         "function fetch(input: URL, init: owned<RequestInit>): Task<Response>", "function fetch(input: string): Task<Response>", "function fetch(input: string, init: owned<RequestInit>): Task<Response>"
     ]],
     ["fetch/entities.ts", [
-        "Blob: bytes(): Task<uint8[]>", "Blob: constructor(data: Slice<uint8>, mediaType: string)", "Blob: constructor(handle: NativeBlob)",
-        "Blob: constructor(text: string, mediaType: string)", "Blob: prepare(target: mut<FetchInput<NativeBlob>>): void", "Blob: readonly size: int64",
-        "Blob: readonly type: string", "Blob: slice(start: int64): Blob", "Blob: slice(start: int64, end: int64): Blob",
-        "Blob: slice(start: int64, end: int64, mediaType: string): Blob", "Blob: stream(): ReadableStream", "Blob: text(): Task<string>",
-        "File: blob(): Blob", "File: bytes(): Task<uint8[]>", "File: constructor(data: Slice<uint8>, name: string, mediaType: string, lastModified: int64)",
-        "File: prepare(target: mut<FetchInput<NativeBlob>>): void", "File: readonly lastModified: int64", "File: readonly name: string",
-        "File: readonly size: int64", "File: readonly type: string", "File: slice(start: int64): Blob",
-        "File: slice(start: int64, end: int64): Blob", "File: slice(start: int64, end: int64, mediaType: string): Blob", "File: stream(): ReadableStream",
-        "File: text(): Task<string>", "Headers: append(this: mut<Headers>, name: string, value: string): void", "Headers: constructor()",
-        "Headers: constructor(init: Headers)", "Headers: constructor(pairs: Slice<HeaderPair>)", "Headers: count(): uint32",
-        "Headers: delete(this: mut<Headers>, name: string): void", "Headers: entries(): HeaderEntry[]", "Headers: forEach(callback: (entry: HeaderEntry) => void): void",
-        "Headers: get(name: string): string | null", "Headers: getSetCookie(): string[]", "Headers: has(name: string): boolean",
-        "Headers: keys(): string[]", "Headers: set(this: mut<Headers>, name: string, value: string): void", "Headers: values(): string[]"
-    ]],
-    ["fetch/formdata.ts", [
-        "FormData: append(this: mut<FormData>, name: string, value: Blob): void", "FormData: append(this: mut<FormData>, name: string, value: Blob, fileName: string): void", "FormData: append(this: mut<FormData>, name: string, value: File): void",
-        "FormData: append(this: mut<FormData>, name: string, value: File, fileName: string): void", "FormData: append(this: mut<FormData>, name: string, value: Slice<uint8>, fileName: string): void", "FormData: append(this: mut<FormData>, name: string, value: string): void",
-        "FormData: constructor()", "FormData: constructor(handle: NativeFormData)", "FormData: count(): uint32",
-        "FormData: delete(this: mut<FormData>, name: string): void", "FormData: entries(): FormDataEntry[]", "FormData: forEach(callback: (entry: FormDataEntry) => void): void",
-        "FormData: get(name: string): string | null", "FormData: getAll(name: string): (string | uint8[])[]", "FormData: getBytes(name: string): uint8[] | null",
-        "FormData: has(name: string): boolean", "FormData: prepare(target: mut<FetchInput<NativeFormData>>): void", "FormData: set(this: mut<FormData>, name: string, value: Blob): void",
-        "FormData: set(this: mut<FormData>, name: string, value: Blob, fileName: string): void", "FormData: set(this: mut<FormData>, name: string, value: File): void", "FormData: set(this: mut<FormData>, name: string, value: File, fileName: string): void",
-        "FormData: set(this: mut<FormData>, name: string, value: Slice<uint8>, fileName: string): void", "FormData: set(this: mut<FormData>, name: string, value: string): void"
+        "Headers: delete(this: mut<Headers>, name: string): void", "Headers: has(name: string): boolean"
     ]],
     ["fetch/model.ts", [
-        "FormDataEntry: constructor(name: string, text: string | null, bytes: uint8[] | null, fileName: string | null)", "FormDataEntry: readonly bytes: uint8[] | null", "FormDataEntry: readonly fileName: string | null",
-        "FormDataEntry: readonly name: string", "FormDataEntry: readonly text: string | null", "HeaderEntry: constructor(name: string, value: string)",
-        "HeaderEntry: readonly name: string", "HeaderEntry: readonly value: string", "HeaderPair: constructor(name: string, value: string)",
-        "HeaderPair: readonly name: string", "HeaderPair: readonly value: string", "RequestInit: body: string | uint8[] | ReadableStream | FormData | Blob | null",
-        "RequestInit: cache: string | null", "RequestInit: constructor()", "RequestInit: credentials: string | null",
-        "RequestInit: duplex: string | null", "RequestInit: headers: Headers | null", "RequestInit: integrity: string | null",
-        "RequestInit: keepalive: boolean | null", "RequestInit: method: string | null", "RequestInit: mode: string | null",
-        "RequestInit: priority: string | null", "RequestInit: redirect: string | null", "RequestInit: referrer: string | null",
-        "RequestInit: referrerPolicy: string | null", "RequestInit: signal: AbortSignal | null", "ResponseInit: constructor()",
-        "ResponseInit: headers: Headers | null", "ResponseInit: status: int32 | null", "ResponseInit: statusText: string | null"
+        "RequestInit: signal: AbortSignal | null"
     ]],
     ["fetch/request.ts", [
-        "Request: blob(this: mut<Request>): Task<Blob>", "Request: body(this: mut<Request>): ReadableStream | null", "Request: bodyUsed(): boolean",
-        "Request: bytes(this: mut<Request>): Task<uint8[]>", "Request: clone(this: mut<Request>): Request", "Request: constructor(input: Request)",
-        "Request: constructor(input: Request, init: RequestInit)", "Request: constructor(input: URL)", "Request: constructor(input: URL, init: RequestInit)",
-        "Request: constructor(input: string)", "Request: constructor(input: string, init: RequestInit)", "Request: formData(this: mut<Request>): Task<FormData>",
-        "Request: prepare(target: mut<FetchInput<NativeRequest>>): void", "Request: readonly cache: string", "Request: readonly credentials: string",
-        "Request: readonly destination: string", "Request: readonly headers: Headers", "Request: readonly integrity: string",
-        "Request: readonly keepalive: boolean", "Request: readonly method: string", "Request: readonly mode: string",
-        "Request: readonly redirect: string", "Request: readonly referrer: string", "Request: readonly referrerPolicy: string",
-        "Request: readonly signal: AbortSignal", "Request: readonly url: string", "Request: text(this: mut<Request>): Task<string>",
-        "Request: values(this: mut<Request>): AsyncSequence<uint8[]> | null"
+        "Request: prepare(target: mut<FetchInput<NativeRequest>>): void"
     ]],
     ["fetch/response.ts", [
-        "Response: blob(this: mut<Response>): Task<Blob>", "Response: body(this: mut<Response>): ReadableStream | null", "Response: bodyUsed(): boolean",
-        "Response: bytes(this: mut<Response>): Task<uint8[]>", "Response: cancelBody(this: mut<Response>): void", "Response: clone(this: mut<Response>): Response",
-        "Response: constructor()", "Response: constructor(body: Blob)", "Response: constructor(body: Blob, init: ResponseInit)",
-        "Response: constructor(body: FormData)", "Response: constructor(body: FormData, init: ResponseInit)", "Response: constructor(body: Slice<uint8>)",
-        "Response: constructor(body: Slice<uint8>, init: ResponseInit)", "Response: constructor(body: null)", "Response: constructor(body: null, init: ResponseInit)",
-        "Response: constructor(body: owned<ReadableStream>)", "Response: constructor(body: owned<ReadableStream>, init: ResponseInit)", "Response: constructor(body: string)",
-        "Response: constructor(body: string, init: ResponseInit)", "Response: constructor(handle: NativeResponse, hold: owned<BodyHold>)", "Response: formData(this: mut<Response>): Task<FormData>",
-        "Response: readChunk(this: mut<Response>): Task<uint8[] | null>", "Response: readonly headers: Headers", "Response: readonly ok: boolean",
-        "Response: readonly redirected: boolean", "Response: readonly status: int32", "Response: readonly statusText: string",
-        "Response: readonly type: string", "Response: readonly url: string", "Response: static error(): Response",
-        "Response: static redirect(url: string, status: int32): Response", "Response: text(this: mut<Response>): Task<string>", "Response: values(this: mut<Response>): AsyncSequence<uint8[]> | null"
+        "Response: cancelBody(this: mut<Response>): void"
     ]],
     ["intl/collator.ts", [
         "Collator: compare(a: string, b: string): int32", "Collator: constructor()", "Collator: constructor(locales: Slice<string>)",
@@ -251,9 +201,6 @@
         "PerformanceObserverInit: constructor()", "PerformanceObserverInit: entryTypes: string[] | null", "PerformanceObserverInit: type: string | null",
         "performance: static getEntriesByName(name: string, type: string): PerformanceEntry[]", "performance: static mark(name: string): PerformanceEntry", "performance: static measure(name: string, start: string, end: string): PerformanceEntry",
         "performance: static now(): float64", "performance: static timeOrigin(): float64"
-    ]],
-    ["streams.ts", [
-        "ReadableStream: constructor(source: owned<AsyncSequence<uint8[]>>, lifetime: owned<StreamLifetime>)"
     ]],
     ["websocket.ts", [
         "WebSocket: bufferedAmount(): int64", "WebSocket: close(): void", "WebSocket: close(code: int32, reason: string): void",

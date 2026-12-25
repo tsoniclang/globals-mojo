@@ -4,6 +4,21 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { root } from "../scripts/take-form.mjs";
 
+async function multipart(output) {
+    const type = output.split("\n", 1)[0];
+    const boundary = type.match(/^multipart\/form-data; boundary=([-a-zA-Z0-9]+)$/)?.[1];
+    if (!boundary) throw new Error("Missing or invalid multipart boundary");
+    const form = new FormData();
+    form.append('na"mé;tag\nkey', "a\rb\nc\r\nd");
+    form.append("f", "✓");
+    form.append("file", new Blob([Uint8Array.of(0, 255)], { type: "text/plain" }), 'δ"\r\n.txt');
+    const body = new Response(form);
+    const nodeBoundary = body.headers.get("content-type").split("boundary=")[1];
+    const raw = Buffer.from(await body.bytes()).toString("latin1").replaceAll(nodeBoundary, boundary);
+    const bytes = Buffer.from(raw, "latin1");
+    return type + "\n" + [...bytes].join(",") + ",\n";
+}
+
 const driver = resolve(process.env.TSONIC_DRIVER ?? join(root, "../tsonic-mojo/test/support/client.mjs"));
 const { runClient } = await import(pathToFileURL(driver));
 const cases = join(root, "test/mojo");
@@ -26,7 +41,7 @@ for (const name of names) {
         }
         const { ok, code, errors, output } = await runClient(folder, root);
         const control = join(cases, stem + ".out");
-        const expected = existsSync(control) ? readFileSync(control, "utf8") : "";
+        const expected = ok && code === 0 && !errors && stem === "fetch" ? await multipart(output) : existsSync(control) ? readFileSync(control, "utf8") : "";
         if (!ok || code !== 0 || errors || output !== expected) throw new Error(`${name} exit ${code}\n${output}${errors}`);
     } finally {
         rmSync(folder, { recursive: true, force: true });

@@ -52,6 +52,7 @@ const domains = ["Bücher.example", "ＥＸＡＭＰＬＥ.com", "faß.de", "例
 const zones = ["Asia/Kolkata", "America/New_York", "Europe/Paris", "Europe/Dublin", "Pacific/Apia"];
 
 const programs = {
+    blob: [{ expected: "" }],
     number: [{ args: numbers, expected: "" }],
     pipe: [{ expected: "" }],
     openssl: [{ expected: "" }],
