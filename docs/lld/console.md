@@ -26,6 +26,8 @@ including warnings, can raise the system error. `nativeGroupEnd` only
 decreases a positive depth and cannot fail. The monotonic clock takes a
 valid Linux clock id and writes to a local timespec.
 
+`src/pipe.mojo` owns the Linux write guard in this package. node-mojo takes
+its exact source. A regular file cannot raise SIGPIPE and bypasses the guard.
 Write UTF-8 directly from the text. Do not close the process descriptors.
 A closed reader gives `EPIPE`. A pipe write temporarily blocks SIGPIPE
 on the writing thread, preserves any pending signal, consumes a fresh

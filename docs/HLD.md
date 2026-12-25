@@ -40,6 +40,8 @@ The private source set is `src/url/{authority,host,ipv4,ipv6,list,parser,path,pe
 `src/text/{hex,utf8,utf16}.ts`, `src/url/__init__.mojo`,
 `src/url/host.mojo` and `src/url/host.rules.json`. The node-mojo form pins
 these files here and compares every byte. Correct them here only.
+This package also owns `src/pipe.mojo`, the Linux write guard shared by
+both packages. The node-mojo form pins and checks it with the URL files.
 The packages have independent public classes and no runtime dependency
 on each other.
 
@@ -65,6 +67,7 @@ The tree includes the phase A native package layout.
       globals.ts               exports the available global names
       console.ts               copied
       console.mojo             output
+      pipe.mojo                shared write guard
       console.rules.json
       math.ts                  copied
       math.mojo                the functions of Math
