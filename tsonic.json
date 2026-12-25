@@ -21,6 +21,7 @@
         "fetch/response",
         "fetch/validation",
         "network/address",
+        "network/socket",
         "streams/branches",
         "streams/compression",
         "streams/model",

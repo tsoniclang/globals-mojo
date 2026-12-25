@@ -66,8 +66,8 @@ const programs = {
     domain: [{ expected: domains.map(name => domainToASCII(name) ? domainToASCII(name) + " " + domainToUnicode(name) : "null").join("\n") + "\n" }]
 };
 
-function run(program, inputs, environment = {}) {
-    return new Promise(done => execFile(program, inputs, { env: { ...process.env, ...environment }, maxBuffer: 16 * 1024 * 1024 },
+function run(program, inputs, environment = {}, cwd = root) {
+    return new Promise(done => execFile(program, inputs, { cwd, env: { ...process.env, ...environment }, maxBuffer: 16 * 1024 * 1024 },
         (error, output, errors) => done({ ok: error === null, output, errors })));
 }
 
@@ -78,7 +78,7 @@ async function check(name, folder) {
     if (!built.ok) return built.output + built.errors;
     const wrong = [];
     for (const { zone, expected, errors, args = [] } of programs[name]) {
-        const result = await run(launcher, [...prefix, binary, ...args], zone === undefined ? {} : { TZ: zone });
+        const result = await run(launcher, [...prefix, binary, ...args], zone === undefined ? {} : { TZ: zone }, folder);
         if (!result.ok || result.output !== expected || (errors !== undefined && result.errors !== errors)) {
             wrong.push(`${zone ?? ""} wanted:\n${expected}is:\n${result.output}${result.errors}`);
         }

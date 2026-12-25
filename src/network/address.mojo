@@ -200,7 +200,8 @@ def resolveHost(
 @fieldwise_init
 struct Reverse(Work):
     comptime Result = List[String]
-    var address: NativeAddress
+    var data: Array[UInt8, 128]
+    var length: UInt32
 
     def run(deinit self) raises -> Self.Result:
         return self._run()
@@ -209,7 +210,7 @@ struct Reverse(Work):
         var hostname = Array[UInt8, 1025](fill=0)
         var service = Array[UInt8, 32](fill=0)
         var result = external_call["getnameinfo", Int32](
-            self.address.state[].data.unsafe_ptr(), self.address.state[].length,
+            self.data.unsafe_ptr(), self.length,
             hostname.unsafe_ptr(), UInt32(1025), service.unsafe_ptr(), UInt32(32),
             Int32(8)  # NI_NAMEREQD
         )
@@ -220,4 +221,5 @@ struct Reverse(Work):
 
 
 def resolveService(mut loop: Loop, address: NativeAddress) -> Pending[List[String]]:
-    return loop.work(Reverse(address))
+    # Do not share the loop-owned reference count with the worker.
+    return loop.work(Reverse(address.state[].data.copy(), address.state[].length))

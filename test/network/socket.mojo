@@ -1,3 +1,11 @@
+from std.ffi import external_call
+from src.network.socket import (
+    NativeSocket, socketOpen, socketClosed, socketClose, socketBind, socketName, socketListen,
+    socketAccept, socketStart, socketConnected, socketReadable, socketWritable, socketRead,
+    socketWrite, socketEnd, socketKeepAlive, socketNoDelay, socketReuse, socketOnlyV6, socketReset,
+    socketTTL, socketFlag, socketMembership, socketDisconnect, socketReceive, socketSend,
+    packetAddress, packetData
+)
 from src.network.address import (
     NativeAddress, addressFamily, addressPort, addressScope, addressText,
     numericAddress, resolveHost, resolveService, scopeIndex, unixAddress
@@ -50,10 +58,185 @@ def addresses(mut loop: Loop) raises:
     resolveHost(loop, "localhost", 80, 0, False, 0).close(loop)
 
 
+def start(mut loop: Loop, sock: NativeSocket, address: NativeAddress) raises:
+    if not socketStart(sock, address):
+        var pending = socketWritable(loop, sock)
+        finish(loop, pending^)
+        socketConnected(sock)
+
+
+def server(address: NativeAddress) raises -> NativeSocket:
+    var listener = socketOpen(addressFamily(address), False)
+    if addressFamily(address) == 6:
+        socketOnlyV6(listener, True)
+    if addressFamily(address) != 0:
+        socketReuse(listener, False)
+    socketBind(listener, address)
+    socketListen(listener, 16)
+    check(not socketAccept(listener), "empty listener")
+    return listener
+
+
+def tcp(mut loop: Loop, address: NativeAddress) raises:
+    var listener = server(address)
+    var client = socketOpen(addressFamily(address), False)
+    var bound = socketName(listener, False)
+    start(loop, client, bound)
+    var peer = socketAccept(listener).value().copy()
+    check(addressPort(socketName(client, True)) == addressPort(bound), "peer port")
+    socketClose(loop, listener)
+    socketClose(loop, listener)
+    if addressFamily(address) != 0:
+        socketKeepAlive(client, True, 1200)
+        socketNoDelay(peer, True)
+    check(not socketRead(peer, 1), "would block")
+    var pending = socketReadable(loop, peer)
+    var bytes = Array[UInt8, 4](fill=37)
+    try:
+        check(socketWrite(client, Span(bytes), 1) == 3, "partial span")
+    except error:
+        pending^.close(loop)
+        raise error^
+    finish(loop, pending^)
+    var got = socketRead(peer, 8)
+    check(got and len(got.value()) == 3 and got.value()[0] == 37, "transfer")
+    socketEnd(client)
+    var ending = socketReadable(loop, peer)
+    finish(loop, ending^)
+    check(len(socketRead(peer, 8).value()) == 0, "half close")
+    check(socketWrite(peer, Span(bytes), 0) == 4, "opposite direction")
+    var reply = socketReadable(loop, client)
+    finish(loop, reply^)
+    check(len(socketRead(client, 8).value()) == 4, "reply")
+    socketClose(loop, peer)
+    socketClose(loop, client)
+
+
+def refusal(mut loop: Loop) raises:
+    var addr = numericAddress("127.0.0.1", 0, 0).value().copy()
+    var bound = socketOpen(4, False)
+    socketBind(bound, addr)
+    var client = socketOpen(4, False)
+    try:
+        start(loop, client, socketName(bound, False))
+        raise Error("unexpected connect")
+    except problem:
+        check(String(problem).startswith("ECONNREFUSED"), "connect SO_ERROR")
+    socketClose(loop, client)
+    socketClose(loop, bound)
+
+
+def interruption(mut loop: Loop) raises:
+    var addr = numericAddress("127.0.0.1", 0, 0).value().copy()
+    var listener = server(addr)
+    var client = socketOpen(4, False)
+    start(loop, client, socketName(listener, False))
+    var peer = socketAccept(listener).value().copy()
+    var bytes = List[UInt8](length=1024 * 1024, fill=8)
+    var short = False
+    while True:
+        var count = socketWrite(client, Span(bytes), 0)
+        if count == 0:
+            break
+        short |= Int(count) < len(bytes)
+    check(short, "short write")
+    var fd = client.descriptor()
+    var read = socketReadable(loop, client)
+    var write: Pending[NoneType]
+    try:
+        write = socketWritable(loop, client)
+    except error:
+        read^.close(loop)
+        raise error^
+    var next: NativeSocket
+    try:
+        socketReset(client)
+        socketClose(loop, client)
+        next = socketOpen(4, False)
+        check(socketClosed(client) and next.descriptor() == fd, "descriptor reuse")
+    except error:
+        read^.close(loop)
+        write^.close(loop)
+        raise error^
+    try:
+        finish(loop, read^)
+    except error:
+        write^.close(loop)
+        raise error^
+    finish(loop, write^)
+    try:
+        _ = socketRead(client, 1)
+        raise Error("closed descriptor")
+    except problem:
+        check(String(problem).startswith("EBADF"), "old aliases")
+    socketClose(loop, peer)
+    socketClose(loop, next)
+    socketClose(loop, listener)
+
+
+def datagram(mut loop: Loop, address: NativeAddress) raises:
+    var sender = socketOpen(addressFamily(address), True)
+    var receiver = socketOpen(addressFamily(address), True)
+    socketBind(receiver, address)
+    socketBind(sender, address)
+    socketTTL(sender, 2, False)
+    socketTTL(sender, 1, True)
+    socketFlag(sender, False, True)
+    socketFlag(sender, True, False)
+    if addressFamily(address) == 4:
+        var group = numericAddress("239.255.0.1", 0, 0).value().copy()
+        socketMembership(receiver, group, address, True)
+        socketMembership(receiver, group, address, False)
+    check(not socketReceive(receiver), "empty datagram queue")
+    var addr = socketName(receiver, False)
+    var data = Array[UInt8, 3](fill=37)
+    check(socketSend(sender, Span(data)[:0], addr), "send empty packet")
+    start(loop, sender, addr)
+    check(socketSend(sender, Span(data), None), "send connected")
+    var wait = socketReadable(loop, receiver)
+    finish(loop, wait^)
+    var empty = socketReceive(receiver).value().copy()
+    check(addressPort(packetAddress(empty)) == addressPort(socketName(sender, False)), "datagram source")
+    check(len(packetData(empty)) == 0, "empty datagram received")
+    var packet = socketReceive(receiver).value().copy()
+    var bytes = packetData(packet)
+    check(len(bytes) == 3 and bytes[2] == 37, "datagram payload")
+    check(not socketReceive(receiver), "boundary")
+    socketDisconnect(sender)
+    socketClose(loop, sender)
+    socketClose(loop, receiver)
+
+
+def pathOwnership(mut loop: Loop) raises:
+    var path = String("socket-test-", external_call["getpid", Int32]())
+    var name = path + "\0"
+    var addr = unixAddress(path)
+    var listener = server(addr)
+    try:
+        _ = server(addr)
+        raise Error("second bind permitted")
+    except problem:
+        check(String(problem).startswith("EADDRINUSE"), "bound")
+    check(external_call["unlink", Int32](name.as_bytes().unsafe_ptr()) == 0, "bound path retained")
+    var second = server(addr)
+    socketClose(loop, listener)
+    check(external_call["access", Int32](name.as_bytes().unsafe_ptr(), Int32(0)) == 0, "replacement")
+    socketClose(loop, second)
+    check(external_call["access", Int32](name.as_bytes().unsafe_ptr(), Int32(0)) != 0, "released path")
+
+
 def main() raises:
     var loop = Loop()
     try:
         addresses(loop)
+        tcp(loop, numericAddress("127.0.0.1", 0, 0).value().copy())
+        tcp(loop, numericAddress("::1", 0, 0).value().copy())
+        tcp(loop, unixAddress(String("\0client-test-", external_call["getpid", Int32]())))
+        datagram(loop, numericAddress("127.0.0.1", 0, 0).value().copy())
+        datagram(loop, numericAddress("::1", 0, 0).value().copy())
+        pathOwnership(loop)
+        refusal(loop)
+        interruption(loop)
         check(loop.waiting == 0, "leaked wait")
     finally:
         try:
