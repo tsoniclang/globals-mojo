@@ -1,4 +1,5 @@
-import { Waiters, NativeSignal, nativeSignal, nativeWait, nativeWake } from "../streams/wait";
+import { NativeSignal, nativeSignal, nativeWait, nativeWake } from "../events/wake";
+import { Waiters } from "../streams/wait";
 import { socketDelay } from "./socket";
 
 class Ticket {

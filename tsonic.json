@@ -21,6 +21,7 @@
         "date/iso",
         "date/local",
         "date/range",
+        "events/wake",
         "fetch/blob",
         "fetch/body",
         "fetch/entities",
