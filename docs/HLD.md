@@ -25,6 +25,20 @@ separate `js:intl` module.
   `tsonic_native/<package>`. Imports are relative. Each declaration has its
   implementation and rules at the matching module path.
 
+### Linux only
+
+The following dependencies belong to the native files under `src/`.
+They describe the Linux build. A macOS implementation needs its own
+system bindings and the same public results.
+
+| File | Linux only |
+| --- | --- |
+| `pipe.mojo` | `pwritev2` and `RWF_NOSIGNAL`, glibc `__errno_location`, Linux errno and signal numbers, signal set layout, mask operations and `sigtimedwait` fallback |
+| `console.mojo` | glibc `strerrorname_np` and backtrace binding, Linux monotonic clock number |
+| `performance.mojo` | `/proc/self/stat` process start field, `CLOCK_BOOTTIME`, Linux clock and `sysconf` numbers |
+| `date.mojo` | glibc `struct tm` layout, 64-bit `time_t` and Linux real-time clock number |
+| `icu.mojo` | versioned `libicuuc.so` names and `RTLD_NODELETE` |
+
 ## 2. Files that are copied from globals-js
 
 The files that are purely in the language, or that have only the form and `declare function`, are exact copies. `form.json` names the commit of `globals-js` and the paths. `scripts/take-form.mjs` takes them from that commit, and `test/form.mjs` compares every byte. A copied file is not edited here: the change is made in `globals-js` and taken again.
