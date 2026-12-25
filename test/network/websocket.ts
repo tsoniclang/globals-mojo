@@ -13,11 +13,22 @@ function connect(mode: string, url: string, done: ReadableStreamDefaultControlle
     socket.value.onOpen(move((): void => {
         if (active.value.protocol() !== "two" || active.value.extensions() !== "") throw new Error("wrong protocol");
         opened.value.store(1);
-        if (mode === "timeout") active.value.close(3001, "done");
+        if (mode === "blocked" || mode === "received") {
+            let bytes: uint8[] = [];
+            bytes.resize(8388608, 1);
+            active.value.send(bytes);
+        }
+        if (mode === "timeout" || mode === "blocked") active.value.close(3001, "done");
     }));
     const received = copy(events);
     socket.value.onMessage(move((message: WebSocketMessage): void => {
-        if (received.value.load() !== 1 || !is<string>(message.data) || message.data !== "€") {
+        if (received.value.load() !== 1) throw new Error("unexpected order");
+        if (mode === "large") {
+            if (is<string>(message.data) || message.data.count !== 1000000) throw new Error("binary length");
+            for (let i: uint32 = 0; i < message.data.count; i += 1) {
+                if (message.data[i] !== uint8(i & 255)) throw new Error("binary order");
+            }
+        } else if (!is<string>(message.data) || message.data !== "€") {
             throw new Error("unexpected message");
         }
         received.value.store(2);
@@ -31,9 +42,12 @@ function connect(mode: string, url: string, done: ReadableStreamDefaultControlle
     const finish = copy(done);
     const last = copy(socket);
     socket.value.onClose(move((event: WebSocketCloseEvent): void => {
-        const success = mode === "good";
+        const message = mode === "good" || mode === "large";
+        const success = message || mode === "pings" || mode === "received";
+        const code: int32 = mode === "received" ? 3001 : success ? 1000 : 1006;
+        const state = message ? 2 : success ? 1 : 3;
         if (last.value.readyState() !== WebSocket.CLOSED || event.wasClean !== success ||
-            event.code !== (success ? 1000 : 1006) || final.value.load() !== (success ? 2 : 3)) {
+            event.code !== code || event.reason !== (mode === "received" ? "end" : "") || final.value.load() !== state) {
             finish.error("unexpected close or listener order");
             return;
         }

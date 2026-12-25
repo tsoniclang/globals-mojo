@@ -22,6 +22,7 @@ to the program's uncaught error path. It cannot suppress a later listener.
 
 ## Opening and closing
 
+Convert http and https to ws and wss respectively. Reject any fragment.
 Validate the absolute ws or wss URL and unique protocol tokens before
 returning from the constructor. Use the [URL endpoint](url.md) for the
 host, port, security and request target. Use the shared [connection](../network/design.md)
@@ -33,10 +34,13 @@ beyond the handshake for the first frame.
 An application close accepts 1000 and 3000 to 4999 with at most 123 UTF-8
 bytes of reason. An unqualified close sends no status. A peer close has
 either no body or a permitted status and a valid UTF-8 reason. Never put
-1005, 1006 or 1015 on the wire. Answer peer close once and allow five
-seconds for the peer to answer a local close, then close the shared
-connection. Failure of the connection, including the handshake, produces
-one error followed by one unclean close with 1006.
+1005, 1006 or 1015 on the wire. Answer a peer close once. Start one
+five-second deadline on entering CLOSING. It covers pending data writes,
+the close frame, waiting for the peer and closing the transport. Abort
+any remaining operation on expiry. A valid peer close determines the
+code and reason and sets wasClean, even if the reply fails. A transport
+or handshake failure before a valid peer close produces one error followed
+by an unclean close with 1006.
 
 ## Frames
 
@@ -47,7 +51,11 @@ control frames with 1002. Control frames are final and at most 125 bytes.
 Handle ping, pong and close between fragments. Check each message against
 128 MiB across all its fragments before accepting the next payload.
 Send 1009 for an overlong message. Allocate storage only as data arrives.
-Join received parts once. Validate UTF-8 over the complete text or close
+Append fragments to one growing byte list. Transfer a complete input
+list when it contains the whole payload. Keep only the latest unsent
+pong as permitted by RFC 6455 section 5.5.3. Compact the outgoing list
+once the consumed prefix occupies more than half of it.
+Validate UTF-8 over the complete text or close
 reason and send 1007 on failure.
 
 Each client frame uses four fresh bytes from Web Crypto. The native
@@ -61,5 +69,6 @@ the close handshake itself.
 
 Run the installed common clients and a loopback peer for accepted and
 refused handshakes, split text, interleaved control frames, invalid frames,
-message limits, masked replies and transport failure. Check the native
+message limits, masked replies, blocked output, a peer closing before
+the reply, the latest pong and peak memory for one million tiny fragments. Check the native
 frame against a direct byte loop, including the length boundaries.

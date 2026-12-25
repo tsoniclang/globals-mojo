@@ -1,6 +1,5 @@
 import { Connection } from "../network/connection";
-import { within } from "../network/turns";
-import { Timer } from "../timers";
+import { Timer, setTimeout, clearTimeout } from "../timers";
 import { Waiters } from "../streams/wait";
 import { reportError } from "../subscriptions/report";
 import { Decoder, masked, closeBytes } from "./frames";
@@ -27,7 +26,8 @@ class State {
     frames: (Out | null)[];
     cursor: uint32;
     owner: Timer | null;
-    received: boolean;
+    deadline: Timer | null;
+    pong: Out | null;
 
     constructor() {
         this.phase = 0;
@@ -36,7 +36,8 @@ class State {
         this.frames = [];
         this.cursor = 0;
         this.owner = null;
-        this.received = false;
+        this.deadline = null;
+        this.pong = null;
     }
 }
 
@@ -47,7 +48,6 @@ export class Socket implements Copyable {
     readonly errors: Listeners<string>;
     readonly closes: Listeners<WebSocketCloseEvent>;
     readonly output: Waiters;
-    readonly answer: Waiters;
     private readonly state: Shared<Mutex<State>>;
 
     constructor() {
@@ -57,7 +57,6 @@ export class Socket implements Copyable {
         this.errors = new Listeners<string>();
         this.closes = new Listeners<WebSocketCloseEvent>();
         this.output = new Waiters();
-        this.answer = new Waiters();
         this.state = new Shared<Mutex<State>>(new Mutex<State>(new State()));
     }
 
@@ -90,40 +89,46 @@ export class Socket implements Copyable {
         guard.value.phase = 1;
     }
 
-    private enqueue(frame: owned<Out>): void {
-        using guard = this.state.value.lock();
-        guard.value.queued += frame.size;
-        if (frame.last) guard.value.phase = 2;
-        guard.value.frames.add(move(frame));
-        this.output.wake();
-    }
-
     send(opcode: uint8, data: Slice<uint8>): void {
         const phase = this.phase();
         if (phase === 0) throw new Error("ERR_INVALID_STATE: WebSocket is not open");
-        if (phase === 1) this.enqueue(new Out(opcode, data));
+        if (phase !== 1) return;
+        const frame = new Out(opcode, data);
+        using guard = this.state.value.lock();
+        guard.value.queued += frame.size;
+        if (opcode === 10) guard.value.pong = move(frame);
+        else guard.value.frames.add(move(frame));
+        this.output.wake();
     }
 
     close(code: int32, reason: string): void {
         const phase = this.phase();
         if (phase >= 2) return;
-        if (phase === 0) {
-            {
-                using guard = this.state.value.lock();
-                guard.value.phase = 2;
-            }
-            this.connection.abort();
-        } else this.enqueue(new Out(8, closeBytes(code, reason)));
+        const connection = copy(this.connection);
+        using guard = this.state.value.lock();
+        guard.value.phase = 2;
+        guard.value.deadline = setTimeout(move((): void => { connection.abort(); }), 5000);
+        if (phase === 0) this.connection.abort();
+        else {
+            guard.value.frames.add(new Out(8, closeBytes(code, reason)));
+            this.output.wake();
+        }
     }
 
     take(): Out | null {
         using guard = this.state.value.lock();
+        if (guard.value.pong !== null) return replace(guard.value.pong, null);
         if (guard.value.frames.count === 0) return null;
         const i = guard.value.cursor;
         const next = replace(guard.value.frames[i], null);
         guard.value.cursor += 1;
-        if (guard.value.cursor === guard.value.frames.count) {
-            guard.value.frames = [];
+        if (guard.value.cursor > guard.value.frames.count / 2) {
+            let remaining: (Out | null)[] = [];
+            remaining.reserve(guard.value.frames.count - guard.value.cursor);
+            for (let j = guard.value.cursor; j < guard.value.frames.count; j += 1) {
+                remaining.add(replace(guard.value.frames[j], null));
+            }
+            guard.value.frames = move(remaining);
             guard.value.cursor = 0;
         }
         return move(next);
@@ -134,20 +139,12 @@ export class Socket implements Copyable {
         guard.value.queued -= count;
     }
 
-    responded(): boolean {
-        using guard = this.state.value.lock();
-        return guard.value.received;
-    }
-
-    acknowledge(): void {
-        using guard = this.state.value.lock();
-        guard.value.received = true;
-        this.answer.wake();
-    }
-
     private stop(): void {
         using guard = this.state.value.lock();
         guard.value.phase = 3;
+        clearTimeout(guard.value.deadline);
+        guard.value.deadline = null;
+        guard.value.pong = null;
         guard.value.frames = [];
         guard.value.queued = 0;
         const owner = guard.value.owner;
@@ -181,11 +178,7 @@ async function write(socket: owned<Socket>): Task<void> {
             const { data, size, last } = move(frame);
             await socket.connection.write(move(data));
             socket.wrote(size);
-            if (!last) continue;
-            if (!socket.responded() && !(await within(socket.answer.next(), 5000))) {
-                await socket.connection.close();
-            }
-            return;
+            if (last) return;
         }
     } catch (error) {
         socket.connection.abort();
@@ -230,9 +223,13 @@ async function run(socket: owned<Socket>, site: owned<Shared<Destination>>): Tas
         socket.opened.end();
         const writer = write(copy(socket));
         const event = await receive(copy(socket), move(first));
-        socket.acknowledge();
-        await move(writer);
-        await socket.connection.close();
+        try {
+            await move(writer);
+            await socket.connection.close();
+        } catch (error) {
+            // The peer's valid close determines the event even if its reply fails.
+            if (!event.wasClean) throw move(error);
+        }
         socket.finish(event, event.wasClean ? null : "Invalid WebSocket frame");
     } catch (error) {
         socket.finish(new WebSocketCloseEvent(1006, "", false), error.message);

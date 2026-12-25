@@ -1,5 +1,4 @@
 import { crypto } from "../crypto";
-import { joinBytes } from "../text/join";
 
 declare function frame(opcode: uint8, data: Slice<uint8>, mask: Slice<uint8>): uint8[];
 
@@ -45,7 +44,7 @@ export class Decoder {
     private final: boolean;
     private dataKind: uint8;
     private size: uint64;
-    private parts: uint8[][];
+    private data: uint8[];
     private control: uint8[];
     failure: int32;
 
@@ -59,7 +58,7 @@ export class Decoder {
         this.final = false;
         this.dataKind = 0;
         this.size = 0;
-        this.parts = [];
+        this.data = [];
         this.control = [];
         this.failure = 1002;
     }
@@ -112,13 +111,15 @@ export class Decoder {
         if (available === 0) return false;
         const count = this.remaining < available ? this.remaining : available;
         const end = this.offset + count;
-        if (this.opcode >= 8) this.control = [...this.control, ...this.input.slice(this.offset, end)];
-        else if (this.offset === 0 && end === this.input.count) {
-            this.parts.add(replace(this.input, []));
-            this.offset = 0;
+        if (this.opcode >= 8) {
+            for (const byte of this.input.slice(this.offset, end)) this.control.add(byte);
+        } else if (this.data.count === 0 && this.offset === 0 && end === this.input.count) {
+            this.data = replace(this.input, []);
             this.remaining -= count;
             return this.remaining === 0;
-        } else this.parts.add([...this.input.slice(this.offset, end)]);
+        } else {
+            for (const byte of this.input.slice(this.offset, end)) this.data.add(byte);
+        }
         this.offset = end;
         this.remaining -= count;
         return this.remaining === 0;
@@ -152,8 +153,7 @@ export class Decoder {
             const kind = this.dataKind;
             this.dataKind = 0;
             this.size = 0;
-            let parts = replace(this.parts, []);
-            const data = parts.count === 1 ? parts.remove(0) : joinBytes(parts);
+            const data = replace(this.data, []);
             if (kind === 1) return new Packet(1, [], this.text(data), 0);
             return new Packet(2, move(data), "", 0);
         }

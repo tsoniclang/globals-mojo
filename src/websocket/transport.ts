@@ -19,9 +19,12 @@ export class Destination {
 
     constructor(text: string, protocols: Slice<string>) {
         if (!URL.canParse(text)) throw invalid();
-        const url = new URL(text);
+        let url = new URL(text);
         const scheme = url.protocol();
-        if ((scheme !== "ws:" && scheme !== "wss:") || url.href().contains("#")) throw invalid();
+        if (scheme === "http:") url.setProtocol("ws:");
+        else if (scheme === "https:") url.setProtocol("wss:");
+        else if (scheme !== "ws:" && scheme !== "wss:") throw invalid();
+        if (url.href().contains("#")) throw invalid();
         if (url.username() !== "" || url.password() !== "") throw invalid();
         let seen: string[] = [];
         for (const protocol of protocols) {
