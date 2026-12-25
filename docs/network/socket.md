@@ -49,7 +49,29 @@ start another operation. No global handle map.
 Linux only details include descriptor flags, socket structures, option
 numbers, MSG_NOSIGNAL and accept4. A filesystem socket has an owned path
 only after successful binding. Remove only that entry and only when
-the server still owns it. An abstract address creates no filesystem entry.
+the server still owns it. Keep the directory descriptor for a relative
+name, since the current directory can change. Save the device and inode
+after bind. At close use fstatat without following symlinks and unlinkat
+only after both numbers match a socket. A failed bind must never unlink
+anything. An abstract address creates no filesystem entry.
+
+The descriptor and any bound path share one native owner. Invalidate
+the owner before `loop.interrupt(fd)`. Only then close the descriptor,
+so another socket can reuse the number immediately. Readiness tasks keep
+an alias through the retry. Cancellation ends the registration before
+the last alias can disappear. This also permits a nonfallible final
+release on an unregistered descriptor. Closing a socket a second time
+does nothing.
+
+The nonblocking primitives distinguish a null (would block) from an
+empty byte list (end of a byte stream). A datagram carries its address
+and bytes in a `NativePacket`. Moving its list into the receiving task
+consumes it once. A received empty datagram still has a sender. Datagram
+disconnect uses AF_UNSPEC. For TCP reset set SO_LINGER to an enabled
+zero timeout before the close. Reuse, IPv6-only, keepalive, no-delay,
+broadcast, multicast loop, TTL and group membership use the corresponding
+Linux socket options. These are fallible operations, even if a setting
+is already in effect.
 
 ## Native rules and proof
 
