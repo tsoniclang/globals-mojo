@@ -46,6 +46,19 @@ start another operation. No global handle map.
 | Names and options | getsockname and getpeername give the live endpoints. Apply getsockopt or setsockopt only for the requested option and family. |
 | End and abort | shutdown of output leaves input live. Abort wakes both directions. A released descriptor is closed exactly once. Never retry close on EINTR on Linux. |
 
+On Linux accept4 can report an aborted peer before returning an accepted
+descriptor. Retry ECONNABORTED or EPROTO immediately, like EINTR. Propagate
+resource exhaustion to the listening service which owns notification
+and retry timing.
+
+A short read should keep only its received data. For fewer than half
+the reserved bytes, move a new list of precisely that length to the
+caller. This small copy avoids holding a full read buffer for every
+kept message. Return the original allocation for larger reads.
+Apply this rule after recv and recvmsg, including empty datagrams.
+The socket test retains 10,000 ten-byte stream messages read with a
+65,536-byte limit. Check the actual combined list capacity.
+
 Linux only details include descriptor flags, socket structures, option
 numbers, MSG_NOSIGNAL and accept4. A filesystem socket has an owned path
 only after successful binding. Remove only that entry and only when
