@@ -6,6 +6,7 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync,
 import { dirname, join, resolve } from "node:path";
 import { domainToASCII, domainToUnicode } from "node:url";
 import { checkExchange } from "./network/exchange.mjs";
+import { checkFetch } from "./network/fetch.mjs";
 import { installed } from "./network/check.mjs";
 import { preparePeers, checkPeers } from "./network/peers.mjs";
 import { checkIntl } from "./contract/intl.mjs";
@@ -62,7 +63,9 @@ const zones = ["Asia/Kolkata", "America/New_York", "Europe/Paris", "Europe/Dubli
 const programs = {
     blob: [{ expected: "" }],
     base64: [{ expected: "" }],
+    brotli: [{ expected: "" }],
     join: [{ expected: "" }],
+    pool: [{ expected: "" }],
     number: [{ args: numbers, expected: "" }],
     pipe: [{ expected: "" }],
     openssl: [{ expected: "" }],
@@ -106,10 +109,10 @@ const selected = name => process.argv.length < 3 || process.argv.includes(name);
 const names = Object.keys(programs).filter(selected);
 mkdirSync(join(root, ".temp"), { recursive: true });
 const folder = mkdtempSync(join(root, ".temp/native-")), failed = [];
-if (names.includes("tls") || selected("exchange")) {
+if (names.includes("tls") || selected("exchange") || selected("fetch")) {
     await preparePeers((command, args, cwd) => run(launcher, [...prefix, command, ...args], {}, cwd), folder);
 }
-if (names.includes("socket") || names.includes("performance")) {
+if (names.includes("socket") || names.includes("performance") || names.includes("pool")) {
     const driver = resolve(process.env.TSONIC_DRIVER ?? join(root, "../tsonic-mojo/test/support/client.mjs"));
     const runtime = resolve(dirname(driver), "../../dist/mojo/tsonic_runtime");
     const target = join(folder, "tsonic_runtime");
@@ -132,6 +135,10 @@ if (selected("framing")) {
     await installed(folder, "framing", ["headers", "framing"]);
     console.log("Installed HTTP framing checks passed");
     names.push("framing");
+}
+if (selected("fetch")) {
+    await checkFetch(folder, [launcher, ...prefix]);
+    names.push("fetch");
 }
 if (selected("exchange")) {
     await checkExchange(folder, [launcher, ...prefix]);

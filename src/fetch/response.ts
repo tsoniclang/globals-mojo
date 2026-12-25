@@ -17,13 +17,13 @@ export class NativeResponse {
     readonly redirected: boolean;
     readonly type: string;
 
-    constructor(status: int32, statusText: string, headers: owned<Headers>, type: string) {
+    constructor(status: int32, statusText: string, headers: owned<Headers>, type: string, url: string, redirected: boolean) {
         this.status = status;
         this.statusText = statusText;
         this.ok = status >= 200 && status < 300;
         this.headers = move(headers);
-        this.url = "";
-        this.redirected = false;
+        this.url = url;
+        this.redirected = redirected;
         this.type = type;
     }
 
@@ -48,7 +48,7 @@ function responseHead(holder: BodyHold, init: ResponseInit | null): NativeRespon
     validateLine(message);
     let headers = init !== null && init.headers !== null ? new Headers(init.headers) : new Headers();
     if (holder.type !== "" && !headers.has("content-type")) headers.set("content-type", holder.type);
-    return new NativeResponse(status, message, move(headers), "default");
+    return new NativeResponse(status, message, move(headers), "default", "", false);
 }
 
 export class Response {
@@ -235,11 +235,11 @@ export class Response {
         if (!URL.canParse(url)) throw new Error("ERR_INVALID_ARG_VALUE: Invalid redirect location");
         let headers = new Headers();
         headers.set("location", new URL(url).href());
-        return new Response(new NativeResponse(status, "", move(headers), "default"), new BodyHold());
+        return new Response(new NativeResponse(status, "", move(headers), "default", "", false), new BodyHold());
     }
 
     static error(): Response {
-        return new Response(new NativeResponse(0, "", new Headers(), "error"), new BodyHold());
+        return new Response(new NativeResponse(0, "", new Headers(), "error", "", false), new BodyHold());
     }
 
     bodyUsed(): boolean { return this.hold.used(); }

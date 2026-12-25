@@ -1,20 +1,4 @@
 [
-    ["fetch.ts", [
-        "function fetch(input: Request): Task<Response>", "function fetch(input: Request, init: owned<RequestInit>): Task<Response>", "function fetch(input: URL): Task<Response>",
-        "function fetch(input: URL, init: owned<RequestInit>): Task<Response>", "function fetch(input: string): Task<Response>", "function fetch(input: string, init: owned<RequestInit>): Task<Response>"
-    ]],
-    ["fetch/entities.ts", [
-        "Headers: delete(this: mut<Headers>, name: string): void", "Headers: has(name: string): boolean"
-    ]],
-    ["fetch/model.ts", [
-        "RequestInit: signal: AbortSignal | null"
-    ]],
-    ["fetch/request.ts", [
-        "Request: prepare(target: mut<FetchInput<NativeRequest>>): void"
-    ]],
-    ["fetch/response.ts", [
-        "Response: cancelBody(this: mut<Response>): void"
-    ]],
     ["websocket.ts", [
         "WebSocket: bufferedAmount(): int64", "WebSocket: close(): void", "WebSocket: close(code: int32, reason: string): void",
         "WebSocket: constructor(url: string)", "WebSocket: constructor(url: string, protocols: Slice<string>)", "WebSocket: extensions(): string",

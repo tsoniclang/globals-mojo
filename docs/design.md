@@ -32,8 +32,8 @@ grouped under the same names.
 | delivery | abort | Cancellation and linked signals | subscriptions, timers | [abort](web/abort.md) |
 | delivery | timers | Scheduled callback handles | runtime loop | [timers](web/timers.md) |
 | delivery | performance | Clock, timeline and observers | runtime loop, subscriptions, timers | [performance](web/performance.md) |
-| services | streams | Byte streams and transforms | subscriptions, abort, events/wake, zlib | [streams](web/streams.md) |
-| services | fetch | HTTP requests, responses, body lifetime and form data | streams, text, abort, url, network | [fetch](web/fetch.md) |
+| services | streams | Byte streams and transforms | subscriptions, abort, events/wake, zlib, Brotli | [streams](web/streams.md) |
+| services | fetch | HTTP requests, responses, body lifetime and form data | streams, text, abort, url, network, crypto | [fetch](web/fetch.md) |
 | services | crypto | Key ownership, Web Crypto operations and random bytes | OpenSSL, runtime loop | [crypto](web/crypto.md) |
 | services | console | Output and groups | pipe | [console](web/console.md) |
 | exports | globals | Re-exports only | public modules except Intl | [entry](HLD.md) |

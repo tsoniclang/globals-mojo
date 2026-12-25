@@ -1,8 +1,4 @@
 [
-    ["fetch", [
-        "function fetch(input: Request): Task<Response>", "function fetch(input: Request, init: owned<RequestInit>): Task<Response>", "function fetch(input: URL): Task<Response>",
-        "function fetch(input: URL, init: owned<RequestInit>): Task<Response>", "function fetch(input: string): Task<Response>", "function fetch(input: string, init: owned<RequestInit>): Task<Response>"
-    ]],
     ["websocket", [
         "WebSocket: bufferedAmount(): int64", "WebSocket: close(): void", "WebSocket: close(code: int32, reason: string): void",
         "WebSocket: constructor(url: string)", "WebSocket: constructor(url: string, protocols: Slice<string>)", "WebSocket: extensions(): string",

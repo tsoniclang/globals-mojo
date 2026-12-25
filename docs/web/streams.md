@@ -149,3 +149,14 @@ mark zero, backpressure in a chain, early termination, cancellation
 during pipe, errors of a user callback, independent tee buffers,
 truncated data and all three compression formats. Check that a
 closed wait does not leave a registration in the loop.
+
+## Fetch content codings
+
+The private decoder for HTTP uses the same zlib contexts as the public
+streams. The Brotli streaming decoder in `streams/brotli.mojo` owns
+its lazy library and each native state. Feed each input once and
+deliver output in chunks up to the requested size. Validate end of
+stream and enforce the output limit over all input pieces before
+returning the next block. The Node adapter uses this same decoder.
+This private operation leaves the formats of CompressionStream and
+DecompressionStream unchanged.

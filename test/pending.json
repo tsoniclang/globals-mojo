@@ -1,8 +1,4 @@
 [
-    ["fetch/basic.ts",{"module":"js:fetch","diagnostics":["LINK03 fetch"]}],
-    ["fetch/edges.ts",{"module":"js:fetch","diagnostics":["LINK03 fetch"]}],
-    ["fetch/live.ts",{"module":"js:fetch","diagnostics":["LINK03 fetch"]}],
-    ["fetch/overloads.ts",{"module":"js:fetch","diagnostics":["LINK03 fetch"]}],
     ["websocket/close-error.ts",{"module":"js:websocket","diagnostics":["LINK03 WebSocket","LINK03 WebSocketCloseEvent"]}],
     ["websocket/connection-error.ts",{"module":"js:websocket","diagnostics":["LINK03 WebSocket"]}],
     ["websocket/frames.ts",{"module":"js:websocket","diagnostics":["LINK03 WebSocket","LINK03 WebSocketMessage","LINK03 WebSocketCloseEvent"]}],

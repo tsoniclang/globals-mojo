@@ -15,7 +15,12 @@ import {
 
 export class NativeRequest implements Copyable {
     readonly body: BodyHold;
-    constructor(body: owned<BodyHold>) { this.body = move(body); }
+    readonly replayable: boolean;
+
+    constructor(body: owned<BodyHold>, replayable: boolean) {
+        this.body = move(body);
+        this.replayable = replayable;
+    }
 }
 
 function original(base: Request): NativeRequest {
@@ -123,7 +128,10 @@ class RequestHead {
         this.signal = signalFor(base, init);
         const body = requestBody(base, init, this.method);
         this.headers = fields(base, init, body);
-        this.handle = new NativeRequest(move(body));
+        let replayable = true;
+        if (init !== null && init.body !== null) replayable = !is<ReadableStream>(init.body);
+        else if (base !== null) replayable = original(base).replayable;
+        this.handle = new NativeRequest(move(body), replayable);
     }
 }
 

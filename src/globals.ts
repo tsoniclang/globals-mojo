@@ -27,7 +27,7 @@ export { WritableStream } from "./streams";
 export { CompressionStream, DecompressionStream } from "./streams";
 export { Headers, Blob, File, FormData, HeaderEntry, HeaderPair, FormDataEntry, RequestInit, ResponseInit } from "./fetch";
 export { Response } from "./fetch";
-export { Request } from "./fetch";
+export { Request, fetch } from "./fetch";
 export {
     crypto, CryptoKeyAlgorithm, CryptoKey, CryptoKeyPair, Jwk,
     AesKeyGenParams, AesKeyImportParams, AesCbcParams, AesCtrParams, AesGcmParams, AesKwParams,

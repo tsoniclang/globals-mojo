@@ -19,6 +19,10 @@ The public entry is `fetch.ts`. These files belong to `src/fetch`.
 | formdata | Ordered form entries and type-preserving snapshots |
 | multipart | Encoding and decoding a multipart body and URL-encoded form input |
 | body | The shared body state, one consumer or two new branches on clone |
+| client | Exchanges, redirects, response lifetime and integrity checking |
+| content | Decode content codings and verify integrity with Web Crypto |
+| pool | Per-thread idle pairs, eviction, expiry and checkout |
+| data | Media type and payload of a data URL |
 | request | URL and settings, default headers, signal and request body |
 | response | Status, headers and response body |
 
@@ -67,6 +71,66 @@ as percent escapes and normalize line endings of text fields to CRLF.
 Keep binary contents unchanged. A new boundary must not occur in the
 payload. Parsing preserves field order and names. Empty data, absence
 of data and a stream whose first read ends are distinct cases.
+
+## Fetch
+
+Use the six overloads of `fetch.ts` to prepare a request. A request
+without overrides shares the original body slot. The request owns its
+abort signal and the slot may be consumed once. Apply request validation
+before the first exchange. A fragment never goes on the wire or into a
+response URL. For data URLs, split the media type at the first comma,
+percent-decode the payload as bytes and apply forgiving Base64 only
+when the final parameter requests it. Other supported schemes are HTTP
+and HTTPS.
+
+The private Fetch exchange in `fetch/client.ts` calls
+[network/http](../network/http.md) for each HTTP request. That layer
+owns the wire, duplex upload, response framing and early response. Use
+system trust and check the URL host on HTTPS. Register the abort
+callback before connection setup. It captures only a connection,
+so the signal cannot retain itself through the callback. Keep the
+subscription through a read and its outcome. Prefer the signal's
+reason to a socket error after cancellation.
+
+After the response headers arrive, transfer the connection and
+subscription to the lifetime of the existing readable stream. The
+reader owns the response body. Close the subscription and release
+the connection on completion, failure, cancellation or final release.
+A pending read keeps the lease. Clones use the ordinary tee. No stream
+for HEAD, 204, 205 or 304. A response to an explicit manual redirect
+retains its body.
+
+Follow at most twenty redirects. Resolve Location against the previous
+URL, remove credentials on an origin change and refuse credentials in
+a redirect URL. A 303 changes methods other than GET and HEAD to GET.
+A 301 or 302 does so for POST. Clear the body and its headers on that
+change. A redirect preserving a body needs a replayable input. Reject
+a second send of a one-shot stream. Apply content codings in reverse
+order before integrity verification and body delivery. Advertise
+`gzip, deflate` by default. Accept Brotli when a server sends it.
+Only then load `libbrotlidec.so.1`. Name the library on failure.
+Every decoding stage bounds its own output to the array limit.
+If the request includes integrity metadata, select the strongest supported
+digest named there. Require a match with a digest of that strength before
+returning a new unread response over the decoded bytes.
+
+### Reuse after a complete response
+
+Each thread owns a bounded set of idle socket and optional TLS session
+pairs keyed by scheme, host and port. Admit a pair only on normal
+completion if `Body.reusable()` is true. Remove the most recent pair
+on checkout. The network layer restores it as a fresh connection with
+fresh queues. Discard a pair with any buffered input, a closing peer
+or a pending socket event. Never return aborted or unread exchanges.
+Expire idle pairs after four seconds. Keep at most eight per key and
+sixty-four in total, evicting the oldest. Thread shutdown releases
+the store and its timer never delays exit.
+
+After failure of a reused connection before the first answer byte,
+retry once on a fresh connection only for GET, HEAD, OPTIONS, PUT or
+DELETE with an absent or replayable body. Cancellation ends the
+exchange without retry. Check one hundred sequential requests over
+one TLS connection, peer closure between exchanges and no repeated POST.
 
 ## Checks
 

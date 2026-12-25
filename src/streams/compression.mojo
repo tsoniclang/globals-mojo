@@ -34,8 +34,9 @@ struct _Codec(Movable):
     var stream: ArcPointer[_Stream]
     var decompress: Bool
     var finished: Bool
+    var limit: Optional[Int64]
 
-    def __init__(out self, window: Int32, decompress: Bool) raises:
+    def __init__(out self, window: Int32, decompress: Bool, bounded: Bool) raises:
         var library = OwnedDLHandle("libz.so.1", RTLD.NOW)
         var version = library.get_function[Int]("zlibVersion")
         var name = String("inflate" if decompress else "deflate")
@@ -57,6 +58,7 @@ struct _Codec(Movable):
         self.library = library^
         self.decompress = decompress
         self.finished = False
+        self.limit = Optional[Int64](4_294_967_295) if bounded else None
 
     def __deinit__(deinit self):
         try:
@@ -93,6 +95,10 @@ struct _Codec(Movable):
                 var count = _SIZE - Int(stream.avail_out)
                 stream.next_out = 0
                 if count > 0:
+                    if self.limit:
+                        if Int64(count) > self.limit.value():
+                            raise Error("ERR_OUT_OF_RANGE: The buffer is too large")
+                        self.limit.value() -= Int64(count)
                     out.resize(count, 0)
                     result.append(out^)
                 if status == _END:
@@ -120,8 +126,8 @@ struct NativeCodec(ImplicitlyCopyable, Identifiable):
         return self.state is other.state
 
 
-def nativeCodec(window: Int32, decompress: Bool) raises -> NativeCodec:
-    return NativeCodec(ArcPointer(_Codec(window, decompress)))
+def nativeCodec(window: Int32, decompress: Bool, bounded: Bool) raises -> NativeCodec:
+    return NativeCodec(ArcPointer(_Codec(window, decompress, bounded)))
 
 
 def nativeProcess(codec: NativeCodec, data: List[UInt8], finish: Bool) raises -> List[List[UInt8]]:
