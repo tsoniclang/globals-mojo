@@ -118,7 +118,7 @@ export class Decoder {
             this.remaining -= count;
             return this.remaining === 0;
         } else {
-            for (const byte of this.input.slice(this.offset, end)) this.data.add(byte);
+            this.data = [...this.data, ...this.input.slice(this.offset, end)];
         }
         this.offset = end;
         this.remaining -= count;
