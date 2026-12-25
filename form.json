@@ -1,6 +1,6 @@
 {
   "source": "globals-js",
-  "commit": "bbdd0bfbe4f6dfbbc1a29b638eee5713893353db",
+  "commit": "7217f73677631b4d8bc9a341f81ea60400b9f63c",
   "files": [
     "docs/differences.md",
     "src/clone.ts",
@@ -16,6 +16,7 @@
     "src/events.ts",
     "src/fetch/model.ts",
     "src/fetch/validation.ts",
+    "src/intl/options.ts",
     "src/math.ts",
     "src/streams/model.ts",
     "src/subscriptions/handle.ts",

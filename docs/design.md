@@ -25,7 +25,8 @@ grouped under the same names.
 | values | uri | Whole URI, components and escapes | text | [URI](web/uri.md) |
 | values | clone | Copy by language ability | — | [clone](web/clone.md) |
 | values | text | Encoding and byte conversions | — | [text](web/text.md) |
-| values | date | Calendar and time zone | — | [Date](web/date.md) |
+| values | intl | Locale selection, calendars, presentation and segmentation | ICU | [Intl](web/intl.md) |
+| values | date | Calendar and time zone | intl | [Date](web/date.md) |
 | values | url | Address and search parameter state | text, ICU | [URL](web/url.md) |
 | delivery | events | Event dispatch, subscriptions and private task signals | abort, performance, runtime loop | [events](web/events.md) |
 | delivery | abort | Cancellation and linked signals | subscriptions, timers | [abort](web/abort.md) |
@@ -93,7 +94,7 @@ calling program code. Tsonic owns listener arguments and dispatch.
 | `console/__init__.mojo` | Backtrace and monotonic clock |
 | `performance.mojo` | Process start from `/proc/self/stat`, `CLOCK_BOOTTIME` and `sysconf` |
 | `date.mojo` | glibc calendar, 64-bit time and real-time clock |
-| `intl/icu.mojo` | Versioned `libicuuc.so` and `RTLD_NODELETE` |
+| `intl/icu.mojo` | Versioned `libicuuc.so`, matching `libicui18n.so` for Intl and `RTLD_NODELETE` |
 
 ## 6. Tests
 

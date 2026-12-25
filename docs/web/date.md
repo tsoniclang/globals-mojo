@@ -27,10 +27,12 @@ The shared `date/zone.ts` checks Paris in 1874, transitions in Paris and
 Dublin in 2026, the skipped date in Apia in 2011, negative and large
 fields and dates with large signed years. Compare `toUTCString`, `toDateString`,
 the date, time and numeric offset of `toString` and `toTimeString`. The
-local display name in parentheses is temporarily platform-specific.
-For example, glibc prints `CET` where Node's ICU prints
-`Central European Standard Time`. The `js:intl` phase supplies the full
-display name and compares the entire local strings.
+name in parentheses belongs to the implementation. Use the glibc
+abbreviation on every machine. This keeps writing a date independent
+of ICU installation and avoids loading its data for a log entry.
+For a full name use `DateTimeFormat` with `timeZoneName` set to `"long"`.
+Compare the text before the opening parenthesis with JavaScript and
+require a nonempty name in parentheses.
 
 ## Millisecond interval
 

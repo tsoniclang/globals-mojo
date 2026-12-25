@@ -1,0 +1,84 @@
+# Internationalization
+
+The [common Intl design](https://github.com/tsoniclang/globals-js/blob/main/docs/web/intl.md)
+owns the signatures, option values, defaults and failures of `js:intl`.
+Use the separate `intl.ts` entry. The globals entry does not re-export it.
+
+## Boundaries
+
+Each private module in `intl/` has one service. Its Tsonic source owns
+the constructors, options and resolved records, copies the caller's
+inputs and checks the allowed values. Use the pinned `options.ts` for
+a single locale or an empty list. The target constructs every program
+record in Tsonic. Pass scalars, slices and declared native types at the
+native boundary. A formatter owns its resolved options and any ICU
+objects it keeps. Its native handle has identity. Program code cannot
+reach the pointers or construct a formatter from a handle.
+
+`icu.mojo` opens `libicuuc` and, for internationalization, the matching
+`libicui18n`. The suffix on every function name comes from the selected
+major version. URL processing uses only the common library. Missing
+libraries fail at first use with one diagnostic naming the required
+libraries. One lazy thread state supplies the same native handle to each
+service on that thread. Unsupported data never silently selects English. Keep the
+owner alive through the final native call, close each object using its
+paired ICU function and keep buffers through all calls borrowing them.
+
+Use ICU status codes on the calling thread. Preflight variable output,
+allocate for the length and terminator and repeat. A truncated result is
+an error. Native text conversions accept explicit lengths where ICU
+allows them. Reject embedded zeroes in tags and identifiers passed as C
+strings. Use ICU’s UTF-16 boundaries for both the reported indices and slices
+of the UTF-16 input. Convert the slices to Tsonic strings.
+An offset inside a surrogate pair is never a segment boundary.
+
+## Services
+
+| Module | Owns |
+| --- | --- |
+| icu | Versioned library access, state, conversions and formatter lifetimes |
+| tags | Parsing and matching language tags |
+| values | Canonical locale lists, supported values and the IntlPart record |
+| options | Empty and single locale lists |
+| digits | Fraction or significant digit settings shared by numbers and plurals |
+| patterns | ICU date patterns, calendar and time zone resolution |
+| elapsed | Exact duration arithmetic, formatted components and joins |
+| parts | Reconstruction of formatted text and typed snapshots of its parts |
+| locale | BCP 47 parsing, canonicalization, extensions and likely subtags |
+| collator | Comparison and collation attributes |
+| segmenter | Break iteration, word status and the mapping to the original input |
+| display | Labels for language, region, script, currency, calendar and date fields |
+| lists | List patterns and the boundaries between literals and elements |
+| numbers | Number skeletons, number and range output, rounding and parts |
+| plurals | Cardinal and ordinal selection, including ranges |
+| relative | Relative units, numeric choices and parts |
+| dates | Calendar, zone, styles and patterns, ranges and the shared Date locale methods |
+| durations | Duration fields, unit presentation, subsecond precision and joining |
+
+Use ICU to obtain locale data, canonical tags, supported formats and
+boundaries. Use the language's closed sets for values the contract
+limits. A locale list keeps the first occurrence of each canonical tag.
+Validate the entire list before selection. A selected formatter resolves
+locale and options once. Return fresh records and arrays. A list of parts
+in output order reconstructs the complete formatted text. Preserve the
+unit and the source of each range part.
+
+Use the integer form for integer number inputs. Preserve integral
+duration components through decimal composition and ICU's integer or
+decimal formatting functions. Date values stay in integer milliseconds
+until the checked conversion to ICU's UDate. NumberFormat retains the
+public float64 inputs. Date locale entry points delegate to the date
+formatter with the respective date, time or combined defaults.
+
+## Differences
+
+The sum of duration parts below one second is exact on Mojo and has the precision of the JavaScript engine (about 16 digits) on JavaScript.
+
+## Checks
+
+Run all common Intl and Date locale clients. Test native growth with an
+output larger than an initial buffer. Check segments and parts after
+non-BMP characters and combining sequences. For a direct comparison
+with Node, print both ICU versions and compare locale text only if they
+match. Retain the common checks on structure, order and established
+examples with every version.

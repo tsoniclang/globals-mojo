@@ -1,0 +1,141 @@
+from std.memory import ArcPointer
+from .icu import NativeIntl, Formatter, International, checked, invalid, size_for, utf8
+from .tags import nativeSystem as numbering
+from .parts import Field, Part, NativeParts, formatted, fields, result_owner, result_value
+from .patterns import Dates, dates, calendar
+from .tags import to_id
+
+
+@fieldwise_init
+struct NativeDate(ImplicitlyCopyable, Identifiable):
+    var data: ArcPointer[Dates]
+
+    def __is__(self, other: Self) -> Bool:
+        return self.data is other.data
+
+
+def nativeStyle(
+    service: NativeIntl, locale: String, var zone: Optional[String], date: String, time: String
+) raises -> NativeDate:
+    return NativeDate(ArcPointer(dates(service, locale, zone, date, time, "")))
+
+
+def nativePattern(
+    service: NativeIntl, locale: String, var zone: Optional[String], skeleton: String
+) raises -> NativeDate:
+    return NativeDate(ArcPointer(dates(service, locale, zone, "", "", skeleton)))
+
+
+def nativeCalendar(handle: NativeDate) raises -> String:
+    return calendar(handle.data[].single)
+
+
+def nativeSystem(handle: NativeDate) raises -> String:
+    return numbering(handle.data[].single.service, handle.data[].locale)
+
+
+def nativeZone(handle: NativeDate) -> String:
+    return handle.data[].zone
+
+
+def nativeCycle(handle: NativeDate) -> Optional[String]:
+    return handle.data[].cycle
+
+
+def _time(value: Int64) raises -> Float64:
+    if value < -8640000000000000 or value > 8640000000000000:
+        raise invalid("Date is outside its supported range")
+    return Float64(value)
+
+
+def _name(id: Int) raises -> String:
+    var names: List[String] = [
+        "era", "year", "month", "day", "hour", "hour", "minute", "second", "fractionalSecond", "weekday",
+        "day", "weekday", "week", "week", "dayPeriod", "hour", "hour", "timeZoneName", "year", "weekday",
+        "year", "day", "millisecond", "timeZoneName", "timeZoneName", "weekday", "month", "quarter",
+        "quarter", "timeZoneName", "yearName", "timeZoneName", "timeZoneName", "timeZoneName", "relatedYear",
+        "dayPeriod", "dayPeriod", "literal",
+    ]
+    if id < 0:
+        return "literal"
+    if id >= len(names):
+        raise invalid("Unknown date field")
+    return names[id]
+
+
+def _parts(
+    service: International, text: Span[UInt16, _], positions: List[Field], pair: Bool
+) raises -> NativeParts:
+    var output = List[Part]()
+    var at = 0
+    while at < len(text):
+        var stop = len(text)
+        var side = -1
+        var id = -1
+        for i in range(len(positions)):
+            ref pos = positions[i]
+            if pos.category != 1 and pos.category != 4101:
+                continue
+            if pos.start > at:
+                stop = min(stop, pos.start)
+            elif pos.end > at:
+                stop = min(stop, pos.end)
+                if pos.category == 4101:
+                    side = pos.id
+                else:
+                    id = pos.id
+        var source: Optional[String] = None
+        if pair:
+            source = String("startRange" if side == 0 else "endRange" if side == 1 else "shared")
+        var piece = utf8(service.uc, text[at:stop])
+        if id < 0:
+            piece = piece.replace(" ", " ")
+        output.append(Part(_name(id), piece^, None, source^))
+        at = stop
+    return NativeParts(ArcPointer(output^))
+
+
+def nativeFormat(handle: NativeDate, value: Int64) raises -> NativeParts:
+    var time = _time(value)
+    ref single = handle.data[].single
+    ref lib = single.service.get()
+    var open = lib.data.get_function[Int]("ufieldpositer_open" + lib.uc.suffix)
+    var next = lib.data.get_function[Int32]("ufieldpositer_next" + lib.uc.suffix)
+    var close = lib.data.get_function[NoneType]("ufieldpositer_close" + lib.uc.suffix)
+    var format = lib.data.get_function[Int32]("udat_formatForFields" + lib.uc.suffix)
+    var status = Int32(0)
+    var length = format(single.address, time, Int(0), Int32(0), Int(0), Pointer(to=status))
+    var buffer = List[UInt16](length=size_for(status, length, "Date"), fill=0)
+    status = 0
+    var cursor = open(Pointer(to=status))
+    checked(status, "Date fields")
+    if not cursor:
+        raise invalid("Date field allocation")
+    try:
+        length = format(single.address, time, buffer.unsafe_ptr(), Int32(len(buffer)), cursor, Pointer(to=status))
+        checked(status, "Formatting date")
+        var positions = List[Field]()
+        var start = Int32(0)
+        var end = Int32(0)
+        while True:
+            var id = next(cursor, Pointer(to=start), Pointer(to=end))
+            if id < 0:
+                break
+            positions.append(Field(1, Int(id), Int(start), Int(end)))
+        return _parts(lib, Span(buffer)[:Int(length)], positions, False)
+    finally:
+        close(cursor)
+
+
+def nativeRange(handle: NativeDate, start: Int64, end: Int64) raises -> NativeParts:
+    ref pair = handle.data[].pair
+    ref lib = pair.service.get()
+    var format = lib.data.get_function[NoneType]("udtitvfmt_formatToResult" + lib.uc.suffix)
+    var result = result_owner(pair.service, "udtitvfmt")
+    var status = Int32(0)
+    format(pair.address, _time(start), _time(end), result.address, Pointer(to=status))
+    checked(status, "Formatting date range")
+    var value = result_value(result, "udtitvfmt")
+    var output = _parts(lib, formatted(lib, value), fields(lib, value), True)
+    _ = result^
+    return output^

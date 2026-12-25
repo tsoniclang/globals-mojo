@@ -8,6 +8,7 @@ import { domainToASCII, domainToUnicode } from "node:url";
 import { checkExchange } from "./network/exchange.mjs";
 import { installed } from "./network/check.mjs";
 import { preparePeers, checkPeers } from "./network/peers.mjs";
+import { checkIntl } from "./contract/intl.mjs";
 import { numbers } from "./language/numbers.mjs";
 import { root, taken } from "../scripts/take-form.mjs";
 
@@ -31,17 +32,21 @@ const launcher = local ? "timeout" : "systemd-run";
 const prefix = local ? ["300"] : limits;
 const recorded = path => taken(`contract/cases/${path}`).toString();
 
+function localLabel(line) {
+    return line.replace(/ \([^)\n]+\)$/gm, " (zone)");
+}
+
 function localTimes(zone) {
     const previous = process.env.TZ;
     process.env.TZ = zone;
     try {
-        const lines = [-3000000000000, -1, 0, 1720000000000, 1710037800000, 1730597400000].map(value => {
+        const lines = [-3000000000000, -1, 0, 1720000000000, 1710037800000, 1730597400000].flatMap(value => {
             const utc = new Date(value);
             const local = new Date(utc.getUTCFullYear(), utc.getUTCMonth(), utc.getUTCDate(), utc.getUTCHours(),
                 utc.getUTCMinutes(), utc.getUTCSeconds(), utc.getUTCMilliseconds());
             const wall = Date.UTC(utc.getFullYear(), utc.getMonth(), utc.getDate(), utc.getHours(),
                 utc.getMinutes(), utc.getSeconds(), utc.getMilliseconds());
-            return `${(wall - value) / 1000} ${local.getTime()}`;
+            return [`${(wall - value) / 1000} ${local.getTime()}`, localLabel(utc.toString()), localLabel(utc.toTimeString())];
         });
         return [...lines, new Date(0).toUTCString()].join("\n") + "\n";
     } finally {
@@ -64,6 +69,7 @@ const programs = {
     tls: [{ expected: "" }],
     console: [{ expected: recorded("console/lines.out"), errors: "error: hidden\n" }],
     math: [{ expected: "" }],
+    intl: [{ expected: "" }],
     date: [{ expected: "after 2026: True\nadvances: True\n" }],
     localtime: zones.map(zone => ({ zone, expected: localTimes(zone) })),
     performance: [{ expected: "now: True\norigin: True\nb mark 2.0 0.0\na measure 1.0 3.0\n1\nERR_OUT_OF_RANGE: no entry 7\n" }],
@@ -83,7 +89,12 @@ async function check(name, folder) {
     const wrong = [];
     for (const { zone, expected, errors, args = [] } of programs[name]) {
         const result = await run(launcher, [...prefix, binary, ...args], zone === undefined ? {} : { TZ: zone }, folder);
-        if (!result.ok || result.output !== expected || (errors !== undefined && result.errors !== errors)) {
+        if (result.ok && name === "intl") {
+            checkIntl(result.output);
+            continue;
+        }
+        const output = name === "localtime" ? localLabel(result.output) : result.output;
+        if (!result.ok || output !== expected || (errors !== undefined && result.errors !== errors)) {
             wrong.push(`${zone ?? ""} wanted:\n${expected}is:\n${result.output}${result.errors}`);
         }
     }

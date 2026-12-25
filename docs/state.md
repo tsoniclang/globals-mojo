@@ -5,11 +5,11 @@ in progress. No operation has a confirmed platform exclusion.
 
 ## Implemented
 
-Console, math, number parsing, non-locale Date operations, URL,
+Console, math, number parsing, Intl, Date, URL,
 URLSearchParams, URI, base64, clone, TextEncoder, TextDecoder, byte and text helpers,
 performance measurements and observers, events, abort signals, timers, byte streams,
 blobs, forms, headers, request and response bodies and Web Crypto are available.
-The installed contract checks 743 of the 1,118 signatures and members in the two export
+The installed contract checks 1,083 of the 1,118 signatures and members in the two export
 modules. [Missing signatures](../test/contract/missing.json) are
 listed by import path, including the export modules.
 
@@ -24,6 +24,7 @@ conversion. They also check blob storage and lazy OpenSSL loading. Installed Moj
 ordering, numeric operations, linked cancellation, zero and long
 timers, reentrant cancellation, stream locks, tee cancellation, truncated
 gzip, request cloning, multipart bytes against Node, split input in all four supported encodings and release when the program ends. The installed conversion client checks URI and Base64 with Node.
+Intl checks include emoji offsets, decimal duration sums, number ranges, list parts and locale labels.
 Observer checks cover buffered marks, reentrant delivery, resuming after
 disconnect and a failure before another listener in the same turn.
 The crypto clients run 87 published examples and compare fresh signatures
@@ -33,7 +34,4 @@ codecs with independent controls.
 
 ## Remaining groups
 
-Implement the remaining
-network fetch, WebSocket, Intl and locale
-formatting. Until then the time zone label is the system abbreviation
-as described in [Date](web/date.md).
+The remaining groups are network fetch and WebSocket.
