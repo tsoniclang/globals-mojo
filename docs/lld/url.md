@@ -12,7 +12,7 @@ The parser of the URL Standard is written in the language in `url/`. Domain conv
 
 ## Domains
 
-`url/host` lowercases a domain that is ASCII and has no label that begins with `xn--`. Every other domain goes to `nativeDomainToAscii(domain): string | null`, which is `idn2_to_ascii_8z` of libidn2 with NFC and UTS 46 without transitional mappings. The library is loaded at the first such name and stays loaded. Without `libidn2.so.0` the call raises.
+`url/host` lowercases every all-ASCII domain, including labels beginning with `xn--`. Every other domain goes to `nativeDomainToAscii(domain): string | null`, which is `idn2_to_ascii_8z` of libidn2 with NFC and UTS 46 without transitional mappings. The library is loaded at the first such name and stays loaded. Without `libidn2.so.0` the call raises.
 
 The declaration, native function and rules belong to `url/host`.
 Domain conversion can run on any thread. The loader and conversion
@@ -36,7 +36,13 @@ invalid input. Constructors and `setHref` report `ERR_INVALID_URL`.
 Parse before replacing a live record. An invalid ordinary setter leaves
 the affected field alone as specified by the URL standard.
 
-The externally callable constructor forms are those of globals-js.
+The externally callable constructor forms are those of globals-js. The
+private input `NativeURLSearchParams` also gives the parameter constructor
+the unmodified query and a `Shared<Atomic<boolean>>` change flag. A URL
+and its parameter list each own a reference to that flag. Reading a view
+alone preserves the record's query, including its exact escaping. A change
+sets the flag. Standalone lists need no flag. The flag carries just this
+one bit across the two private class boundaries.
 
 ```ts
 export class URLSearchParams {
