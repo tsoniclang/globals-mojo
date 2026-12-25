@@ -32,7 +32,9 @@ valid Linux clock id and writes to a local timespec.
 
 `src/pipe.mojo` owns the Linux write operation, also copied by node-mojo.
 Every non-socket write uses `pwritev2` with offset −1 and `RWF_NOSIGNAL`
-(0x100). This preserves the descriptor cursor behavior of `write` and
+(0x100). Linux [6.18 defines the flag](https://github.com/torvalds/linux/blob/v6.18/include/uapi/linux/fs.h#L400-L406)
+and [applies it to pipe writes](https://github.com/torvalds/linux/blob/v6.18/fs/pipe.c#L428-L432).
+This preserves the descriptor cursor behavior of `write` and
 suppresses SIGPIPE on a closed reader. Use the same operation for regular
 files and pipes without checking descriptor kind. A socket uses
 `MSG_NOSIGNAL`. Write directly from borrowed UTF-8 or byte spans.
@@ -65,5 +67,17 @@ consumes the pipe. The file is a local regular file.
 | Pipe | 510 | 1,796 |
 | File | 790 | 1,782 |
 
-Measure `console.log` through both destinations with and without protection
-to include the cost of producing and delivering each line.
+The installed Mojo client calls `console.log("hello from console.log")`
+50,000 times in each of eleven alternating runs on Linux 7.0.0 x86-64
+with Mojo 1.3.0 and the production flags. One vector holds the borrowed
+text and the second holds the newline. The control changes only the
+`pwritev2` flag to zero. Both executions produce the exact 1,150,000
+bytes. Medians in nanoseconds per line include application startup and
+draining the pipe or writing the regular file.
+
+| Destination | Flag zero | RWF_NOSIGNAL |
+| --- | ---: | ---: |
+| Pipe | 869 | 864 |
+| File | 1,277 | 1,281 |
+
+The differences are below one percent for both destinations.
