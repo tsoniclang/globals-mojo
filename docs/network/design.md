@@ -12,6 +12,7 @@ Neither package uses the other at run time.
 | `errors.mojo` | Linux errno, C text conversion and system error messages |
 | `address.ts`, `address.mojo`, `address.rules.json` | Address records, numeric addresses, forward and reverse lookup |
 | `socket.ts`, `socket.mojo`, `socket.rules.json` | Descriptor, ownership, native operations, readiness and socket options |
+| `turns.ts` | Order the operations waiting for one direction and observe cancellation |
 | `connection.ts` | Transport, ordered writes, close and abort |
 | `context.ts`, `context.mojo`, `context.rules.json` | OpenSSL contexts, protocol bounds, trust and credentials |
 | `selection.mojo` | ClientHello suspension, chosen context and ALPN callbacks |
@@ -92,6 +93,22 @@ last wait has ended or been cancelled. Abort rejects queued operations,
 shuts down the socket and cancels outstanding work. Never reuse an fd
 while an old task could still touch it. A failed connect, dropped accept
 or failed TLS initialization owns its partial state until it is released.
+
+Use the private `streams/wait` operations for suspension. Queue competing
+calls in arrival order. A successful, failed or cancelled operation removes
+its place and wakes its successor. An uncontended direction needs no
+pending signal. DNS and selector tasks signal their completion in a
+finally block. Subscribe to completion and abort together before starting
+the observer. Abort releases the task, including a pending worker result.
+No task owns itself through the control block.
+
+A TLS operation can need both directions. After a native step release all
+loans, flush any pending output in order and acquire ciphertext only when
+needed. Recheck the input generation after waiting for another reader.
+One delivered record can wake more than one pending operation. No read
+holds the output direction while it awaits the peer. An interrupted
+partial write invalidates the transport. The owning service must not
+send a later message on that connection.
 
 ## Platform boundary
 

@@ -40,6 +40,9 @@ still holding the guard. A pipe or tee can register the same signal on two
 waiter lists. Either change wakes the operation. Registration and removal
 never hold both list guards together. The private native file `wait.mojo`
 owns the three loop operations for both the global and Node libraries.
+The private `streams/wait` module exports the signal type, its three
+operations and `Waiters` for network tasks and Node's single wake.
+These names are internal to a provider.
 A token compares its slot and generation. It awaits that signal once. Any change that
 could satisfy its condition wakes it on the same loop. The wake never
 invokes program code during the update. Check the condition again on
