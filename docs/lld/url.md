@@ -7,6 +7,11 @@ The parser of the URL Standard is written in the language in `url/`. Domain conv
 `parseUrl(text, base)` gives a `UrlRecord` or null. `url/authority` removes tabs, line ends and the outer spaces, and reads the scheme and the authority; `url/parser` has the states for relative URLs and files; `url/path` the path, the query and the fragment; `url/host`, `ipv4` and `ipv6` the hosts. The query of a record is always UTF-8.
 
 `url/setters` has the changes that the setters of the standard make. `url/record` gives the text of a record and its origin.
+`serialize` renders its segments once and passes that path to `serializePath`.
+The Node library supplies a path it already holds as text. For a hierarchical
+URL without a host, write `/.` ahead of a path starting with `//` to keep
+that path distinct from an authority. Opaque paths need no such prefix.
+Both calls preserve an empty query or fragment exactly.
 
 `url/query` reads and writes `application/x-www-form-urlencoded`. `url/list` removes, sets and sorts entries; the order of names is that of their UTF-16 units.
 
