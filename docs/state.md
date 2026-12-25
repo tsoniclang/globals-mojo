@@ -9,7 +9,10 @@ The copied files in `form.json` cover a subset of console, math, Date and
 the URI helpers. The native probes exercise output, math, local time,
 domain conversion and performance. The Tsonic harness exercises URI and
 base64 operations, number parsing, text codecs and URL parsing with a
-JavaScript target. These checks do not verify the Mojo library links,
+JavaScript target. The harness needs the console, math and date native
+files from the `form.json` source commit. The current JavaScript console
+rules include calls absent from this subset, so those rules fail with IN10
+before a client runs. These checks do not verify the Mojo library links,
 native rules or the public surface through `globals.ts`.
 
 ## Outstanding checks and implementation
