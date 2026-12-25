@@ -56,8 +56,20 @@ the reserved bytes, move a new list of precisely that length to the
 caller. This small copy avoids holding a full read buffer for every
 kept message. Return the original allocation for larger reads.
 Apply this rule after recv and recvmsg, including empty datagrams.
+For nonblocking stream reads the loop owns one `StreamBuffer` through
+its native state, including on a worker thread. Allocate storage at
+first use. Borrow it only during recv and extraction, never across a
+wait or another call into the program. A short read copies the exact
+count out, leaving storage ready for another read. EAGAIN also leaves
+it ready. Larger reads, including a full read, transfer the storage
+to the caller. The next read allocates again. Keep at most 65,536 bytes,
+with larger requested limits using temporary storage. Loop teardown
+releases any retained allocation.
+
 The socket test retains 10,000 ten-byte stream messages read with a
-65,536-byte limit. Check the actual combined list capacity.
+65,536-byte limit on each of two concurrent loops under the address
+checker. Check the actual combined list capacity, reuse across EAGAIN
+and short reads, and transfer of ownership on a full read.
 
 Linux only details include descriptor flags, socket structures, option
 numbers, MSG_NOSIGNAL and accept4. A filesystem socket has an owned path
