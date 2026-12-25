@@ -192,7 +192,7 @@ def bundles() raises:
         check(String(error).startswith("ERR_INVALID_ARG_VALUE") and
               String(len(keys)) in String(error), "ticket length")
     check(contextTickets(d) == keys, "wrong length changed keys")
-    contextAlgorithms(c, "DEFAULT", "ecdsa_secp256r1_sha256:rsa_pss_rsae_sha256", "P-256")
+    contextAlgorithms(c, "DEFAULT", "TLS_AES_128_GCM_SHA256", "ecdsa_secp256r1_sha256:rsa_pss_rsae_sha256", "P-256")
     with open("identity.p12", "r") as file:
         var pfx = file.read_bytes()
         contextPfx(c, Span(pfx), "fixture")
@@ -378,7 +378,28 @@ def legacy() raises:
         check("not enough data" in String(problem), String(problem))
 
 
+def cipher_groups() raises:
+    var names = String("TLS_AES_128_GCM_SHA256")
+    var cfg = tlsContext(True, False, True, 0x303, 0x303)
+    contextAlgorithms(cfg, "", names, "", "")
+    try:
+        _ = tlsSession(cfg, False)
+        raise Error("A modern suite was used with TLS 1.2")
+    except error:
+        check(String(error).startswith("ERR_TLS_INVALID_PROTOCOL_VERSION"), String(error))
+    for index in range(2):
+        var candidate = tlsContext(True, False, True, 0x303, 0x304)
+        var older = String("DEFAULT" if index else "unknown")
+        var newer = String("TLS_UNKNOWN") if index else names.copy()
+        try:
+            contextAlgorithms(candidate, older, newer, "", "")
+            raise Error("A group with no match was accepted")
+        except error:
+            check(String(error).startswith("ERR_SSL_NO_CIPHER_MATCH"), String(error))
+
+
 def main() raises:
+    cipher_groups()
     legacy()
     bundles()
     for minor in range(3, 5):
