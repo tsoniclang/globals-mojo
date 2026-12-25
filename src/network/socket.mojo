@@ -9,6 +9,8 @@ comptime _FLAGS = Int32(0o2000000 | 0o4000)  # SOCK_CLOEXEC | SOCK_NONBLOCK
 comptime _NOSIGNAL = Int32(0x4000)
 comptime _EINTR = Int32(4)
 comptime _AGAIN = Int32(11)
+comptime _RESET = Int32(104)
+comptime _DISCONNECTED = Int32(107)
 comptime _HERE = Int32(-100)
 
 
@@ -192,9 +194,11 @@ def socketDisconnect(sock: NativeSocket) raises:
         raise failure("connect", saved)
 
 
-def socketEnd(sock: NativeSocket) raises:
+def socketEnd(sock: NativeSocket, closing: Bool = False) raises:
     if external_call["shutdown", Int32](sock.descriptor(), Int32(1)) != 0:
         var saved = errno()
+        if closing and (saved == _RESET or saved == _DISCONNECTED):
+            return
         raise failure("shutdown", saved)
 
 
@@ -210,7 +214,7 @@ def socketWritable(mut loop: Loop, sock: NativeSocket) raises -> Pending[NoneTyp
     return loop.writable(sock.descriptor())
 
 
-def socketRead(sock: NativeSocket, count: UInt32) raises -> Optional[List[UInt8]]:
+def socketRead(sock: NativeSocket, count: UInt32, closing: Bool = False) raises -> Optional[List[UInt8]]:
     var fd = sock.descriptor()
     if not count:
         raise Error("ERR_OUT_OF_RANGE: Read size must be positive")
@@ -224,6 +228,8 @@ def socketRead(sock: NativeSocket, count: UInt32) raises -> Optional[List[UInt8]
         var saved = errno()
         if saved == _AGAIN:
             return None
+        if closing and (saved == _RESET or saved == _DISCONNECTED):
+            return List[UInt8]()
         if saved != _EINTR:
             raise failure("recv", saved)
 

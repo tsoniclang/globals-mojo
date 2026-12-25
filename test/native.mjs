@@ -5,6 +5,7 @@ import { execFile } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { domainToASCII, domainToUnicode } from "node:url";
+import { checkExchange } from "./network/exchange.mjs";
 import { installed } from "./network/check.mjs";
 import { preparePeers, checkPeers } from "./network/peers.mjs";
 import { numbers } from "./language/numbers.mjs";
@@ -93,7 +94,7 @@ const selected = name => process.argv.length < 3 || process.argv.includes(name);
 const names = Object.keys(programs).filter(selected);
 mkdirSync(join(root, ".temp"), { recursive: true });
 const folder = mkdtempSync(join(root, ".temp/native-")), failed = [];
-if (names.includes("tls")) {
+if (names.includes("tls") || selected("exchange")) {
     await preparePeers((command, args, cwd) => run(launcher, [...prefix, command, ...args], {}, cwd), folder);
 }
 if (names.includes("socket") || names.includes("performance")) {
@@ -119,6 +120,10 @@ if (selected("framing")) {
     await installed(folder, "framing", ["headers", "framing"]);
     console.log("Installed HTTP framing checks passed");
     names.push("framing");
+}
+if (selected("exchange")) {
+    await checkExchange(folder, [launcher, ...prefix]);
+    names.push("exchange");
 }
 rmSync(folder, { recursive: true });
 for (const text of failed) console.log(text);

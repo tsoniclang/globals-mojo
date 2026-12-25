@@ -18,11 +18,11 @@ declare function socketAccept(sock: NativeSocket): NativeSocket | null;
 declare function socketStart(sock: NativeSocket, address: NativeAddress): boolean;
 declare function socketConnected(sock: NativeSocket): void;
 export declare function socketDisconnect(sock: NativeSocket): void;
-export declare function socketEnd(sock: NativeSocket): void;
+export declare function socketEnd(sock: NativeSocket, closing: boolean): void;
 export declare function socketDelay(milliseconds: uint32): Task<void>;
 declare function socketReadable(sock: NativeSocket): Task<void>;
 declare function socketWritable(sock: NativeSocket): Task<void>;
-declare function socketRead(sock: NativeSocket, count: uint32): uint8[] | null;
+declare function socketRead(sock: NativeSocket, count: uint32, closing: boolean): uint8[] | null;
 declare function socketWrite(sock: NativeSocket, bytes: Slice<uint8>, offset: uint32): uint32;
 export declare function socketReuse(sock: NativeSocket, reusePort: boolean): void;
 export declare function socketOnlyV6(sock: NativeSocket, enabled: boolean): void;
@@ -57,7 +57,7 @@ export async function acceptFrom(listener: NativeSocket): Task<NativeSocket> {
 
 export async function readFrom(sock: NativeSocket, count: uint32): Task<uint8[] | null> {
     while (true) {
-        const data = socketRead(sock, count);
+        const data = socketRead(sock, count, false);
         if (data !== null) {
             if (data.count === 0) return null;
             return move(data);
@@ -69,7 +69,7 @@ export async function readFrom(sock: NativeSocket, count: uint32): Task<uint8[] 
 export async function discard(sock: NativeSocket): Task<void> {
     while (true) {
         await socketReadable(sock);
-        const data = socketRead(sock, 16384);
+        const data = socketRead(sock, 16384, true);
         if (data !== null && data.count === 0) return;
     }
 }

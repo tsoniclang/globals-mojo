@@ -4,7 +4,7 @@ import { pathToFileURL } from "node:url";
 import { root } from "../../scripts/take-form.mjs";
 
 // Use the actual provider and driver. Only this copy exports the private network modules.
-export async function installed(folder, name, modules) {
+export async function installed(folder, name, modules, native = name) {
     const driver = resolve(process.env.TSONIC_DRIVER ?? join(root, "../tsonic-mojo/test/support/client.mjs"));
     const { runClient } = await import(pathToFileURL(driver));
     const provider = join(folder, name + "-library");
@@ -15,10 +15,12 @@ export async function installed(folder, name, modules) {
         cpSync(join(root, file), join(provider, file), { recursive: true });
     }
     for (const module of modules) {
-        appendFileSync(join(provider, "src/globals.ts"), `\nexport * from "./network/${module}";\n`);
+        const bindings = module === "http" ? "{ Request as HttpRequest, Response as HttpResponse, request, exchange, Body, Upgrade, Information }" : "*";
+        appendFileSync(join(provider, "src/globals.ts"), `\nexport ${bindings} from "./network/${module}";\n`);
     }
-    const source = join(root, "test/network", name);
-    for (const suffix of [".ts", ".mojo", ".rules.json"]) {
+    copyFileSync(join(root, "test/network", name + ".ts"), join(app, "src/main.ts"));
+    const source = join(root, "test/network", native);
+    for (const suffix of [".mojo", ".rules.json"]) {
         if (existsSync(source + suffix)) copyFileSync(source + suffix, join(app, "src/main" + suffix));
     }
     if (existsSync(source + ".mojo")) writeFileSync(join(app, "src/__init__.mojo"), "");

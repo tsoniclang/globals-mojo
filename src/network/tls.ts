@@ -34,9 +34,11 @@ export class Secure implements Copyable {
     readonly session: NativeSession;
     readonly reading: Turns;
     readonly writing: Turns;
+    readonly retired: Shared<Atomic<boolean>>;
     readonly generation: Shared<Atomic<uint64>>;
 
-    constructor(socket: NativeSocket, options: TlsOptions) {
+    constructor(socket: NativeSocket, options: TlsOptions, retired: Shared<Atomic<boolean>>) {
+        this.retired = copy(retired);
         this.socket = socket;
         this.session = tlsSession(options.context, options.selector !== null);
         if (!options.identity.isEmpty) {
@@ -49,13 +51,17 @@ export class Secure implements Copyable {
 }
 
 async function flush(secure: owned<Secure>): Task<void> {
+    const data = tlsTake(secure.session);
+    if (data.count === 0 || secure.retired.value.load()) return;
     const ticket = secure.writing.join();
+    let sent = false;
     try {
         const pending = secure.writing.wait(ticket);
         if (pending !== null) await move(pending);
-        const data = tlsTake(secure.session);
-        if (data.count > 0) await writeTo(secure.socket, move(data));
+        if (!secure.retired.value.load()) await writeTo(secure.socket, move(data));
+        sent = true;
     } finally {
+        if (!sent) secure.retired.value.store(true);
         secure.writing.leave(ticket);
     }
 }

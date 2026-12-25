@@ -26,6 +26,7 @@ class Channel implements Copyable {
     readonly state: Shared<Mutex<Link>>;
     readonly changed: Waiters;
     readonly closed: Shared<Atomic<boolean>>;
+    readonly retired: Shared<Atomic<boolean>>;
     readonly reader: Turns;
     readonly writer: Turns;
 
@@ -33,6 +34,7 @@ class Channel implements Copyable {
         this.state = new Shared<Mutex<Link>>(new Mutex<Link>(new Link()));
         this.changed = new Waiters();
         this.closed = new Shared<Atomic<boolean>>(new Atomic<boolean>(false));
+        this.retired = new Shared<Atomic<boolean>>(new Atomic<boolean>(false));
         this.reader = new Turns();
         this.writer = new Turns();
     }
@@ -100,7 +102,7 @@ async function negotiate(
         channel.ready(null);
         return;
     }
-    const secure = new Secure(socket, options);
+    const secure = new Secure(socket, options, channel.retired);
     const handshake = establish(copy(secure), copy(options), copy(channel.changed), copy(channel.closed));
     if (server) {
         if (!await within(move(handshake), handshakeLimit)) {
@@ -186,7 +188,7 @@ async function read(channel: owned<Channel>, count: uint32): Task<uint8[] | null
     }
 }
 
-async function write(channel: owned<Channel>, bytes: owned<uint8[]>): Task<void> {
+async function write(channel: owned<Channel>, bytes: owned<uint8[]>, keepInput: boolean): Task<void> {
     const ticket = channel.writer.join();
     let started = false;
     let done = false;
@@ -195,21 +197,25 @@ async function write(channel: owned<Channel>, bytes: owned<uint8[]>): Task<void>
         if (wait !== null) await move(wait);
         const socket = channel.transport();
         const secure = channel.tls();
+        if (channel.retired.value.load()) throw new Error("EPIPE: Output is closed");
         started = true;
         if (secure === null) await writeTo(socket, move(bytes));
         else await writeSecure(move(secure), move(bytes));
         done = true;
     } finally {
         channel.writer.leave(ticket);
-        if (started && !done) channel.abort();
+        if (started && !done) {
+            if (keepInput) channel.retired.value.store(true);
+            else channel.abort();
+        }
     }
 }
 
 async function drain(channel: owned<Channel>): Task<void> {
     const socket = channel.transport();
     const secure = channel.tls();
-    if (secure !== null) await closeSecure(move(secure));
-    socketEnd(socket);
+    if (secure !== null && !channel.retired.value.load()) await closeSecure(move(secure));
+    socketEnd(socket, true);
     const ticket = channel.reader.join();
     try {
         const wait = channel.reader.wait(ticket);
@@ -259,7 +265,9 @@ export class Connection implements Copyable {
     }
 
     read(count: uint32): Task<uint8[] | null> { return read(copy(this.channel), count); }
-    write(data: owned<uint8[]>): Task<void> { return write(copy(this.channel), move(data)); }
+    write(data: owned<uint8[]>): Task<void> { return write(copy(this.channel), move(data), false); }
+    upload(data: owned<uint8[]>): Task<void> { return write(copy(this.channel), move(data), true); }
+    retire(): void { this.channel.retired.value.store(true); }
     close(): Task<void> { return close(copy(this.channel)); }
     abort(): void { this.channel.abort(); }
     closed(): boolean { return this.channel.closed.value.load(); }
