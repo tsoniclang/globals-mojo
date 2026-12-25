@@ -34,6 +34,11 @@ the field count. Zero disables that count alone. A limit violation fails
 a client or gives 431 on the server. Never drop excess fields. Validate before
 writing the start line or any field. Never accept CR or LF in a value.
 
+Derive the framing and control fields in one pass over a head.
+Retain that result with the parsed head. The service uses it for
+Host, Expect, persistence and upgrade decisions without building
+another field list. The public request still receives its own values.
+
 ## Framing
 
 The Tsonic `Decoder` consumes an owned input at a time. Keep a byte
@@ -92,6 +97,17 @@ reuse policy. An early final answer coexists with the upload until
 the response ends. An unfinished or failed upload then prevents reuse.
 [HTTP clients](design.md#http-clients) defines the handoff, pool ownership
 and delivery of informational responses.
+
+The response writer accepts typed defaults for the version, date,
+persistence, idle interval and exact body size when known. The
+defaults belong to the wire, separate from the fields the program
+set. Supply them only when the message permits it. Emit fixed names
+and known values directly. Preserve all checks on caller-supplied
+names, values, conflicting lengths and transfer codings. Count the
+generated fields and bytes against the same limits. Assemble the
+head as bounded text, append whole strings and use its bytes directly
+for ASCII. For a head containing Latin-1 above 127, produce one byte
+per character.
 
 ## Exchange
 

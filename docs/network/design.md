@@ -177,8 +177,10 @@ or failed TLS initialization owns its partial state until it is released.
 Use the private `events/wake` signal operations for suspension and
 `streams/wait` for waiting lists. Queue competing
 calls in arrival order. A successful, failed or cancelled operation removes
-its place and wakes its successor. An uncontended direction needs no
-pending signal. DNS and selector tasks signal their completion in a
+its place and wakes its successor. Store the active ticket number
+directly in each direction. Allocate tickets and pending signals only
+for competing callers. Cancellation removes the caller from either
+position and leaves the other callers in order. DNS and selector tasks signal their completion in a
 finally block. Register one signal with the abort list before starting
 the observer. Completion wakes that signal directly. A wake cannot fail
 and does not require copying or finishing a result. Abort releases the task, including a pending worker result.
