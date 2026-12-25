@@ -27,7 +27,14 @@ Neither package uses the other at run time.
 | `__init__.mojo` | Native package boundary |
 
 A new `Connection()` owns no operating system resources. The handle is
-explicitly Copyable. Copies share one state. Keep a copy for cancellation
+explicitly Copyable. Each connection and its pending operations share
+one `Channel`. Keep the mutex of the link in the channel itself.
+Copy the channel once for each operation that must outlive the method
+call. Independent signals used for cancellation and TLS shutdown
+retain their own lifetimes. Read the socket and secure session together
+under one lock and release that lock before waiting.
+
+Keep a copy for cancellation
 before opening the connection. The method
 `connect(host: string, port: uint16, tls: TlsOptions | null): Task<void>`
 starts a lookup, TCP connection and optional TLS session. An overload
