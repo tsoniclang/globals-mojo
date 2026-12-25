@@ -1,5 +1,5 @@
 from std.ffi import external_call
-from src.pipe import _masked, write_all
+from src.pipe import _masked, write_all, write_once
 
 comptime SignalSet = Array[UInt64, 16]
 
@@ -22,7 +22,22 @@ def blocked() raises -> Bool:
     return external_call["sigismember", Int32](signals.unsafe_ptr(), Int32(13)) == 1
 
 
+def short_write() raises:
+    var pair = Array[Int32, 2](fill=0)
+    check(external_call["pipe2", Int32](pair.unsafe_ptr(), Int32(0o4000)) == 0)
+    var data = String("x") * 1048576
+    var vectors: Array[Int, 2] = [Int(data.as_bytes().unsafe_ptr()), data.byte_length()]
+    var count = write_once(pair[1], Span(vectors), 1)
+    check(count > 0 and count < data.byte_length())
+    check(external_call["close", Int32](pair[0]) == 0)
+    check(external_call["pwrite", Int](pair[1], data.as_bytes().unsafe_ptr(), Int(1), Int64(0)) == -1)
+    check(external_call["__errno_location", Pointer[Int32, MutUntrackedOrigin]]()[] == 29)
+    check(not pending() and not blocked())
+    check(external_call["close", Int32](pair[1]) == 0)
+
+
 def main() raises:
+    short_write()
     var pair = Array[Int32, 2](fill=0)
     check(external_call["pipe", Int32](pair.unsafe_ptr()) == 0)
     var text = StaticString("write")
