@@ -18,8 +18,11 @@ The origin is the start of the process: the age of the process is `CLOCK_BOOTTIM
 
 Keep marks in recording order to resolve a name to its latest mark.
 Return query snapshots in ascending start time, preserving recording order
-for ties. Supplying a duration and one endpoint determines the other.
-A negative mark start, a negative duration, all three of `start`, `end` and
-`duration`, or a missing mark raises `ERR_INVALID_ARG_VALUE`.
+for ties. Two endpoints give their signed difference, even in reverse
+order. A duration with one endpoint determines the other. A computed
+start may be negative. Otherwise start defaults to zero and end to now.
+A duration alone has no effect. A negative mark start, explicitly negative
+duration, all three of `start`, `end` and `duration`, or a missing mark
+raises `ERR_INVALID_ARG_VALUE`.
 The public clear methods take zero arguments for all entries of a type
 or a string for just that name. Only the native selector uses null.
