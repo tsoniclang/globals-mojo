@@ -17,7 +17,10 @@ invalid field names, whitespace before the colon and folded continuations.
 Strip only optional horizontal whitespace around a field value. Keep
 original order, spelling and repeats for the caller. A case-insensitive
 lookup for framing never rewrites that list. Account for bytes and
-field count incrementally against the caller's limits. Validate before
+field count incrementally against the caller's limits. Keep the native
+limits in one place in `framing.ts`. Bound the complete head, the
+number of header fields and each chunk line. Apply the same limits
+and incremental scanner on both sides of a connection. Validate before
 writing the start line or any field. Never accept CR or LF in a value.
 
 ## Framing
@@ -46,7 +49,10 @@ until the current bytes have been accepted. Never write a second response
 over a previous unfinished one. Enforce the promised length and emit one
 final chunk and trailer block when chunking. A dropped body must release
 the connection or finish draining it under the owning service's explicit
-reuse policy.
+reuse policy. An early final answer can stop a request writer before the
+last body byte. Release the source and do not reuse that connection.
+[HTTP clients](design.md#http-clients) defines the handoff, pool ownership
+and delivery of informational responses.
 
 ## Tests
 

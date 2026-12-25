@@ -19,23 +19,53 @@ Neither package uses the other at run time.
 | `framing.ts` | Content length, chunks and end of body |
 | `__init__.mojo` | Native package boundary |
 
-`connect(host: string, port: uint32, tls: TlsOptions | null)` gives a
-`Task<Connection>`. A connection can also start with a connected or
-accepted socket. The optional TLS settings include the verification name,
-trust policy and offered ALPN protocols. The constructor starts no work.
-`read(count: uint32)` gives `Task<uint8[] | null>`, null at end.
-`write(data: owned<uint8[]>)` and `close()` give `Task<void>`. `abort()`
-interrupts both directions. The owner keeps an abort handle during a
-connect or handshake so a cancelled request can release its socket.
+A new `Connection()` owns no operating system resources. The handle is
+explicitly Copyable. Copies share one state. Keep a copy for cancellation
+before opening the connection. The method
+`connect(host: string, port: uint16, tls: TlsOptions | null): Task<void>`
+starts a lookup, TCP connection and optional TLS session. The public
+operation validates a wider port once before converting. An accepted
+socket can enter the same connected state directly. TLS options include
+verification name, trust policy and offered ALPN protocols.
 
-`request(connection: Connection, request: Request)` gives
-`Task<Response>`. A request specifies method, target, ordered header
-pairs and an optional streaming body. A response preserves the numeric
-status, reason, repeated header pairs, trailers and body stream. A successful
-upgrade transfers the connection and the bytes already read past the
-headers. Fetch owns redirects and the handling of its AbortSignal.
-WebSocket owns its frames. The Node modules own their events, agents,
-server and client objects. HTTP/2 and raw DNS belong to node-mojo alone.
+`read(count: uint32): Task<uint8[] | null>` returns null at end.
+`write(data: owned<uint8[]>): Task<void>` writes every byte under
+backpressure. `close(): Task<void>` finishes an orderly shutdown. `abort()`
+invalidates any pending lookup, TCP connect, handshake or I/O and
+interrupts both directions. Dropping the last holder closes its socket
+even during a handshake. No pending operation or handler owns that
+last holder by a cycle.
+
+## HTTP clients
+
+`Header(name: string, value: string)` is an ordered field. Preserve
+repeated pairs. The request constructor takes `method: string`,
+`target: string`, `headers: owned<Header[]>` and
+`body: owned<AsyncSequence<uint8[]> | null>`. The private entry
+`request(connection: Connection, request: owned<Request>): Task<Response>`
+returns as soon as the final head arrives. A response supplies
+`status: uint32`, `reason: string`, `headers: Header[]` and a movable
+`body` with `read(): Task<uint8[] | null>`, `abort(): void` and
+`trailers(): Header[]` after the end.
+
+Body writing can still be in progress while the head or response body
+is read. The exchange owns that task and the input sequence. An early
+reply or a closed server stops the unfinished write and releases its
+source. Stopping that write introduces no independent failure. A write
+failure that prevents receiving a response still fails the exchange.
+
+Informational answers such as 100 and 103 precede the final response.
+The head reader supplies each one to the service before advancing.
+Node emits `continue` for 100 and `information` for each informational
+head other than 101. Fetch ignores them. The 101 upgrade hands the
+connection and already received bytes to the new protocol. Fetch owns
+redirects and abort delivery. WebSocket owns its frames.
+
+Only a completely read body with both peers allowing reuse and no
+unconsumed bytes is eligible to return to a pool. Otherwise close the
+connection. The Agent or fetch service owns any pool. A server uses
+the same [framing rules](http.md) as the client. HTTP/2 and raw DNS
+belong to node-mojo alone.
 
 ## Loop and lifetime
 
