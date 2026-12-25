@@ -2,8 +2,8 @@
 
 ## Provider and context
 
-`openssl.mojo` opens `libcrypto.so.3` and `libssl.so.3` locally on first
-use of the corresponding operation. Tested with OpenSSL 3.5.5.
+On first TLS use `openssl.mojo` makes sure `libcrypto.so.3` is
+[initialized](design.md) before opening `libssl.so.3` locally. Tested with OpenSSL 3.5.5.
 Linux only uses RTLD_NOW and RTLD_NODELETE to keep the matching symbols
 available until shutdown. Report the exact missing library or symbol.
 A digest needs only libcrypto. Plain sockets need neither. No native

@@ -185,8 +185,15 @@ facility's name in any library or symbol error. No loader decision
 changes the API of a service which does not need it.
 
 `OpenSSL` starts with two empty slots. Its `crypto()` and `tls()` methods
-lend their respective handles, opening each on its first use under the
-[provider rules](tls.md). Each owner keeps the borrowed handle alive for
+lend their respective handles under the [provider rules](tls.md).
+The first request for either library opens libcrypto. Call
+[`OPENSSL_init_crypto`](https://docs.openssl.org/3.0/man3/OPENSSL_init_crypto/)
+with `OPENSSL_INIT_NO_ATEXIT` before exposing the handle or opening libssl.
+A worker may be active when the program returns. No process exit handler
+may release OpenSSL globals while the worker uses them. Leave those
+globals to process exit. An embedding application that initializes OpenSSL
+first must arrange this lifetime itself. A crypto request alone leaves
+libssl unopened. Each owner keeps the borrowed handle alive for
 the whole operation, including final release. A worker opens its own
 handles. A TLS context or session can retain a resolved call using
 `symbol[F](library, name)` in `openssl.mojo`. F is the C ABI function
@@ -200,8 +207,11 @@ the same thread to take its first error code and empty the queue. TLS
 classifies its return with SSL_get_error first. Never include a native
 decryption error in the public failure.
 
-`test/native/test_openssl.mojo` checks independent lazy opens, version,
+`test/native/test_openssl.mojo` checks the lazy load order, version,
 reuse, symbol errors and the empty queue following an error.
+The installed shutdown client starts a derivation or key generation
+and returns with the task unawaited. Repeat each exit one hundred times
+and require status zero and no program output.
 
 - [Addresses and descriptors](socket.md)
 - [Secure connections](tls.md)

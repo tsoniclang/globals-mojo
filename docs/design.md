@@ -85,7 +85,7 @@ calling program code. Tsonic owns listener arguments and dispatch.
 | --- | --- |
 | `text/base64.mojo` | Base64 for Latin-1 text, JWK and Node buffers |
 | `crypto/` | OpenSSL 3 EVP operations, RAND_bytes and secret buffer disposal |
-| `network/openssl.mojo` | Independent lazy opens of OpenSSL 3 libcrypto and libssl, thread-local errors |
+| `network/openssl.mojo` | Lazy OpenSSL 3 initialization before crypto or TLS, thread-local errors |
 | `text/cstring.mojo` | Copies of terminated C strings and bounded byte buffers |
 | `network/errors.mojo` | Thread-local errno, `strerrorname_np` and `strerror` |
 | `console/pipe.mojo` | `pwritev2`, `RWF_NOSIGNAL`, signal masks and `sigtimedwait` |

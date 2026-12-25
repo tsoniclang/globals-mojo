@@ -3,6 +3,14 @@ from std.ffi import OwnedDLHandle
 
 
 def verify_optional_fields() raises:
+    var tls_owner = OpenSSL()
+    verify_tls_method(tls_owner.tls())
+    if not tls_owner._tls:
+        raise Error("tls() did not populate _tls")
+    if not tls_owner._crypto:
+        raise Error("tls() did not initialize _crypto")
+    verify_tls_method(tls_owner.tls())
+
     var crypto_owner = OpenSSL()
     if Bool(crypto_owner._crypto) or Bool(crypto_owner._tls):
         raise Error("fresh OpenSSL object has non-empty optional fields")
@@ -13,14 +21,6 @@ def verify_optional_fields() raises:
     if crypto_owner._tls:
         raise Error("crypto() populated _tls")
     verify_library_symbols(crypto_owner.crypto())
-
-    var tls_owner = OpenSSL()
-    verify_tls_method(tls_owner.tls())
-    if not tls_owner._tls:
-        raise Error("tls() did not populate _tls")
-    if tls_owner._crypto:
-        raise Error("tls() populated _crypto")
-    verify_tls_method(tls_owner.tls())
 
 
 def verify_library_symbols(library: OwnedDLHandle) raises:

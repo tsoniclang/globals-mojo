@@ -131,6 +131,19 @@ await Promise.all(Array.from({ length: 2 }, async () => {
     }
 }));
 if (names.includes("tls") && !failed.length) await checkPeers(folder, [launcher, ...prefix]);
+if (selected("shutdown")) {
+    const app = await installed(folder, "shutdown", [], "peer");
+    for (const mode of ["derive", "generate"]) {
+        for (let attempt = 1; attempt <= 100; attempt++) {
+            const result = await run(launcher, [...prefix, app, mode], {}, folder);
+            if (!result.ok || result.output || result.errors) {
+                throw new Error(`${mode} exit ${attempt} failed\n${result.output}${result.errors}`);
+            }
+        }
+        console.log(`100 clean exits after ${mode}`);
+    }
+    names.push("shutdown");
+}
 if (selected("framing")) {
     await installed(folder, "framing", ["headers", "framing"]);
     console.log("Installed HTTP framing checks passed");
