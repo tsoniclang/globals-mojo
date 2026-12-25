@@ -1,7 +1,7 @@
 from tsonic_runtime.loop import Loop, now
 from src.network.socket import socketOpen, socketClosed, socketClose
 from src.fetch.pool import Pool, fetchPool
-from src.network.pool import NativePool, takeIdle, saveIdle, idleSocket, clearIdle
+from src.network.pool import NativePool, takeIdle, saveIdle, idleSocket, clearIdle, makeRoom
 
 
 def check(found: Bool, message: String) raises:
@@ -24,8 +24,12 @@ def check_agents(mut loop: Loop) raises:
     check(not takeIdle(loop, NativePool(2, 2, 0, False, False), "k"), "Agent isolation")
     var taken = takeIdle(loop, pool, "k")
     check(taken and idleSocket(taken.value()) is first, "Agent FIFO")
+    makeRoom(loop, pool, 2)
+    check(socketClosed(second) and not socketClosed(first), "capacity includes active sockets")
+    var third = socketOpen(4, False)
+    saveIdle(loop, pool, "k", third, None)
     clearIdle(loop, pool)
-    check(socketClosed(second) and not socketClosed(first), "clear idle only")
+    check(socketClosed(third) and not socketClosed(first), "clear idle only")
     socketClose(loop, first)
 
 

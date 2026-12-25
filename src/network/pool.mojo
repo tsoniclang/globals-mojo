@@ -129,6 +129,12 @@ def clearIdle(mut loop: Loop, pool: NativePool):
     pool.state[].clear(loop)
 
 
+def makeRoom(mut loop: Loop, pool: NativePool, active: UInt32):
+    ref state = pool.state[]
+    while state.entries and len(state.entries) + Int(active) > state.limits.total:
+        state.remove(loop, 0)
+
+
 def idleSocket(pair: NativeIdle) -> NativeSocket:
     return pair.socket
 

@@ -7,6 +7,7 @@ export declare class NativePool implements ImplicitlyCopyable {
 }
 
 export declare function clearIdle(pool: NativePool): void;
+export declare function makeRoom(pool: NativePool, active: uint32): void;
 
 declare class NativeIdle implements ImplicitlyCopyable {
     private constructor();
