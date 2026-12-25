@@ -10,7 +10,9 @@ or requested by the consumer. No native parser or callback is needed.
 ## Start lines and fields
 
 Read a method token, request target and HTTP version for a request.
-Read the version, three-digit status and reason for a response. Require
+Read the version, three-digit status and reason for a response.
+Accept a status line ending immediately after its three digits with
+an empty reason. Node 26.13.1 accepts `HTTP/1.1 200` that way. Require
 CRLF on every framing line, including an empty line. A CR at the split
 between reads waits for its LF. Reject bare LF, NUL, forbidden controls,
 invalid field names, whitespace before the colon and folded continuations.
@@ -37,13 +39,18 @@ cursor and scan a split line once. Deliver each head before reading
 body framing. A completed head changes the state to fixed length, unbounded
 response, chunk size or complete. A chunk uses separate states for
 size, payload, payload terminator and trailers. Transfer a complete
-buffer directly for a body chunk. Copy only a requested subrange.
+buffer directly for a body chunk. Copy only a requested subrange
+with a spread of its slice so that the list reserves its full capacity.
 Keep a failed state terminal. Read-ahead and repeated fields move with
 the message. Validate the same field grammar before output.
 
 1. Reject Transfer-Encoding together with Content-Length. Reject duplicate,
    signed, empty, nondecimal or overflowing lengths and invalid transfer
-   coding order. A chunked coding is final and occurs once.
+   coding order. A chunked coding is final and occurs once. Reject
+   Transfer-Encoding on both requests and responses for HTTP/1.0.
+   [RFC 9112 section 6.1](https://www.rfc-editor.org/rfc/rfc9112#section-6.1)
+   requires faulty framing treatment even though Node 26.13.1 accepts
+   a chunked HTTP/1.0 response.
 2. Informational responses before the final response have no body.
    HEAD responses, 204 and 304 have no body. A successful CONNECT or
    accepted 101 leaves HTTP framing at the empty line. Hand over all
@@ -75,8 +82,13 @@ and delivery of informational responses.
 `write.ts` validates both start lines and the entire ordered set of
 fields before sending. For a streaming request without a declared
 length or coding it chooses chunked output. Preserve the length of an
-empty request. Transfer each data buffer to the connection. A chunk
-prefix and terminator do not require recopying its bytes. A continued
+empty request. Enable TCP_NODELAY for HTTP on TCP before the first
+head, as Node does. A complete chunk, including its size and both
+CRLFs, uses one buffer and one call to the connection to avoid
+separate writes and delayed acknowledgement stalls. Form that list
+by spreading the prefix and payload. The append reserves room for
+the final CRLF with the payload. For a fixed length, pass each data
+buffer directly to the connection. A continued
 upload uses the same connection without holding a guard across a wait.
 
 `http.ts` owns the task of writing the request and the list of
@@ -96,7 +108,11 @@ read aborts its exchange. Read the trailers after a complete body.
 An upgrading caller takes the connection and read-ahead exactly once.
 Only a complete response, complete upload and agreement on persistence
 make a connection eligible for reuse. A caller can retain a connection
-for its pool. The default exchange closes an ineligible connection.
+for its pool. Once the response is complete, close an ineligible
+connection immediately. Release the upload and submit a final TLS
+alert only when output remains intact. Never wait for the peer,
+including when the upload is unfinished or a write would block.
+Transport errors at this point cannot invalidate the completed body.
 Dropping an unread body aborts the exchange and releases its producer.
 Report any failure during automatic release through the same private
 `subscriptions/report` operation used by a dropped stream reader. An
@@ -112,9 +128,9 @@ bytes in the same segment. Repeat for malformed lengths, duplicate
 framing, bare LF, whitespace before a colon, folding, bad chunks and
 premature EOF. Verify no subsequent message is delivered after a failure.
 
-
 Test the installed exchange against loopback servers. An early 200
 echoes 1 MiB. A 413 with a short body ends promptly with a 100 MiB
 producer outstanding. A failed output following the head must leave
 the response body readable. Check cancellation, close and the release
-of the owned producer on all paths.
+of the owned producer on all paths. With the peer silent and open
+after its response, deliver the last bytes and EOF in under 100 ms.

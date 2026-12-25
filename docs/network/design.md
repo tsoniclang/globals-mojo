@@ -78,8 +78,9 @@ connection and already received bytes to the new protocol. Fetch owns
 redirects and abort delivery. WebSocket owns its frames.
 
 Only a completely read body with both peers allowing reuse and no
-unconsumed bytes is eligible to return to a pool. Otherwise close the
-connection. The Agent or fetch service owns any pool. A server uses
+unconsumed bytes is eligible to return to a pool. Otherwise
+`finishResponse(): void` ends that connection without waiting.
+Use the [HTTP close rules](http.md#exchange) at this boundary. The Agent or fetch service owns any pool. A server uses
 the same [framing rules](http.md) as the client. HTTP/2 and raw DNS
 belong to node-mojo alone.
 

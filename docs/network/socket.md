@@ -83,14 +83,18 @@ before beginning the next attempt. Never retry a failed TLS handshake as
 a different address. Node’s public net implementation passes the chosen
 attempt limit here after validating its own option.
 
-When the last queued write completes, close has one limit of 2,000 ms.
+The explicit close operation and a server ending an answer protect
+completed writes. After the last queued write, allow 2,000 ms in total.
 Send and flush the TLS close alert if applicable, then half-close the
 descriptor with SHUT_WR. Read and discard through EOF to reduce the risk
 of a Linux reset when a request body is still arriving. Use the single
 reader queue. Re-arm readiness before each discard so even a continuously
 writing peer gives the loop a turn. At expiry release the outstanding wait
 and close the descriptor. The limit covers the whole sequence. It never
-restarts after a read. Abort closes immediately.
+restarts after a read. Abort closes immediately. An HTTP client
+which already received the complete response has nothing left to
+deliver to its peer. It uses immediate [response completion](http.md#exchange)
+without a half-close or drain.
 
 A reset or an already disconnected peer during the final half-close
 or discard ends that cleanup. It cannot invalidate a complete HTTP

@@ -128,6 +128,10 @@ and reports `ERR_TLS_HANDSHAKE_TIMEOUT`. HTTP header and request limits
 are separate. A failed handshake drains and sends any queued alert before closing.
 An alert write failure never hides the original handshake error.
 Abort cancels waits and releases ownership without awaiting the peer.
+An HTTP client finishing a complete response on a connection that
+cannot be reused submits close_notify while nonblocking writes make
+progress. It then closes the descriptor immediately. No peer reply
+or new writable registration is needed after this response.
 When HTTP retires output, discard further protocol output from reads.
 Sending anything after a partial record, including a KeyUpdate reply,
 would corrupt the stream. Do not send a shutdown alert on that path.
