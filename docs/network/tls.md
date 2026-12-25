@@ -117,7 +117,11 @@ configured refusal. Callback failures return through the C status.
 Bind two memory BIOs to SSL. Transfer each reference once. All socket
 traffic follows the [same descriptor path](socket.md) with MSG_NOSIGNAL.
 One driver owns the session and serializes handshake, input, writes
-and shutdown. The driver uses no outstanding loan while waiting.
+and shutdown. A `Shared<Secure>` holds its socket, native session,
+read and write order and input generation as one lifetime. Pending
+operations retain one handle. Output retirement also belongs to the
+connection outside the driver and therefore remains a separate
+shared signal. The driver uses no outstanding loan while waiting.
 
 1. Clear the thread's OpenSSL error queue before the next operation.
    Call SSL_get_error on the same thread immediately after a failed
