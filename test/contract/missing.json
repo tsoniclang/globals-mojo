@@ -239,12 +239,6 @@
         "PerformanceObserverInit: entryTypes: string[] | null", "PerformanceObserverInit: type: string | null", "class PerformanceObserver",
         "class PerformanceObserverEntryList", "class PerformanceObserverInit"
     ]],
-    ["text", [
-        "TextDecoder: constructor()", "TextDecoder: constructor(label: string)", "TextDecoder: constructor(label: string, options: TextDecoderOptions)",
-        "TextDecoder: decode(this: mut<TextDecoder>): string", "TextDecoder: decode(this: mut<TextDecoder>, input: Slice<uint8>): string", "TextDecoder: decode(this: mut<TextDecoder>, input: Slice<uint8>, options: TextDecodeOptions): string",
-        "TextDecoder: readonly encoding: string", "TextDecoder: readonly fatal: boolean", "TextDecoder: readonly ignoreBOM: boolean",
-        "class TextDecoder"
-    ]],
     ["websocket", [
         "WebSocket: bufferedAmount(): int64", "WebSocket: close(): void", "WebSocket: close(code: int32, reason: string): void",
         "WebSocket: constructor(url: string)", "WebSocket: constructor(url: string, protocols: Slice<string>)", "WebSocket: extensions(): string",

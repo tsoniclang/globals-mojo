@@ -6,7 +6,7 @@ export { Date } from "./date";
 export { structuredClone } from "./clone";
 export { btoa, atob } from "./base64";
 export { isFinite, isNaN, parseInt, parseFloat } from "./number";
-export { TextEncoder, TextEncodeIntoResult, TextDecoderOptions, TextDecodeOptions } from "./text";
+export { TextEncoder, TextEncodeIntoResult, TextDecoder, TextDecoderOptions, TextDecodeOptions } from "./text";
 export { performance, PerformanceEntry, PerformanceMarkOptions, PerformanceMeasureOptions } from "./performance";
 export { URL, URLSearchParams, URLSearchParamsEntry } from "./url";
 export { Timer, setTimeout, setInterval, setImmediate, clearTimeout, clearInterval, clearImmediate, queueMicrotask } from "./timers";

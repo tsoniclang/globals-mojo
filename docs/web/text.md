@@ -4,7 +4,7 @@ All of it is written in the language; there is no native file. A string of Mojo 
 
 | File | Content |
 | --- | --- |
-| `text.ts` | `TextEncoder`, `TextEncodeIntoResult`, `TextDecoderOptions`, `TextDecodeOptions` |
+| `text.ts` | `TextEncoder`, `TextEncodeIntoResult`, `TextDecoder`, `TextDecoderOptions`, `TextDecodeOptions` |
 | `text/label.ts` | `encodingOf(label)`: `utf-8`, `utf-16le`, `utf-16be` or `windows-1252` for the labels of the Encoding standard; another label is an error `ERR_INVALID_ARG_VALUE` |
 | `text/utf8.ts`, `text/utf16.ts` | decoders that keep an unfinished character between two pieces; wrong input gives U+FFFD, or an error `ERR_ENCODING_INVALID` with `fatal` |
 | `text/singlebyte.ts` | windows-1252 |
@@ -30,3 +30,9 @@ export class TextDecoder {
 ```
 
 The object holds the state of the decoder of its encoding and whether a byte order mark has been seen. `decode` with `stream` keeps the state; without it, it ends the text and starts again.
+
+Only the selected decoder keeps partial bytes. The first scalar of a
+text decides whether there is a byte order mark. An empty piece or the
+first half of that mark leaves the decision open. An end of input or
+fatal decoding error resets both the pending bytes and that decision.
+The same decoder is then ready for a new text.

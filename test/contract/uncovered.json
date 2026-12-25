@@ -255,13 +255,6 @@
     ["streams.ts", [
         "ReadableStream: constructor(source: owned<AsyncSequence<uint8[]>>, lifetime: owned<StreamLifetime>)"
     ]],
-    ["text.ts", [
-        "TextDecodeOptions: constructor()", "TextDecodeOptions: stream: boolean | null", "TextDecoder: constructor()",
-        "TextDecoder: constructor(label: string)", "TextDecoder: constructor(label: string, options: TextDecoderOptions)", "TextDecoder: decode(this: mut<TextDecoder>): string",
-        "TextDecoder: decode(this: mut<TextDecoder>, input: Slice<uint8>): string", "TextDecoder: decode(this: mut<TextDecoder>, input: Slice<uint8>, options: TextDecodeOptions): string", "TextDecoder: readonly encoding: string",
-        "TextDecoder: readonly fatal: boolean", "TextDecoder: readonly ignoreBOM: boolean", "TextDecoderOptions: fatal: boolean | null",
-        "TextEncoder: encode(text: string): uint8[]"
-    ]],
     ["websocket.ts", [
         "WebSocket: bufferedAmount(): int64", "WebSocket: close(): void", "WebSocket: close(code: int32, reason: string): void",
         "WebSocket: constructor(url: string)", "WebSocket: constructor(url: string, protocols: Slice<string>)", "WebSocket: extensions(): string",
