@@ -144,7 +144,7 @@ function stop(exchange: Exchange): boolean {
 }
 
 function finish(exchange: Exchange): void {
-    if (stop(exchange)) exchange.connection.finishResponse();
+    if (stop(exchange)) exchange.connection.finishNow();
 }
 
 async function read(exchange: owned<Exchange>): Task<uint8[] | null> {
