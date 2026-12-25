@@ -104,6 +104,11 @@ that exceeds its idle limit. Zero lifetime disables expiry. Otherwise
 use one loop timer for the oldest deadline in the store. Shutdown clears
 the remaining entries. Clearing a live pool does not invalidate its
 configuration. Keep active connections and queues out of this store.
+An agent reserving a new connection under a total socket limit first
+tries checkout for its key. If it must create a transport, `makeRoom`
+leaves space for its active and reserved slots, expiring the oldest
+idle pairs first. This avoids both exceeding the limit and blocking a
+different host forever behind an idle socket.
 The native test `test/native/test_pool.mojo` checks both policies, key
 isolation, both limits, expiry, explicit clear and loop shutdown.
 
