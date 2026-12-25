@@ -1,12 +1,12 @@
 # The error of a call of the system, and texts for and from the C library.
-from std.ffi import external_call
+from std.ffi import ErrNo, external_call, get_errno, set_errno
 
 def errno() -> Int32:
-    return external_call["__errno_location", Pointer[Int32, MutUnsafeAnyOrigin]]()[]
+    return Int32(get_errno().value)
 
 
 def clear_errno():
-    external_call["__errno_location", Pointer[Int32, MutUnsafeAnyOrigin]]()[] = 0
+    set_errno(ErrNo(0))
 
 
 def c_string(buffer: Span[UInt8, _]) -> String:
