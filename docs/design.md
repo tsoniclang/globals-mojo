@@ -159,6 +159,13 @@ nonempty part as a block. The output owns its storage. This is the
 common operation for Fetch bodies, multipart forms and Node buffers.
 It keeps no loan and calls no program code.
 
+The root `recipe.yaml` declares the native packages and their version
+ranges for the conda package. It reads the package name, version, files
+and license from `package.json`. The installed library consists of the
+source tree, native files and `tsonic.json` under
+`share/tsonic/globals-mojo`. The release check in `tsonic-mojo` installs
+both providers with pixi and compiles one program that uses both.
+
 ## 6. Tests
 
 `test/support/form.mjs` verifies the revision and the bytes of every shared file.
