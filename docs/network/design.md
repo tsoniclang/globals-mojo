@@ -18,7 +18,9 @@ Neither package uses the other at run time.
 | `selection.mojo` | ClientHello suspension, chosen context and ALPN callbacks |
 | `tls.ts`, `tls.mojo`, `tls.rules.json` | TLS settings, handshake, records and shutdown |
 | `openssl.mojo` | Versioned OpenSSL access shared with crypto |
-| `http.ts` | Request, response, body stream, upgrade and keep-alive |
+| `http.ts` | Request and response ordering, informational heads and the upload task |
+| `body.ts` | Consumption, trailers, upgrade and eligibility for keep-alive |
+| `write.ts` | Outgoing HTTP/1 head and body framing |
 | `headers.ts` | Request and response lines, headers and trailers |
 | `framing.ts` | Content length, chunks and end of body |
 | `__init__.mojo` | Native package boundary |
@@ -124,8 +126,10 @@ loans, flush any pending output in order and acquire ciphertext only when
 needed. Recheck the input generation after waiting for another reader.
 One delivered record can wake more than one pending operation. No read
 holds the output direction while it awaits the peer. An interrupted
-partial write invalidates the transport. The owning service must not
-send a later message on that connection.
+partial write invalidates the output direction. An ordinary write
+failure aborts the connection. An HTTP upload failure retires output
+first and lets the exchange decide whether input may continue. A
+retired output is terminal, including for TLS protocol writes.
 
 ## Platform boundary
 
@@ -182,4 +186,6 @@ same socket delay as the implementation.
 The same executable serves and connects. All runs have time and output
 limits. The Tsonic
 client `test/network/framing.ts` checks every byte boundary of HTTP/1
-messages without relying on segmentation by the kernel.
+messages without relying on segmentation by the kernel. The installed
+`test/network/exchange.ts` with its companion module for the arguments
+runs against the local servers of `test/network/exchange.mjs`.

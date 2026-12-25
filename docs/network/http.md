@@ -70,6 +70,35 @@ the response ends. An unfinished or failed upload then prevents reuse.
 [HTTP clients](design.md#http-clients) defines the handoff, pool ownership
 and delivery of informational responses.
 
+## Exchange
+
+`write.ts` validates both start lines and the entire ordered set of
+fields before sending. For a streaming request without a declared
+length or coding it chooses chunked output. Preserve the length of an
+empty request. Transfer each data buffer to the connection. A chunk
+prefix and terminator do not require recopying its bytes. A continued
+upload uses the same connection without holding a guard across a wait.
+
+`http.ts` owns the task of writing the request and the list of
+informational heads. Deliver provisional heads to the service as they
+arrive before asking for more bytes. The default entry ignores them.
+The producer and reader share one small record for the final-head
+decision and the outcome of the upload. The writer does not own the
+response or its own task. A producer failure before the final head
+wakes the blocked reader by aborting the transport. Preserve the
+producer’s original failure.
+
+`body.ts` owns the decoder, the remaining producer task and the
+connection until completion, abort or transfer. Move the producer out
+of the state before releasing it. Never release application code while
+holding a guard. Only one body read may be outstanding. A cancelled
+read aborts its exchange. Read the trailers after a complete body.
+An upgrading caller takes the connection and read-ahead exactly once.
+Only a complete response, complete upload and agreement on persistence
+make a connection eligible for reuse. A caller can retain a connection
+for its pool. The default exchange closes an ineligible connection.
+Dropping an unread body aborts the exchange and releases its producer.
+
 ## Tests
 
 For each fixture split the message at every byte offset, including zero
