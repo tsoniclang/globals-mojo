@@ -54,6 +54,7 @@ const zones = ["Asia/Kolkata", "America/New_York", "Europe/Paris", "Europe/Dubli
 const programs = {
     number: [{ args: numbers, expected: "" }],
     pipe: [{ expected: "" }],
+    openssl: [{ expected: "" }],
     console: [{ expected: recorded("console/lines.out"), errors: "error: hidden\n" }],
     math: [{ expected: "" }],
     date: [{ expected: "after 2026: True\nadvances: True\n" }],

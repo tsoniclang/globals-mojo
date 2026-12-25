@@ -97,6 +97,20 @@ Every system error retains its structured code. Keep the optional
 facility's name in any library or symbol error. No loader decision
 changes the API of a service which does not need it.
 
+`OpenSSL` starts with two empty slots. Its `crypto()` and `tls()` methods
+lend their respective handles, opening each on its first use under the
+[provider rules](tls.md). Each owner keeps the borrowed handle alive for
+the whole operation, including final release. A worker opens its own
+handles. The two providers use this same module and the same thread
+error discipline. Resolve operations first. Call `clear_errors(crypto)`
+before starting an operation. On failure call `take_error(crypto)` on
+the same thread to take its first error code and empty the queue. TLS
+classifies its return with SSL_get_error first. Never include a native
+decryption error in the public failure.
+
+`test/native/test_openssl.mojo` checks independent lazy opens, version,
+reuse, symbol errors and the empty queue following an error.
+
 - [Addresses and descriptors](socket.md)
 - [Secure connections](tls.md)
 - [HTTP/1](http.md)
