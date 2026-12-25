@@ -9,6 +9,7 @@ export declare class NativePacket implements ImplicitlyCopyable {
 }
 
 export declare function socketOpen(family: int32, datagram: boolean): NativeSocket;
+export declare function socketIdle(sock: NativeSocket): boolean;
 export declare function socketClosed(sock: NativeSocket): boolean;
 export declare function socketClose(sock: NativeSocket): void;
 export declare function socketBind(sock: NativeSocket, address: NativeAddress): void;

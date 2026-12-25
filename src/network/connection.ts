@@ -1,6 +1,6 @@
 import { NativeAddress, addressFamily, lookup } from "./address";
-import { NativeSocket, connectTo, socketOpen, socketClose, socketEnd, discard, readFrom, writeTo } from "./socket";
-import { Secure, TlsOptions, NativeSession, establish, readSecure, writeSecure, closeSecure, notify } from "./tls";
+import { NativeSocket, connectTo, socketOpen, socketIdle, socketClose, socketEnd, discard, readFrom, writeTo } from "./socket";
+import { Secure, TlsOptions, NativeSession, startSecure, establish, tlsIdle, readSecure, writeSecure, closeSecure, notify } from "./tls";
 import { Waiters } from "../streams/wait";
 import { Turns, interruptible, within } from "./turns";
 
@@ -8,15 +8,27 @@ export const defaultAttemptLimit: uint32 = 500;
 const handshakeLimit: uint32 = 120_000;
 const closeLimit: uint32 = 2_000;
 
+export class Idle {
+    readonly socket: NativeSocket;
+    readonly session: NativeSession | null;
+
+    constructor(socket: NativeSocket, session: NativeSession | null) {
+        this.socket = socket;
+        this.session = session;
+    }
+}
+
 class Link {
     socket: NativeSocket | null;
     secure: Secure | null;
+    received: uint64;
     opening: boolean;
     ready: boolean;
 
     constructor() {
         this.socket = null;
         this.secure = null;
+        this.received = 0;
         this.opening = false;
         this.ready = false;
     }
@@ -68,6 +80,11 @@ class Channel implements Copyable {
         return guard.value.ready;
     }
 
+    received(count: uint32): void {
+        using guard = this.state.value.lock();
+        guard.value.received += uint64(count);
+    }
+
     transport(): NativeSocket {
         this.check();
         using guard = this.state.value.lock();
@@ -81,18 +98,28 @@ class Channel implements Copyable {
         return copy(guard.value.secure);
     }
 
-    abort(): void {
+    idle(): boolean {
+        if (this.closed.value.load() || this.retired.value.load() || !this.connected()) return false;
+        if (!this.reader.idle() || !this.writer.idle()) return false;
+        const secure = this.tls();
+        return (secure === null || tlsIdle(secure.session)) && socketIdle(this.transport());
+    }
+
+    release(closeSocket: boolean): void {
         if (this.closed.value.load()) return;
         this.closed.value.store(true);
         {
             using guard = this.state.value.lock();
             const socket = guard.value.socket;
-            if (socket !== null) socketClose(socket);
+            if (closeSocket && socket !== null) socketClose(socket);
+            guard.value.ready = false;
             guard.value.secure = null;
             guard.value.socket = null;
         }
         this.changed.wake();
     }
+
+    abort(): void { this.release(true); }
 }
 
 async function negotiate(
@@ -102,7 +129,7 @@ async function negotiate(
         channel.ready(null);
         return;
     }
-    const secure = new Secure(socket, options, channel.retired);
+    const secure = startSecure(socket, options, channel.retired);
     const handshake = establish(copy(secure), copy(options), copy(channel.changed), copy(channel.closed));
     if (server) {
         if (!await within(move(handshake), handshakeLimit)) {
@@ -181,8 +208,9 @@ async function read(channel: owned<Channel>, count: uint32): Task<uint8[] | null
         if (wait !== null) await move(wait);
         const socket = channel.transport();
         const secure = channel.tls();
-        if (secure === null) return await readFrom(socket, count);
-        return await readSecure(move(secure), count);
+        const data = secure === null ? await readFrom(socket, count) : await readSecure(move(secure), count);
+        if (data !== null) channel.received(data.count);
+        return move(data);
     } finally {
         channel.reader.leave(ticket);
     }
@@ -255,6 +283,32 @@ export class Connection implements Copyable {
 
     accept(socket: NativeSocket, tls: TlsOptions | null): Task<void> {
         return accept(copy(this.channel), socket, copy(tls));
+    }
+
+    bytesRead(): uint64 {
+        using guard = this.channel.state.value.lock();
+        return guard.value.received;
+    }
+
+    idle(): boolean { return this.channel.idle(); }
+
+    detach(): Idle | null {
+        if (!this.idle()) {
+            this.abort();
+            return null;
+        }
+        const pair = new Idle(this.socket(), this.session());
+        this.channel.release(false);
+        return move(pair);
+    }
+
+    static restore(idle: owned<Idle>): Connection {
+        const result = new Connection();
+        result.channel.start();
+        result.channel.attach(idle.socket);
+        const session = idle.session;
+        result.channel.ready(session === null ? null : new Secure(idle.socket, session, result.channel.retired));
+        return move(result);
     }
 
     socket(): NativeSocket { return this.channel.transport(); }

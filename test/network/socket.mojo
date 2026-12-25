@@ -2,7 +2,7 @@ from std.ffi import external_call
 from src.network.socket import (
     NativeSocket, socketOpen, socketClosed, socketClose, socketBind, socketName, socketListen,
     socketAccept, socketStart, socketConnected, socketReadable, socketWritable, socketRead,
-    socketWrite, socketEnd, socketKeepAlive, socketNoDelay, socketReuse, socketOnlyV6, socketReset,
+    socketWrite, socketIdle, socketEnd, socketKeepAlive, socketNoDelay, socketReuse, socketOnlyV6, socketReset,
     socketTTL, socketFlag, socketMembership, socketDisconnect, socketReceive, socketSend,
     packetAddress, packetData
 )
@@ -89,7 +89,7 @@ def tcp(mut loop: Loop, address: NativeAddress) raises:
     if addressFamily(address) != 0:
         socketKeepAlive(client, True, 1200)
         socketNoDelay(peer, True)
-    check(not socketRead(peer, 1), "would block")
+    check(socketIdle(peer) and not socketRead(peer, 1), "would block")
     var pending = socketReadable(loop, peer)
     var bytes = Array[UInt8, 4](fill=37)
     try:
@@ -98,17 +98,20 @@ def tcp(mut loop: Loop, address: NativeAddress) raises:
         pending^.close(loop)
         raise error^
     finish(loop, pending^)
+    check(not socketIdle(peer), "peek sees data")
     var got = socketRead(peer, 8)
     check(got and len(got.value()) == 3 and got.value()[0] == 37, "transfer")
     socketEnd(client)
     var ending = socketReadable(loop, peer)
     finish(loop, ending^)
+    check(not socketIdle(peer), "peek sees EOF")
     check(len(socketRead(peer, 8).value()) == 0, "half close")
     check(socketWrite(peer, Span(bytes), 0) == 4, "opposite direction")
     var reply = socketReadable(loop, client)
     finish(loop, reply^)
     check(len(socketRead(client, 8).value()) == 4, "reply")
     socketClose(loop, peer)
+    check(not socketIdle(peer), "closed socket")
     socketClose(loop, client)
 
 

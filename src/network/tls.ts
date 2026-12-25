@@ -25,6 +25,7 @@ declare function tlsWrite(session: NativeSession, data: Slice<uint8>, offset: ui
 declare function tlsTake(session: NativeSession): uint8[];
 declare function tlsFeed(session: NativeSession, bytes: Slice<uint8>): void;
 declare function tlsShutdown(session: NativeSession): boolean;
+export declare function tlsIdle(session: NativeSession): boolean;
 export declare function tlsAuthorized(session: NativeSession): boolean;
 export declare function tlsAuthorizationError(session: NativeSession): string;
 export declare function tlsAlpn(session: NativeSession): string;
@@ -37,17 +38,20 @@ export class Secure implements Copyable {
     readonly retired: Shared<Atomic<boolean>>;
     readonly generation: Shared<Atomic<uint64>>;
 
-    constructor(socket: NativeSocket, options: TlsOptions, retired: Shared<Atomic<boolean>>) {
+    constructor(socket: NativeSocket, session: NativeSession, retired: Shared<Atomic<boolean>>) {
         this.retired = copy(retired);
         this.socket = socket;
-        this.session = tlsSession(options.context, options.selector !== null);
-        if (!options.identity.isEmpty) {
-            tlsName(this.session, options.identity, literal(options.identity, 0) !== null, options.sni);
-        }
+        this.session = session;
         this.reading = new Turns();
         this.writing = new Turns();
         this.generation = new Shared<Atomic<uint64>>(new Atomic<uint64>(0));
     }
+}
+
+export function startSecure(socket: NativeSocket, options: TlsOptions, retired: Shared<Atomic<boolean>>): Secure {
+    const session = tlsSession(options.context, options.selector !== null);
+    if (!options.identity.isEmpty) tlsName(session, options.identity, literal(options.identity, 0) !== null, options.sni);
+    return new Secure(socket, session, retired);
 }
 
 async function flush(secure: owned<Secure>): Task<void> {

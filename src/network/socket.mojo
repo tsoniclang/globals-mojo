@@ -106,6 +106,21 @@ def socketClosed(sock: NativeSocket) -> Bool:
     return sock.state[].fd < 0
 
 
+def socketIdle(sock: NativeSocket) -> Bool:
+    var fd = sock.state[].fd
+    if fd < 0:
+        return False
+    var byte = UInt8(0)
+    while True:
+        # MSG_PEEK | MSG_DONTWAIT. Never consume a byte during a pool check.
+        var got = external_call["recv", Int](fd, Pointer(to=byte), Int(1), Int32(0x42))
+        if got >= 0:
+            return False
+        var saved = errno()
+        if saved != _EINTR:
+            return saved == _AGAIN
+
+
 def socketClose(mut loop: Loop, sock: NativeSocket):
     var fd = sock.state[].fd
     if fd < 0:

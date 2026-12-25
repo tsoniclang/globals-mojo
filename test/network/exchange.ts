@@ -99,10 +99,53 @@ async function upgraded(connection: owned<Connection>): Task<void> {
 }
 
 function settings(mode: string): TlsOptions | null {
-    if (mode !== "secure") return null;
+    if (mode !== "secure" && mode !== "pool") return null;
     const ctx = tlsContext(false, false, true, 0x303, 0x304);
     contextCertificates(ctx, fixture("ca.pem"), true);
     return new TlsOptions(ctx, "localhost", "localhost", null);
+}
+
+function get(): HttpRequest {
+    return new HttpRequest("GET", "/", [new Header("Host", "localhost")], null);
+}
+
+async function pool(first: owned<Connection>): Task<void> {
+    let current = move(first);
+    for (let i: uint32 = 0; i < 100; i += 1) {
+        if (current.bytesRead() !== 0) throw new Error("lease kept counters");
+        const answer = await request(current, get());
+        if (current.bytesRead() === 0 || answer.status !== 200) throw new Error("answer not counted");
+        const { body } = move(answer);
+        await total(move(body), 2);
+        const idle = current.detach();
+        if (idle === null || !current.closed()) throw new Error("connection refused at request " + `${i}`);
+        const next = Connection.restore(move(idle));
+        current.abort();
+        if (!next.idle()) throw new Error("stale transport");
+        current = move(next);
+    }
+    await current.close();
+}
+
+async function stale(connection: owned<Connection>, mode: string): Task<void> {
+    if (mode === "dirty" || mode === "closed") {
+        const response = await request(connection, get());
+        const { body } = move(response);
+        await total(move(body), 2);
+        await socketDelay(100);
+        if (connection.idle() || connection.detach() !== null || !connection.closed()) {
+            throw new Error("stale socket passed probe");
+        }
+        return;
+    }
+    try {
+        await request(connection, get());
+    } catch (error) {
+        if (!error.message.startsWith("HPE_")) throw move(error);
+        if (connection.bytesRead() !== (mode === "partial" ? uint64(3) : uint64(0))) throw new Error("partial head count");
+        return;
+    }
+    throw new Error("accepted missing or incomplete head");
 }
 
 export async function main(): Task<void> {
@@ -112,6 +155,14 @@ export async function main(): Task<void> {
     const released = new Shared<Atomic<boolean>>(new Atomic<boolean>(false));
     const count = new Shared<Atomic<uint32>>(new Atomic<uint32>(0));
     await connection.connect("127.0.0.1", uint16.parse(argument(2)) ?? 0, settings(mode));
+    if (mode === "pool") {
+        await pool(copy(connection));
+        return;
+    }
+    if (mode === "empty" || mode === "partial" || mode === "dirty" || mode === "closed") {
+        await stale(copy(connection), mode);
+        return;
+    }
     if (mode === "upgrade") {
         await upgraded(copy(connection));
         return;

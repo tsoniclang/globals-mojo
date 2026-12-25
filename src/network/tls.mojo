@@ -13,6 +13,8 @@ struct _Calls(Movable):
     var free: Release
     var handshake: _Call
     var shutdown: _Call
+    var shutdown_flags: _Call
+    var buffered: _Call
     var classify: _Error
     var read: _Transfer
     var write: _Transfer
@@ -28,6 +30,8 @@ struct _Calls(Movable):
         self.free = symbol[Release](ssl, "SSL_free")
         self.handshake = symbol[_Call](ssl, "SSL_do_handshake")
         self.shutdown = symbol[_Call](ssl, "SSL_shutdown")
+        self.shutdown_flags = symbol[_Call](ssl, "SSL_get_shutdown")
+        self.buffered = symbol[_Call](ssl, "SSL_has_pending")
         self.classify = symbol[_Error](ssl, "SSL_get_error")
         self.read = symbol[_Transfer](ssl, "SSL_read_ex")
         self.write = symbol[_Transfer](ssl, "SSL_write_ex")
@@ -400,6 +404,17 @@ def tlsShutdown(session: NativeSession) raises -> Bool:
     elif result < 0:
         state.classify(result)
     return result == 1
+
+
+def tlsIdle(session: NativeSession) -> Bool:
+    ref state = session.state[]
+    return (
+        state.finished and not state.failed
+        and not state.api.shutdown_flags(state.ssl)
+        and not state.api.buffered(state.ssl)
+        and not state.api.pending(state.input)
+        and not state.api.pending(state.output)
+    )
 
 
 def tlsAuthorized(session: NativeSession) -> Bool:

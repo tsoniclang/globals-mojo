@@ -4,7 +4,7 @@ from src.network.context import (
 )
 from src.network.tls import (
     NativeSession, tlsSession, tlsName, tlsStatus, tlsHandshake, tlsSelect, tlsTake, tlsFeed, tlsRead,
-    tlsWrite, tlsAlpn, tlsAuthorized, tlsAuthorizationError, tlsOfferedName, tlsOfferedProtocols,
+    tlsIdle, tlsWrite, tlsAlpn, tlsAuthorized, tlsAuthorizationError, tlsOfferedName, tlsOfferedProtocols,
     tlsShutdown, resume_from
 )
 
@@ -61,12 +61,17 @@ def roundtrip(version: Int32) raises:
     handshake(server, client, selected)
     check(tlsAuthorized(client), tlsAuthorizationError(client))
     check(tlsAlpn(client) == "h2" and tlsAlpn(server) == "h2", "negotiated ALPN")
-    var data = Array[UInt8, 3](fill=5)
-    check(tlsWrite(client, Span(data), 0) == 3, "write")
+    var data = Array[UInt8, 4](fill=5)
+    check(tlsWrite(client, Span(data), 0) == 4, "write")
+    check(not tlsIdle(client), "pending TLS output")
     transfer(client, server)
+    check(not tlsIdle(server), "pending encrypted input")
+    check(len(tlsRead(server, 1).value()) == 1 and not tlsIdle(server), "pending plaintext")
     var got = tlsRead(server, 16)
     check(got and len(got.value()) == 3 and got.value()[1] == 5, "read")
+    check(tlsIdle(server), "empty session")
     check(not tlsShutdown(client), "waiting for peer")
+    check(not tlsIdle(client), "shutdown session")
     transfer(client, server)
     check(len(tlsRead(server, 16).value()) == 0, "end")
     check(tlsShutdown(server), "orderly end")

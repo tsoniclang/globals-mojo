@@ -28,6 +28,11 @@ export class Turns implements Copyable {
         this.queue = new Shared<Mutex<Queue>>(new Mutex<Queue>(new Queue()));
     }
 
+    idle(): boolean {
+        using guard = this.queue.value.lock();
+        return guard.value.items.count === 0;
+    }
+
     join(): uint64 {
         using guard = this.queue.value.lock();
         const id = guard.value.next;
