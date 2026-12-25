@@ -23,14 +23,47 @@ by live entries. The backend creates the state on first use. All operations
 use the program thread, as they share the console of that program.
 No call invokes the program or keeps a loan. Each call that can write,
 including warnings, can raise the system error. `nativeGroupEnd` only
-decreases a positive depth and cannot fail. The monotonic clock takes a
+decreases a positive depth. `nativeGroupEmpty` and
+`nativeGroupCollapsedEmpty` only increase the depth. None of these
+operations writes or has a failure channel. The monotonic clock takes a
 valid Linux clock id and writes to a local timespec.
 
-`src/pipe.mojo` owns the Linux write guard in this package. node-mojo takes
-its exact source. A regular file cannot raise SIGPIPE and bypasses the guard.
-Write UTF-8 directly from the text. Do not close the process descriptors.
-A closed reader gives `EPIPE`. A pipe write temporarily blocks SIGPIPE
-on the writing thread, preserves any pending signal, consumes a fresh
-signal on EPIPE and restores the saved mask on every exit. Process-wide
-signal dispositions stay unchanged. Check both channels, groups, timers,
-empty input, assertions and a closed reader.
+## Output
+
+`src/pipe.mojo` owns the Linux write operation, also copied by node-mojo.
+Every non-socket write uses `pwritev2` with offset −1 and `RWF_NOSIGNAL`
+(0x100). This preserves the descriptor cursor behavior of `write` and
+suppresses SIGPIPE on a closed reader. Use the same operation for regular
+files and pipes without checking descriptor kind. A socket uses
+`MSG_NOSIGNAL`. Write directly from borrowed UTF-8 or byte spans.
+Continue at the first unwritten byte on a short result and retry EINTR.
+Keep the original descriptor open.
+
+EOPNOTSUPP writes nothing. Only on this result use a guarded write for
+that attempt. Never cache support. Save the calling thread's signal mask,
+block SIGPIPE and check if it was already pending. Save errno immediately
+after writing. On EPIPE with no earlier pending signal, consume a fresh
+SIGPIPE by `sigtimedwait` with zero timeout, retrying EINTR. A disposition
+that ignores SIGPIPE need not leave a signal. Restore the original mask
+on every exit and preserve any previously pending signal. Never change a
+process signal disposition. If protection cannot be established, do
+not write.
+
+Test each path against a closed reader. Test the guard with SIGPIPE
+already blocked and with it already pending. Check a successful write to
+each destination and both console channels, groups, timers and assertions.
+
+### Cost
+
+A Linux x86-64 control writes one 23-byte line at a time. Medians in
+nanoseconds per write over nine alternating batches of 50,000 lines
+show the cost of applying the fallback on every call. A draining child
+consumes the pipe. The file is a local regular file.
+
+| Destination | write | masked write |
+| --- | ---: | ---: |
+| Pipe | 510 | 1,796 |
+| File | 790 | 1,782 |
+
+Measure `console.log` through both destinations with and without protection
+to include the cost of producing and delivering each line.
