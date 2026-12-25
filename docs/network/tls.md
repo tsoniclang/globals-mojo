@@ -23,6 +23,13 @@ on the session's X509 verification parameters with
 X509_VERIFY_PARAM_set1_host for DNS or X509_VERIFY_PARAM_set1_ip_asc
 for a numeric address. Do not send SNI for an address.
 Use TLS 1.2 or 1.3 with compression and renegotiation disabled.
+For a caller which permits older version bounds, intersect its range
+with these versions in `context.mojo`. Keep an empty intersection as
+an unusable policy. This permits a credential to be prepared and checked
+before any connection is attempted. Reject that policy before allocating
+a session or installing a selection, with
+`ERR_TLS_INVALID_PROTOCOL_VERSION`. No handshake may extend the given
+upper bound. Test both entry points and a range spanning TLS 1.2.
 [Verification](https://docs.openssl.org/3.5/man3/SSL_CTX_set_verify/)
 is mandatory by default. With `rejectUnauthorized` false keep the
 verification result and reason on the session even if the handshake
@@ -58,6 +65,9 @@ release operation first. Release partial acquisitions on all failures.
 Supply credentials from owned text or bytes in memory. Do not write
 them to intermediate files or prompt on the terminal. A private
 context receives its final settings before the first session.
+Configuration failures include the reason reported by OpenSSL when one
+is available. In particular, truncated PKCS#12 input has a separate
+decoding failure from an invalid passphrase.
 
 A target exposing ticket keys uses OpenSSL's own operations. Query the
 required size from SSL_CTX_ctrl and pass that exact number of opaque bytes
