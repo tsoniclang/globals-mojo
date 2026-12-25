@@ -1,7 +1,7 @@
 // Owns the changes of a parsed URL, as the setters of the URL Standard make them.
 import { cleaned, portColon, portNumber, schemeLength, schemeText } from "./authority";
 import { parseHost } from "./host";
-import { encodeText, userinfoSet } from "./percent";
+import { encodeText, querySet, specialQuerySet, userinfoSet } from "./percent";
 import { parseFragment, parsePath } from "./path";
 import { defaultPort, includesCredentials, isSpecial, UrlRecord } from "./record";
 
@@ -114,4 +114,14 @@ export function setHash(url: mut<UrlRecord>, value: string): void {
     const input = cleaned(value, false);
     const start: uint32 = input.count > 0 && input[0] === "#".code ? 1 : 0;
     parseFragment(url, input, start);
+}
+
+export function setSearch(url: mut<UrlRecord>, value: string): void {
+    if (value.isEmpty) {
+        url.query = null;
+        return;
+    }
+    const start = value.start.after("?") ?? value.start;
+    const text = value.slice(start).split("\t").join("").split("\r").join("").split("\n").join("");
+    url.query = encodeText(text, isSpecial(url.scheme) ? specialQuerySet : querySet);
 }

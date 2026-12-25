@@ -3,8 +3,15 @@ import { endsInNumber, parseIpv4 } from "./ipv4";
 import { parseIpv6 } from "./ipv6";
 import { controlSet, decodeText, encodeText } from "./percent";
 
-// The ASCII form of a domain by UTS 46, or null. Only for names outside of ASCII or with a part in punycode.
+// The ASCII form of a domain by UTS 46, or null. Only for names outside ASCII.
 declare function nativeDomainToAscii(domain: string): string | null;
+declare function nativeDomainToUnicode(domain: string): string | null;
+
+// The caller passes the ASCII hostname after parsing it.
+export function unicodeHost(domain: string): string {
+    if (!domain.startsWith("xn--") && !domain.contains(".xn--")) return domain;
+    return nativeDomainToUnicode(domain) ?? domain;
+}
 
 function isForbiddenHost(c: uint32): boolean {
     return c === 0 || c === 9 || c === 10 || c === 13 || c === 0x20 || c === "#".code || c === "/".code
@@ -18,12 +25,12 @@ function isForbiddenDomain(c: uint32): boolean {
 
 function isPlainDomain(domain: string): boolean {
     for (const c of domain) if (c > 0x7F) return false;
-    for (const label of domain.lower().split(".")) if (label.startsWith("xn--")) return false;
     return true;
 }
 
 function toAscii(domain: string): string | null {
     if (isPlainDomain(domain)) return domain.lower();
+    if (domain.contains("\x00")) return null;
     return nativeDomainToAscii(domain);
 }
 

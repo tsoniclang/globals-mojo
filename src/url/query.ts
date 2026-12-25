@@ -1,13 +1,13 @@
 // Owns application/x-www-form-urlencoded, the form of a query with names and values.
 import { addEncoded, decodeText, formSet, textOfBytes } from "./percent";
 
-export class URLSearchParamsEntry {
+export class URLSearchParamsEntry implements ImplicitlyCopyable {
     readonly name: string;
     readonly value: string;
 
-    constructor(name: owned<string>, value: owned<string>) {
-        this.name = move(name);
-        this.value = move(value);
+    constructor(name: string, value: string) {
+        this.name = name;
+        this.value = value;
     }
 }
 

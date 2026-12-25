@@ -1,7 +1,7 @@
 // Builds the modules that are written in the language with tsonic-js and compares their results with those of Node.
 //   node test/language.mjs
 // TSONIC_JS is the start file of tsonic-js. FORM_SOURCE is the folder of globals-js.
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { root, taken } from "../scripts/take-form.mjs";
@@ -10,7 +10,7 @@ import { groups } from "./language/groups.mjs";
 const compiler = resolve(process.env.TSONIC_JS ?? join(root, "..", "tsonic-js/dist/start.mjs"));
 const rule = count => ({ fails: true, reenters: false, thread: "program", requires: "nothing", inputs: Array(count).fill({}) });
 
-// The native files that the modules need on JavaScript. The names of the domains are not tested here.
+// The native files that the modules need on JavaScript. The URL parser uses the Node domain conversion.
 function natives(folder) {
     for (const name of ["console", "math", "date"]) {
         writeFileSync(join(folder, name + ".mjs"), taken(`src/${name}.mjs`));
@@ -21,8 +21,11 @@ function natives(folder) {
     }
     mkdirSync(join(folder, "intl"));
     writeFileSync(join(folder, "intl/shared.mjs"), taken("src/intl/shared.mjs"));
-    writeFileSync(join(folder, "url/host.mjs"), "export function nativeDomainToAscii(domain) { return domain; }\n");
-    writeFileSync(join(folder, "url/host.rules.json"), JSON.stringify({ nativeDomainToAscii: rule(1) }));
+    writeFileSync(join(folder, "url/host.mjs"), `import { domainToASCII, domainToUnicode } from "node:url";
+export function nativeDomainToAscii(domain) { return domainToASCII(domain) || null; }
+export function nativeDomainToUnicode(domain) { return domainToUnicode(domain) || null; }
+`);
+    writeFileSync(join(folder, "url/host.rules.json"), JSON.stringify({ nativeDomainToAscii: rule(1), nativeDomainToUnicode: rule(1) }));
 }
 
 function build(program) {
@@ -59,3 +62,16 @@ for (const { name, program, expected, inputs } of groups) {
     failures += wrong;
 }
 process.exitCode = failures === 0 ? 0 : 1;
+
+
+const reference = resolve(process.env.GLOBALS_JS ?? process.env.FORM_SOURCE ?? join(root, "../globals-js"));
+const env = { ...process.env, TSONIC_PROVIDER: root,
+    TSONIC_DRIVER: resolve(process.env.TSONIC_DRIVER ?? join(root, "../tsonic-mojo/test/support/client.mjs")) };
+for (const script of ["scope", "run"]) {
+    const result = spawnSync(process.execPath, [join(reference, "test", script + ".mjs"), ...process.argv.slice(2)],
+        { env, timeout: 3600000, maxBuffer: 16 * 1024 * 1024, encoding: "utf8" });
+    if (result.error) throw result.error;
+    process.stdout.write(result.stdout);
+    process.stderr.write(result.stderr);
+    if (result.status !== 0) process.exitCode = 1;
+}

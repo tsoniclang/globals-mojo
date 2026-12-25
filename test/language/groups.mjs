@@ -52,7 +52,7 @@ const urlSet = {
     program: program(
         `import { parseUrl } from "./url/parser";
 import { serialize } from "./url/record";
-import { setHash, setHost, setPassword, setPathname, setPort, setProtocol, setUsername } from "./url/setters";`,
+import { setHash, setHost, setPassword, setPathname, setPort, setProtocol, setSearch, setUsername } from "./url/setters";`,
         `function show(start: string, name: string, value: string): void {
     let record = parseUrl(start, null);
     if (record === null) return;
@@ -63,16 +63,16 @@ import { setHash, setHost, setPassword, setPathname, setPort, setProtocol, setUs
     if (name === "hostname") setHost(record, value, true);
     if (name === "port") setPort(record, value);
     if (name === "pathname") setPathname(record, value);
+    if (name === "search") setSearch(record, value);
     if (name === "hash") setHash(record, value);
     console.log(serialize(record, record.query));
-}`, changes.filter(change => change[1] !== "search"), change => `show(${change.map(literal).join(", ")})`),
+}`, changes, change => `show(${change.map(literal).join(", ")})`),
     expected: ([start, name, value]) => {
         const url = new URL(start);
         url[name] = value;
         return url.href;
     }
 };
-urlSet.inputs = changes.filter(change => change[1] !== "search");
 
 const queries = [
     "", "a=1", "?a=1&b=2", "a=1&a=2&&b", "=v", "a=b=c", "a+b=c+d", "%41=%e2%82%ac", "x=%zz&y=%", "é=😃",

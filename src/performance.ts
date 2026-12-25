@@ -9,15 +9,15 @@ declare function nativeStart(index: uint32): float64;
 declare function nativeDuration(index: uint32): float64;
 declare function nativeClear(entryType: string, name: string | null): void;
 
-export class PerformanceEntry {
+export class PerformanceEntry implements ImplicitlyCopyable {
     readonly name: string;
     readonly entryType: string;
     readonly startTime: float64;
     readonly duration: float64;
 
-    constructor(name: owned<string>, entryType: owned<string>, startTime: float64, duration: float64) {
-        this.name = move(name);
-        this.entryType = move(entryType);
+    constructor(name: string, entryType: string, startTime: float64, duration: float64) {
+        this.name = name;
+        this.entryType = entryType;
         this.startTime = startTime;
         this.duration = duration;
     }
@@ -67,9 +67,7 @@ function record(name: string, entryType: string, startTime: float64, duration: f
 }
 
 function measured(name: string, start: float64, end: float64): PerformanceEntry {
-    const duration = end - start;
-    if (!(duration >= 0.0)) throw invalidArgument("The duration of a measure cannot be negative");
-    return record(name, "measure", start, duration);
+    return record(name, "measure", start, end - start);
 }
 
 // The entries of the timeline that have this type and name; null stands for every one.
@@ -81,7 +79,14 @@ function entries(entryType: string | null, name: string | null): PerformanceEntr
         if (entryType !== null && entryType !== type) continue;
         const entryName = nativeName(i);
         if (name !== null && name !== entryName) continue;
-        out.add(new PerformanceEntry(entryName, type, nativeStart(i), nativeDuration(i)));
+        const entry = new PerformanceEntry(entryName, type, nativeStart(i), nativeDuration(i));
+        let at = out.count;
+        out.add(entry);
+        while (at > 0 && out[at - 1].startTime > entry.startTime) {
+            out[at] = out[at - 1];
+            at -= 1;
+        }
+        out[at] = entry;
     }
     return move(out);
 }
@@ -121,16 +126,25 @@ export class performance {
         const end = options.end;
         if (duration === null) return measured(name, start ?? 0.0, end ?? nativeNow());
         if (start !== null && end !== null) throw invalidArgument("A measure takes at most two of start, end and duration");
+        if (!(duration >= 0.0)) throw invalidArgument("The duration of a measure cannot be negative");
         if (end !== null) return measured(name, end - duration, end);
-        const begin = start ?? 0.0;
-        return measured(name, begin, begin + duration);
+        if (start === null) return measured(name, 0.0, nativeNow());
+        return measured(name, start, start + duration);
     }
 
-    static clearMarks(name: string | null): void {
+    static clearMarks(): void {
+        nativeClear("mark", null);
+    }
+
+    static clearMarks(name: string): void {
         nativeClear("mark", name);
     }
 
-    static clearMeasures(name: string | null): void {
+    static clearMeasures(): void {
+        nativeClear("measure", null);
+    }
+
+    static clearMeasures(name: string): void {
         nativeClear("measure", name);
     }
 

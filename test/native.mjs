@@ -4,7 +4,7 @@
 import { execFile } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { domainToASCII } from "node:url";
+import { domainToASCII, domainToUnicode } from "node:url";
 import { root, taken } from "../scripts/take-form.mjs";
 
 const mojo = process.env.TSONIC_MOJO ?? process.env.MOJO ?? "mojo";
@@ -30,8 +30,8 @@ function localTimes(zone) {
     }
 }
 
-// Node accepts the invalid punycode of the last name; UTS 46 and libidn2 refuse it.
-const domains = ["Bücher.example", "ＥＸＡＭＰＬＥ.com", "faß.de", "例え.テスト", "xn--bcher-kva.de", "xn--a.com"];
+const domains = ["Bücher.example", "ＥＸＡＭＰＬＥ.com", "faß.de", "例え.テスト", "xn--bcher-kva.de", "xn--a.ß.de",
+    "💡.com", "ς.gr", "ab--é.de", "-é-.de", "مثال1١", "a‌b.com", "é" + "z".repeat(130) + ".test"];
 const zones = ["Asia/Kolkata", "America/New_York", "Europe/Paris", "Europe/Dublin", "Pacific/Apia"];
 
 const programs = {
@@ -41,7 +41,7 @@ const programs = {
     date: [{ expected: "after 2026: True\nadvances: True\n" }],
     localtime: zones.map(zone => ({ zone, expected: localTimes(zone) })),
     performance: [{ expected: "now: True\norigin: True\nb mark 2.0 0.0\na measure 1.0 3.0\n1\nERR_OUT_OF_RANGE: no entry 7\n" }],
-    domain: [{ expected: domains.map(name => name === "xn--a.com" ? "null" : domainToASCII(name) || "null").join("\n") + "\n" }]
+    domain: [{ expected: domains.map(name => domainToASCII(name) ? domainToASCII(name) + " " + domainToUnicode(name) : "null").join("\n") + "\n" }]
 };
 
 function run(program, inputs, environment = {}) {

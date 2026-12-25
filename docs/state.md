@@ -5,31 +5,28 @@ operation has a confirmed platform exclusion.
 
 ## Available code and evidence
 
-The copied files in `form.json` cover a subset of console, math, Date and
-the URI helpers. The native probes exercise output, math, local time,
-domain conversion and performance. The Tsonic harness exercises URI and
-base64 operations, number parsing, text codecs and URL parsing with a
-JavaScript target. The harness needs the console, math and date native
-files from the `form.json` source commit. The current JavaScript console
-rules include calls absent from this subset, so those rules fail with IN10
-before a client runs. These checks do not verify the Mojo library links,
-native rules or the public surface through `globals.ts`.
+Phase A supplies console, Math, Number, non-locale Date operations, URL,
+URLSearchParams, URI and core operations. The package also supplies
+TextEncoder, byte and text helpers, and performance measurements. The
+checked scope covers 226 signatures and members of `js:globals`.
 
-## Outstanding checks and implementation
+The installed runner exercises the public entry point through the Mojo
+command. It builds 67 shared clients. Of these, 26 run and match their
+controls. The [pending list](../test/pending.json) names each of the
+other 41 clients and its exact unresolved operations. A failure for a
+different reason fails the run.
 
-- Phase A refreshes the copied files from the checked form. It makes
-  date/calendar and date/iso private, adds package initializers and pairs
-  the declaration in `url/host.ts` with `url/host.mojo` and its rules.
-  The current native URL files sit at the root.
-- The console implementation has only two output calls. The math bridge
-  takes two inputs for min, max and hypot and delegates pow directly to C.
-  The date bridge implements local conversions that the public module still
-  lacks. Phase A closes these gaps and implements the public URL classes,
-  including Node's treatment of domain labels.
-- Phase B includes TextDecoder and the remaining web APIs. The performance
-  timeline needs the Defaultable trait, chronological queries and the
-  common clear overloads. The compiler supports static overloads and
-  multiple constructors. Verify the public names directly.
-- The linked Mojo clients, comparison of both scopes and shared test suite
-  remain outstanding. The phase A harness must run clients using the
-  installed native package. Phase C checks every group.
+The native suite checks output, closed pipes, math, dates, local time,
+the performance timeline and both directions of ICU domain conversion.
+ICU 74 and 78 agree on the native cases. The portable suite compares
+the URL parser, setters, queries, codecs, number parsing, URI and base64
+operations with Node. Its JavaScript host files supply only the declared
+native operations. The installed cases check the real Mojo links too.
+
+## Remaining groups
+
+Phase B supplies the remaining text and performance operations,
+structured clone, timers, events, abort, crypto, streams, fetch and
+WebSocket. Intl and locale formatting follow the common clients and site
+generator. Until then, the zone label in the Date text is the system
+abbreviation as described in [Date](lld/date.md).

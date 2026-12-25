@@ -35,14 +35,16 @@ function order(c: uint32): uint64 {
 }
 
 function comesBefore(a: string, b: string): boolean {
-    let left: uint64[] = [];
-    let right: uint64[] = [];
-    for (const c of a) left.add(order(c));
-    for (const c of b) right.add(order(c));
-    for (let i: uint32 = 0; i < left.count && i < right.count; i += 1) {
-        if (left[i] !== right[i]) return left[i] < right[i];
+    let left = a.start;
+    let right = b.start;
+    while (left !== a.end && right !== b.end) {
+        const first = order(left.code ?? 0);
+        const second = order(right.code ?? 0);
+        if (first !== second) return first < second;
+        left = left.next() ?? a.end;
+        right = right.next() ?? b.end;
     }
-    return left.count < right.count;
+    return left === a.end && right !== b.end;
 }
 
 // By name, in the order of the units of UTF-16. Entries of one name keep their order.
