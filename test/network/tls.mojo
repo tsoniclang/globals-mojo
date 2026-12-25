@@ -1,0 +1,216 @@
+from src.network.context import (
+    NativeContext, tlsContext, contextSystem, contextCertificates, contextKey, contextAlpn,
+    setContextTickets, contextTickets, contextPfx, contextAlgorithms
+)
+from src.network.tls import (
+    NativeSession, tlsSession, tlsName, tlsStatus, tlsHandshake, tlsSelect, tlsTake, tlsFeed, tlsRead,
+    tlsWrite, tlsAlpn, tlsAuthorized, tlsAuthorizationError, tlsOfferedName, tlsOfferedProtocols,
+    tlsShutdown
+)
+
+
+def check(test: Bool, label: String) raises:
+    if not test:
+        raise Error(label)
+
+
+def context(server: Bool, version: Int32) raises -> NativeContext:
+    var cfg = tlsContext(server, False, True, version, version)
+    contextAlpn(cfg, [2, 104, 50])
+    with open("cert.pem", "r") as file:
+        contextCertificates(cfg, file.read(), not server)
+    if server:
+        with open("key.pem", "r") as file:
+            contextKey(cfg, file.read(), "")
+    return cfg
+
+
+def transfer(source: NativeSession, destination: NativeSession) raises:
+    var bytes = tlsTake(source)
+    if bytes:
+        tlsFeed(destination, Span(bytes))
+
+
+def handshake(server: NativeSession, client: NativeSession, chosen: NativeContext) raises:
+    var ready = False
+    var accepted = False
+    for _ in range(10):
+        if not ready:
+            ready = tlsHandshake(client)
+        transfer(client, server)
+        if not accepted:
+            accepted = tlsHandshake(server)
+            if tlsStatus(server) == 11:
+                check(tlsOfferedName(server) == "localhost", "SNI")
+                var offered = tlsOfferedProtocols(server)
+                check(len(offered) == 3, "ALPN offer")
+                tlsSelect(server, chosen, offered^, True)
+                accepted = tlsHandshake(server)
+        transfer(server, client)
+        if accepted and ready:
+            return
+    raise Error("handshake stalled")
+
+
+def roundtrip(version: Int32) raises:
+    var initial = tlsContext(True, True, True, 0x303, 0x304)
+    var selected = context(True, version)
+    var server = tlsSession(initial, True)
+    var client = tlsSession(context(False, version), False)
+    tlsName(client, "localhost", False, "localhost")
+    handshake(server, client, selected)
+    check(tlsAuthorized(client), tlsAuthorizationError(client))
+    check(tlsAlpn(client) == "h2" and tlsAlpn(server) == "h2", "negotiated ALPN")
+    var data = Array[UInt8, 3](fill=5)
+    check(tlsWrite(client, Span(data), 0) == 3, "write")
+    transfer(client, server)
+    var got = tlsRead(server, 16)
+    check(got and len(got.value()) == 3 and got.value()[1] == 5, "read")
+    check(not tlsShutdown(client), "waiting for peer")
+    transfer(client, server)
+    check(len(tlsRead(server, 16).value()) == 0, "end")
+    check(tlsShutdown(server), "orderly end")
+    transfer(server, client)
+    check(len(tlsRead(client, 16).value()) == 0, "end")
+    check(tlsShutdown(client), "orderly end")
+
+
+def credentials(cfg: NativeContext, cert: String) raises:
+    with open(cert, "r") as file:
+        contextCertificates(cfg, file.read(), False)
+    with open("key.pem", "r") as file:
+        contextKey(cfg, file.read(), "")
+
+
+def trust(cfg: NativeContext, cert: String) raises:
+    with open(cert, "r") as file:
+        contextCertificates(cfg, file.read(), True)
+
+
+def basicHandshake(server: NativeSession, client: NativeSession) raises:
+    var ready = False
+    var accepted = False
+    for _ in range(10):
+        if not ready:
+            ready = tlsHandshake(client)
+        transfer(client, server)
+        if not accepted:
+            accepted = tlsHandshake(server)
+        transfer(server, client)
+        if accepted and ready:
+            return
+    raise Error("handshake stalled")
+
+
+def refused(version: Int32, cert: String, ca: String, name: String, code: String) raises:
+    var cfg = tlsContext(True, False, True, version, version)
+    credentials(cfg, cert)
+    var server = tlsSession(cfg, False)
+    var peer = tlsContext(False, False, True, version, version)
+    if ca:
+        trust(peer, ca)
+    else:
+        contextSystem(peer)
+    var client = tlsSession(peer, False)
+    tlsName(client, name, False, name)
+    try:
+        basicHandshake(server, client)
+        raise Error("bad certificate accepted")
+    except problem:
+        check(String(problem).startswith(code), String(problem))
+    var alert = tlsTake(client)
+    check(len(alert) > 0, "missing handshake alert")
+
+
+def optional(version: Int32) raises:
+    var server = tlsSession(context(True, version), False)
+    var peer = tlsContext(False, False, False, version, version)
+    contextSystem(peer)
+    contextAlpn(peer, [2, 104, 51])
+    var client = tlsSession(peer, False)
+    tlsName(client, "localhost", False, "localhost")
+    basicHandshake(server, client)
+    check(not tlsAuthorized(client), "limited verification")
+    check(tlsAuthorizationError(client) == "DEPTH_ZERO_SELF_SIGNED_CERT", "private reason")
+    check(tlsAlpn(client) == "", "nonoverlapping ALPN")
+    var bytes = List[UInt8](length=16384, fill=42)
+    check(tlsWrite(server, Span(bytes), 0) == 16384, "large record")
+    transfer(server, client)
+    var response = tlsRead(client, 16384)
+    check(response and response.value() == bytes, "large read")
+    check(tlsWrite(client, Span(bytes)[:1], 0) == 1, "small record")
+    transfer(client, server)
+    check(len(tlsRead(server, 1).value()) == 1, "small read")
+    tlsFeed(server, Span(bytes)[:0])
+    try:
+        _ = tlsRead(server, 1)
+        raise Error("missing close_notify accepted")
+    except problem:
+        check(String(problem).startswith("ECONNRESET"), String(problem))
+
+
+def clientAuth(version: Int32, present: Bool) raises:
+    var initial = tlsContext(True, False, True, version, version)
+    var selected = tlsContext(True, True, True, version, version)
+    trust(selected, "ca.pem")
+    credentials(selected, "signed.pem")
+    var server = tlsSession(initial, True)
+    var cfg = tlsContext(False, False, True, version, version)
+    contextAlpn(cfg, [2, 104, 50])
+    trust(cfg, "ca.pem")
+    if present:
+        credentials(cfg, "signed.pem")
+    var client = tlsSession(cfg, False)
+    tlsName(client, "localhost", False, "localhost")
+    if present:
+        handshake(server, client, selected)
+        check(tlsAuthorized(server) and tlsAuthorized(client), "mutual verification")
+    else:
+        try:
+            handshake(server, client, selected)
+            raise Error("missing client identity accepted")
+        except problem:
+            check(String(problem).startswith("ERR_TLS_PROTOCOL"), String(problem))
+
+
+def bundles() raises:
+    var c = tlsContext(True, False, True, 0x303, 0x304)
+    var d = tlsContext(True, False, True, 0x303, 0x304)
+    var keys = contextTickets(c)
+    setContextTickets(d, Span(keys))
+    check(contextTickets(d) == keys, "ticket transfer")
+    try:
+        setContextTickets(d, Span(keys)[:1])
+        raise Error("bad length")
+    except error:
+        check(String(error).startswith("ERR_INVALID_ARG_VALUE") and
+              String(len(keys)) in String(error), "ticket length")
+    check(contextTickets(d) == keys, "wrong length changed keys")
+    contextAlgorithms(c, "DEFAULT", "ecdsa_secp256r1_sha256:rsa_pss_rsae_sha256", "P-256")
+    with open("identity.p12", "r") as file:
+        var pfx = file.read_bytes()
+        contextPfx(c, Span(pfx), "fixture")
+    var server = tlsSession(c, False)
+    var peer = context(False, 0x304)
+    var client = tlsSession(peer, False)
+    tlsName(client, "127.0.0.1", True, "")
+    basicHandshake(server, client)
+    check(tlsAuthorized(client), "address verification")
+    try:
+        contextCertificates(d, "bad", False)
+        raise Error("bad cert")
+    except error:
+        check(String(error).startswith("ERR_OSSL_PEM_NO_START_LINE"), String(error))
+
+
+def main() raises:
+    bundles()
+    for minor in range(3, 5):
+        var version = Int32(0x300 + minor)
+        roundtrip(version)
+        refused(version, "cert.pem", "", "localhost", "DEPTH_ZERO_SELF_SIGNED_CERT")
+        refused(version, "cert.pem", "cert.pem", "wrong.example", "ERR_TLS_CERT_ALTNAME_INVALID")
+        refused(version, "expired.pem", "expired.pem", "localhost", "CERT_HAS_EXPIRED")
+        clientAuth(version, True)
+        clientAuth(version, False)
+        optional(version)

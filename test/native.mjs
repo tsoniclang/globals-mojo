@@ -5,6 +5,7 @@ import { execFile } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { domainToASCII, domainToUnicode } from "node:url";
+import { preparePeers } from "./network/peers.mjs";
 import { numbers } from "./language/numbers.mjs";
 import { root, taken } from "../scripts/take-form.mjs";
 
@@ -58,6 +59,7 @@ const programs = {
     pipe: [{ expected: "" }],
     openssl: [{ expected: "" }],
     socket: [{ expected: "" }],
+    tls: [{ expected: "" }],
     console: [{ expected: recorded("console/lines.out"), errors: "error: hidden\n" }],
     math: [{ expected: "" }],
     date: [{ expected: "after 2026: True\nadvances: True\n" }],
@@ -73,7 +75,7 @@ function run(program, inputs, environment = {}, cwd = root) {
 
 async function check(name, folder) {
     const binary = join(folder, name);
-    const source = name === "socket" ? join(root, "test/network/socket.mojo") : join(root, "test/native", `test_${name}.mojo`);
+    const source = name === "socket" || name === "tls" ? join(root, "test/network", name + ".mojo") : join(root, "test/native", `test_${name}.mojo`);
     const built = await run(launcher, [...prefix, mojo, "build", "-I", root, "-I", folder, source, "-o", binary]);
     if (!built.ok) return built.output + built.errors;
     const wrong = [];
@@ -89,6 +91,9 @@ async function check(name, folder) {
 const names = Object.keys(programs).filter(name => process.argv.length < 3 || process.argv.includes(name));
 mkdirSync(join(root, ".temp"), { recursive: true });
 const folder = mkdtempSync(join(root, ".temp/native-")), failed = [];
+if (names.includes("tls")) {
+    await preparePeers((command, args, cwd) => run(launcher, [...prefix, command, ...args], {}, cwd), folder);
+}
 if (names.includes("socket")) {
     const driver = resolve(process.env.TSONIC_DRIVER ?? join(root, "../tsonic-mojo/test/support/client.mjs"));
     const runtime = resolve(dirname(driver), "../../dist/mojo/tsonic_runtime");
