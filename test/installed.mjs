@@ -1,7 +1,8 @@
 // Run the target-specific clients with the same installation as the shared ones.
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { core } from "./language/groups.mjs";
 import { root } from "../scripts/take-form.mjs";
 
 async function multipart(output) {
@@ -23,7 +24,7 @@ const driver = resolve(process.env.TSONIC_DRIVER ?? join(root, "../tsonic-mojo/t
 const { runClient } = await import(pathToFileURL(driver));
 const cases = join(root, "test/mojo");
 const selected = process.argv.slice(2);
-const names = readdirSync(cases).filter(file => file.endsWith(".ts") &&
+const names = [...readdirSync(cases), "conversions.ts"].filter(file => file.endsWith(".ts") &&
     (!selected.length || selected.includes(file.slice(0, -3))));
 if (!names.length) throw new Error("No installed clients selected");
 mkdirSync(join(root, ".temp"), { recursive: true });
@@ -31,7 +32,9 @@ for (const name of names) {
     const folder = mkdtempSync(join(root, ".temp/installed-"));
     try {
         mkdirSync(join(folder, "src"));
-        copyFileSync(join(cases, name), join(folder, "src/main.ts"));
+        const source = join(folder, "src/main.ts");
+        if (name === "conversions.ts") writeFileSync(source, core.program);
+        else copyFileSync(join(cases, name), source);
         const stem = name.slice(0, -3);
         if (existsSync(join(cases, stem + ".mojo"))) {
             copyFileSync(join(cases, "__init__.mojo"), join(folder, "src/__init__.mojo"));
@@ -41,8 +44,11 @@ for (const name of names) {
         }
         const { ok, code, errors, output } = await runClient(folder, root);
         const control = join(cases, stem + ".out");
-        const expected = ok && code === 0 && !errors && stem === "fetch" ? await multipart(output) : existsSync(control) ? readFileSync(control, "utf8") : "";
+        let expected = existsSync(control) ? readFileSync(control, "utf8") : "";
+        if (stem === "conversions") expected = core.inputs.map(core.expected).join("\n") + "\n";
+        if (ok && code === 0 && !errors && stem === "fetch") expected = await multipart(output);
         if (!ok || code !== 0 || errors || output !== expected) throw new Error(`${name} exit ${code}\n${output}${errors}`);
+        if (stem === "conversions") console.log(`${core.inputs.length} URI and Base64 comparisons passed`);
     } finally {
         rmSync(folder, { recursive: true, force: true });
     }

@@ -4,9 +4,9 @@ import { changes, pairs } from "./urls.mjs";
 const literal = value => value === null ? "null" : JSON.stringify(value);
 const calls = (inputs, call) => inputs.map(input => `    ${call(input)};`).join("\n");
 
-function program(imports, helpers, inputs, call) {
+function program(imports, helpers, inputs, call, output = "./console") {
     return `${imports}
-import { console } from "./console";
+import { console } from "${output}";
 ${helpers}
 export function main(): void {
 ${calls(inputs, call)}
@@ -107,12 +107,11 @@ const texts = [
 const operations = ["encodeURI", "decodeURI", "escape", "unescape", "btoa", "atob"];
 const conversions = operations.flatMap(name => texts.map(text => [name, text]));
 
-const core = {
+export const core = {
     name: "uri and base64",
     inputs: conversions,
     program: program(
-        `import { atob, btoa } from "./base64";
-import { decodeURI, encodeURI, escape, unescape } from "./uri";`,
+        `import { atob, btoa, decodeURI, encodeURI, escape, unescape } from "js:globals";`,
         `function show(name: string, text: string): void {
     try {
         let result = "";
@@ -126,7 +125,7 @@ import { decodeURI, encodeURI, escape, unescape } from "./uri";`,
     } catch {
         console.log("error");
     }
-}`, conversions, pair => `show(${pair.map(literal).join(", ")})`),
+}`, conversions, pair => `show(${pair.map(literal).join(", ")})`, "js:globals"),
     expected: ([name, text]) => attempt(() => globalThis[name](text).replaceAll("\n", " "))
 };
 
@@ -187,4 +186,4 @@ const encoder = {
     }
 };
 
-export const groups = [urlParse, urlSet, query, core, decoding, encoder];
+export const groups = [urlParse, urlSet, query, decoding, encoder];

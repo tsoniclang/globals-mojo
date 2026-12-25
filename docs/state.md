@@ -23,9 +23,9 @@ local time, the performance timeline and both directions of ICU domain
 conversion. They also check blob storage and lazy OpenSSL loading. Installed Mojo clients exercise calendar boundaries, UTF-8 counts and
 ordering, numeric operations, linked cancellation, zero and long
 timers, reentrant cancellation, stream locks, tee cancellation, truncated
-gzip, request cloning, multipart bytes against Node, split input in all four supported encodings and release when the program ends. Portable
-probes compare URL parsing, setters, search parameters, codecs, URI
-and base64 with independent controls.
+gzip, request cloning, multipart bytes against Node, split input in all four supported encodings and release when the program ends. The installed conversion client checks URI and Base64 with Node.
+Portable probes compare URL parsing, setters, search parameters and
+codecs with independent controls.
 
 ## Remaining groups
 

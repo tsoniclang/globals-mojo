@@ -33,6 +33,7 @@
         "streams/write",
         "subscriptions/handle",
         "subscriptions/report",
+        "text/base64",
         "text/hex",
         "text/label",
         "text/singlebyte",

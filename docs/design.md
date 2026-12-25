@@ -74,6 +74,7 @@ calling program code. Tsonic owns listener arguments and dispatch.
 
 | Linux source | Host interface |
 | --- | --- |
+| `text/base64.mojo` | Base64 for Latin-1 text, JWK and Node buffers |
 | `network/openssl.mojo` | Independent lazy opens of OpenSSL 3 libcrypto and libssl, thread-local errors |
 | `network/errors.mojo` | Thread-local errno, `strerrorname_np`, `strerror` and C string conversion |
 | `console/pipe.mojo` | `pwritev2`, `RWF_NOSIGNAL`, signal masks and `sigtimedwait` |
