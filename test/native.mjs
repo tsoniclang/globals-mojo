@@ -94,7 +94,7 @@ const folder = mkdtempSync(join(root, ".temp/native-")), failed = [];
 if (names.includes("tls")) {
     await preparePeers((command, args, cwd) => run(launcher, [...prefix, command, ...args], {}, cwd), folder);
 }
-if (names.includes("socket")) {
+if (names.includes("socket") || names.includes("performance")) {
     const driver = resolve(process.env.TSONIC_DRIVER ?? join(root, "../tsonic-mojo/test/support/client.mjs"));
     const runtime = resolve(dirname(driver), "../../dist/mojo/tsonic_runtime");
     const target = join(folder, "tsonic_runtime");

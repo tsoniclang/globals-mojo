@@ -12,7 +12,9 @@ The origin is the start of the process: the age of the process is `CLOCK_BOOTTIM
 
 ## Native functions
 
-`nativeNow`, `nativeTimeOrigin`, `nativeRecord(name, entryType, startTime, duration)`, `nativeCount`, `nativeName(index)`, `nativeType(index)`, `nativeStart(index)`, `nativeDuration(index)`, `nativeClear(entryType, name)`. The index functions raise `ERR_OUT_OF_RANGE`.
+`nativeNow`, `nativeTimeOrigin`, `nativeRecord(name, entryType, startTime, duration)`, `nativeCount(source)`, `nativeName(source, index)`, `nativeType(source, index)`, `nativeStart(source, index)`, `nativeDuration(source, index)`, `nativeClear(entryType, name)`. The source of each indexed read is a private `NativeEntries`
+handle. `nativeTimeline` supplies the live history, `nativeTake` the
+detached buffer. The index functions raise `ERR_OUT_OF_RANGE`.
 
 ## In the language
 
@@ -21,8 +23,8 @@ Return query snapshots in ascending start time, preserving recording order
 for ties. Two endpoints give their signed difference, even in reverse
 order. A duration with one endpoint determines the other. A computed
 start may be negative. Otherwise start defaults to zero and end to now.
-A duration alone has no effect. A negative mark start, explicitly negative
-duration, all three of `start`, `end` and `duration`, or a missing mark
+A duration alone has no effect, even if it is negative. A negative explicit
+mark or measure endpoint, a negative duration with an endpoint, all three of `start`, `end` and `duration`, or a missing mark
 raises `ERR_INVALID_ARG_VALUE`.
 The public clear methods take zero arguments for all entries of a type
 or a string for just that name. Only the native selector uses null.
@@ -37,3 +39,36 @@ queries, append, count and clear have no invalid input or system error
 to propagate. Clear of an absent name has no effect. Only indexed reads
 can fail. Entries own their label values. No call keeps a loan or
 invokes program code.
+
+## Observers
+
+The calling thread's timeline owns its active subscriptions. Each
+observer has one private handle with the selected entry types, a buffer
+of pending entries in recording order and an idle registration on the
+loop. The registration owns the zero-argument callback through the
+same `Tick` boundary used for timers. Only the program thread registers
+observers. Recording a mark or measure copies the entry to each matching
+buffer. The transition from an empty to a nonempty buffer requests one
+turn through `refresh(timer, 0)`.
+
+Tsonic checks the two forms of `observe`. Exactly one of `type` and
+`entryTypes` must be present. Switching between forms requires a
+disconnect. A list replaces the selection. A single type adds that
+type and can request already recorded entries. The supported types are
+`mark` and `measure`. Ignore unknown types. A clear operation affects
+the timeline. It leaves already buffered entries alone.
+
+The registered closure takes a snapshot and empties its buffer before
+calling the user. It keeps no loan of the timeline or observer state.
+Skip the user call when the buffer is empty. Deliver a stable sort by
+start time, using the same ordering as timeline queries. A new record
+from the callback can request the next turn. Report a failure through
+the existing uncaught listener error path so the other observers of the
+current turn still run. A direct `takeRecords` drains in recording
+order, without sorting or invoking the callback.
+
+A disconnect removes the subscription and clears both the selection and
+the buffer. It preserves the callback for later use. The private holder's
+drop disconnects and cancels the registration. The loop ends the callback
+exactly once, after a running call returns or during loop teardown.
+An idle registration never keeps a program alive past main.

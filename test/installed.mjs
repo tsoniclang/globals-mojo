@@ -46,6 +46,12 @@ for (const name of names) {
             }
         }
         const { ok, code, errors, output } = await runClient(folder, root);
+        if (stem === "observer-error") {
+            if (!ok || code !== 1 || output !== "first\nsecond\n" || !errors.startsWith("Error: observer failure\n")) {
+                throw new Error(`Observer failure exit ${code}\n${output}${errors}`);
+            }
+            continue;
+        }
         if (exchange) {
             if (!ok || code !== 0 || errors) throw new Error(`Interchange failed with exit ${code}\n${errors}`);
             await exchange.check(output);

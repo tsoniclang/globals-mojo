@@ -145,15 +145,6 @@
         "SegmenterResolvedOptions: readonly granularity: string", "SegmenterResolvedOptions: readonly locale: string", "Segments: constructor(entries: owned<SegmentData[]>)",
         "Segments: containing(index: uint32): SegmentData | null", "Segments: toArray(): SegmentData[]"
     ]],
-    ["performance.ts", [
-        "PerformanceMeasureOptions: end: float64 | null", "PerformanceObserver: constructor(callback: owned<(list: PerformanceObserverEntryList) => void>)", "PerformanceObserver: disconnect(this: mut<PerformanceObserver>): void",
-        "PerformanceObserver: observe(this: mut<PerformanceObserver>, options: PerformanceObserverInit): void", "PerformanceObserver: static supportedEntryTypes(): string[]", "PerformanceObserver: takeRecords(this: mut<PerformanceObserver>): PerformanceEntry[]",
-        "PerformanceObserverEntryList: constructor(entries: owned<PerformanceEntry[]>)", "PerformanceObserverEntryList: getEntries(): PerformanceEntry[]", "PerformanceObserverEntryList: getEntriesByName(name: string): PerformanceEntry[]",
-        "PerformanceObserverEntryList: getEntriesByName(name: string, type: string): PerformanceEntry[]", "PerformanceObserverEntryList: getEntriesByType(type: string): PerformanceEntry[]", "PerformanceObserverInit: buffered: boolean | null",
-        "PerformanceObserverInit: constructor()", "PerformanceObserverInit: entryTypes: string[] | null", "PerformanceObserverInit: type: string | null",
-        "performance: static getEntriesByName(name: string, type: string): PerformanceEntry[]", "performance: static mark(name: string): PerformanceEntry", "performance: static measure(name: string, start: string, end: string): PerformanceEntry",
-        "performance: static now(): float64", "performance: static timeOrigin(): float64"
-    ]],
     ["websocket.ts", [
         "WebSocket: bufferedAmount(): int64", "WebSocket: close(): void", "WebSocket: close(code: int32, reason: string): void",
         "WebSocket: constructor(url: string)", "WebSocket: constructor(url: string, protocols: Slice<string>)", "WebSocket: extensions(): string",

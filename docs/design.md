@@ -30,7 +30,7 @@ grouped under the same names.
 | delivery | events | Event dispatch and subscriptions | abort, performance | [events](web/events.md) |
 | delivery | abort | Cancellation and linked signals | subscriptions, timers | [abort](web/abort.md) |
 | delivery | timers | Scheduled callback handles | runtime loop | [timers](web/timers.md) |
-| delivery | performance | Clock and timeline | — | [performance](web/performance.md) |
+| delivery | performance | Clock, timeline and observers | runtime loop, subscriptions, timers | [performance](web/performance.md) |
 | services | streams | Byte streams and transforms | subscriptions, abort, zlib, runtime loop | [streams](web/streams.md) |
 | services | fetch | HTTP requests, responses, body lifetime and form data | streams, text, abort, url, network | [fetch](web/fetch.md) |
 | services | crypto | Key ownership, Web Crypto operations and random bytes | OpenSSL, runtime loop | [crypto](web/crypto.md) |
@@ -73,7 +73,7 @@ address only when the owner remains in use after the last call that
 reads the address. This also applies to text stored inline and to
 buffers kept by a builder until a later call.
 
-The only retained function at the native scheduling boundary has type
+The retained functions at the native scheduling boundary have type
 `() => void`. Its trait refines the runtime's `Callback`. A loop handler
 owns it, calls `invoke` on the owning loop and calls `end` once on
 completion, cancellation or teardown. Release all state loans before

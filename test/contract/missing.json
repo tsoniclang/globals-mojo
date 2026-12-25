@@ -121,14 +121,6 @@
         "class Segments", "function getCanonicalLocales(locales: Slice<string>): string[]", "function getCanonicalLocales(locales: string): string[]",
         "function supportedValuesOf(key: string): string[]"
     ]],
-    ["performance", [
-        "PerformanceObserver: constructor(callback: owned<(list: PerformanceObserverEntryList) => void>)", "PerformanceObserver: disconnect(this: mut<PerformanceObserver>): void", "PerformanceObserver: observe(this: mut<PerformanceObserver>, options: PerformanceObserverInit): void",
-        "PerformanceObserver: static supportedEntryTypes(): string[]", "PerformanceObserver: takeRecords(this: mut<PerformanceObserver>): PerformanceEntry[]", "PerformanceObserverEntryList: constructor(entries: owned<PerformanceEntry[]>)",
-        "PerformanceObserverEntryList: getEntries(): PerformanceEntry[]", "PerformanceObserverEntryList: getEntriesByName(name: string): PerformanceEntry[]", "PerformanceObserverEntryList: getEntriesByName(name: string, type: string): PerformanceEntry[]",
-        "PerformanceObserverEntryList: getEntriesByType(type: string): PerformanceEntry[]", "PerformanceObserverInit: buffered: boolean | null", "PerformanceObserverInit: constructor()",
-        "PerformanceObserverInit: entryTypes: string[] | null", "PerformanceObserverInit: type: string | null", "class PerformanceObserver",
-        "class PerformanceObserverEntryList", "class PerformanceObserverInit"
-    ]],
     ["websocket", [
         "WebSocket: bufferedAmount(): int64", "WebSocket: close(): void", "WebSocket: close(code: int32, reason: string): void",
         "WebSocket: constructor(url: string)", "WebSocket: constructor(url: string, protocols: Slice<string>)", "WebSocket: extensions(): string",
