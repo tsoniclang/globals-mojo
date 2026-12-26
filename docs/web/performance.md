@@ -12,12 +12,12 @@ The origin is the start of the process: the age of the process is `CLOCK_BOOTTIM
 
 The same source supplies the clock, entry storage and observer delivery
 for `node:perf_hooks` on Mojo. An entry can hold a string detail. The
-private `nativeRecordDetail` operation adds one and `nativeDetail` reads it.
+private `nativeRecord` operation accepts optional detail and `nativeDetail` reads it.
 The `js:performance` calls record no detail and expose none.
 
 ## Native functions
 
-`nativeNow`, `nativeTimeOrigin`, `nativeRecord(name, entryType, startTime, duration)`, `nativeCount(source)`, `nativeName(source, index)`, `nativeType(source, index)`, `nativeStart(source, index)`, `nativeDuration(source, index)`, `nativeClear(entryType, name)`. The source of each indexed read is a private `NativeEntries`
+`nativeNow`, `nativeTimeOrigin`, `nativeRecord(name, entryType, startTime, duration, detail)`, `nativeCount(source)`, `nativeName(source, index)`, `nativeType(source, index)`, `nativeStart(source, index)`, `nativeDuration(source, index)`, `nativeClear(entryType, name)`. The source of each indexed read is a private `NativeEntries`
 handle. `nativeTimeline` supplies the live history, `nativeTake` the
 detached buffer. The index functions raise `ERR_OUT_OF_RANGE`.
 
