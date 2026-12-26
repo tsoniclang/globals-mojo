@@ -1,8 +1,9 @@
 # globals-mojo
 
 This package supplies `js:globals` and `js:intl` for Tsonic on Mojo.
-See the [implemented operations](docs/state.md) and [differences between
-targets](docs/differences.md).
+It implements the same 1,118 signatures and members as the
+[JavaScript library](https://github.com/tsoniclang/globals-js).
+See [scope](docs/state.md) and [platform differences](docs/differences.md).
 
 ## Install and run a program
 
