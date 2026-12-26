@@ -149,7 +149,27 @@ def _number_text(result: Formatter, prefix: String) raises -> String:
 
 
 def nativeFormatNumber(handle: NativeNumber, value: Float64) raises -> String:
-    return _number_text(handle.data[].format(value), "unumf")
+    ref result = handle.data[].format(value)
+    ref service = result.service.get()
+    # Ask ICU for text directly. The formatted result remains live for
+    # the full conversion, including a retry for longer output.
+    var read = service.data.get_function[Int32]("unumf_resultToString" + service.uc.suffix)
+    var units = Array[UInt16, 64](fill=0)
+    var status = Int32(0)
+    var length = read(result.address, units.unsafe_ptr(), Int32(64), Pointer(to=status))
+    if status == 15:
+        return _number_text(result, "unumf")
+    checked(status, "Reading formatted number")
+    if length < 0 or length > 64:
+        raise invalid("Invalid formatted number length")
+    for i in range(Int(length)):
+        if units[i] > 127:
+            return _number_text(result, "unumf")
+    var text = String()
+    text.resize(Int(length))
+    for i in range(Int(length)):
+        text.unsafe_ptr_mut()[unsafe_offset=i] = UInt8(units[i])
+    return text^
 
 
 def nativeFormatRange(handle: NativeNumber, start: Float64, end: Float64) raises -> String:
