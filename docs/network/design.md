@@ -168,6 +168,13 @@ Never call the program from a native socket operation. Validate inputs
 in the task when the result is a task. A borrowed slice ends with the
 current call. A wait retains owned bytes, addresses and protocol state.
 
+`socketReceive` uses the loop's `StreamBuffer` as 65,536 bytes of
+scratch space for `recvmsg`. An empty queue returns no packet. A
+successful read copies exactly the received bytes into an owned list,
+including zero bytes for an empty datagram. `packetData` transfers that
+list to Tsonic. The scratch address never enters a packet or a wait.
+Check buffer reuse, empty packets and distinct payloads in both families.
+
 There is one reader and one writer at the descriptor. Serialize competing
 operations before registering a wait. Each direction registers at most
 one `loop.readable(fd)` or `loop.writable(fd)` and retries the operation
