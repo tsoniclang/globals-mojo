@@ -117,6 +117,14 @@ function accepted(): void {
     splitEvery("GET", "HTTP/1.1 204 Empty\r\n\r\nnext", "HTTP/1.1 204 Empty;/next");
     splitEvery("GET", "HTTP/1.1 200\r\n" + fixed + "\r\n\r\nabc", "HTTP/1.1 200 |Content-Length=3;abc/");
     splitEvery("GET", "HTTP/1.0 200 OK\r\n\r\nabc", "HTTP/1.0 200 OK;abc/");
+    splitEvery("GET", ok + "\r\nX:\r\nY: a:b\tc\r\n\r\n", ok + "|X=|Y=a:b\tc;/");
+    const mixed: uint8[] = [...(ok + "\r\nX: ").toBytes(), 233, 58, 255, 13, 10, 13, 10];
+    let at: uint32 = 0;
+    while (at <= mixed.count + 1) {
+        let trial = new Trial("GET", fieldLimit);
+        if (trial.run(mixed, at) !== ok + "|X=é:ÿ;/") throw new Error("split Latin-1");
+        at += 1;
+    }
     splitEvery("", "POST / HTTP/1.1\r\n" + fixed + "\r\n\r\nabc", "POST / HTTP/1.1|Content-Length=3;abc/");
     splitEvery("", "GET / HTTP/1.1\r\n\r\nnext", "GET / HTTP/1.1;/next");
 }
@@ -130,6 +138,8 @@ function failures(): void {
     bad("POST / HTTP/1.0\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n");
     bad("HTTP/1.1 20 OK\r\n\r\n");
     bad(line + "x: a\n\r\n");
+    bad(line + ":\r\n\r\n");
+    bad(line + "missing\r\n\r\n");
     bad(line + "x: a\r\nb : b\r\n\r\n");
     bad(line + "x: a\r\n b\r\n\r\n");
     bad(line + "x: a\0b\r\n\r\n");
