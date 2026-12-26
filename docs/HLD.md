@@ -8,6 +8,8 @@ The compiler has no cases for particular library names.
 
 ## Responsibilities
 
+Use the native operation when it preserves the language result, source failure, ownership and cost. Keep any unchecked access at the individual operation. Name the invariant that makes it valid there. An external pointer does not extend the lifetime of its owner.
+
 The language supplies values, loans and cleanup. The compiler runtime
 owns the thread's loop, task and sequence frames, workers, descriptor
 registrations, clocks used for scheduling and wake-ups. A native module

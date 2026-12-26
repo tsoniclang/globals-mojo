@@ -187,6 +187,8 @@ and require status zero and no program output.
 
 ## 5. Native files
 
+Pass a pointer to a live local directly to a synchronous native output parameter of the matching type. Pass the buffer extent in the unit required by the callee. Expose only the initialized prefix after checking the result. If a callback can outlive the call, keep its owner alive until the last callback. Never replace a checked length or a retained owner with an origin cast.
+
 Use the [target's native file rules](https://github.com/tsoniclang/tsonic-mojo/blob/main/docs/design/lld/06-libraries.md#8-native-files).
 Each native package has an initializer. Relative imports stay in the
 installed source tree. The target gives a function an optional mutable
