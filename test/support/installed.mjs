@@ -24,6 +24,15 @@ async function multipart(output) {
 const driver = resolve(process.env.TSONIC_DRIVER ?? join(root, "../tsonic-mojo/test/support/client.mjs"));
 const { runClient } = await import(pathToFileURL(driver));
 const cases = join(root, "test/mojo");
+async function releaseClient(folder, source) {
+    const reference = process.env.GLOBALS_JS ?? process.env.FORM_SOURCE ?? join(root, "../globals-js");
+    const { withFetch } = await import(pathToFileURL(join(reference, "test/support/fetch.mjs")));
+    return withFetch(url => {
+        writeFileSync(source, readFileSync(source, "utf8").replace("http://127.0.0.1:0", url));
+        return runClient(folder, root);
+    });
+}
+
 const selected = process.argv.slice(2);
 const names = [...readdirSync(cases, { recursive: true }), "conversions.ts", "interchange.ts"].filter(file => file.endsWith(".ts") &&
     (!selected.length || selected.includes(file.slice(0, -3))));
@@ -45,7 +54,8 @@ for (const name of names) {
                 copyFileSync(join(cases, stem + ext), join(folder, "src/main" + ext));
             }
         }
-        const { ok, code, errors, output } = await runClient(folder, root);
+        const { ok, code, errors, output } = stem === "release"
+            ? await releaseClient(folder, source) : await runClient(folder, root);
         if (stem === "observer-error") {
             if (!ok || code !== 1 || output !== "first\nsecond\n" || !errors.startsWith("Error: observer failure\n")) {
                 throw new Error(`Observer failure exit ${code}\n${output}${errors}`);
