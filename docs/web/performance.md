@@ -6,7 +6,7 @@
 
 ## State
 
-`Timeline` is a `Defaultable` state of the backend (part 5, section 9 of its design): one for each thread, made at the first call, released with the loop. It holds the recorded entries and the two origins of the thread's times.
+`Timeline` is a `Defaultable` state of the backend (part 5, section 5 of its design): one for each thread, made at the first call, released with the loop. It holds the recorded entries and the two origins of the thread's times.
 
 The origin is the start of the process: the age of the process is `CLOCK_BOOTTIME` minus the start time in `/proc/self/stat`. `now()` is `CLOCK_MONOTONIC` minus the origin, in milliseconds with a fraction. `timeOrigin()` is the origin as a time since 1970. Without `/proc` the origin is the first call.
 
@@ -36,13 +36,14 @@ or a string for just that name. Only the native selector uses null.
 
 ## Native rules
 
-All operations use the timeline of the calling thread. They need no
-shared mutable storage and may run on any thread. The three clock ids
+Clock and timeline operations use the calling thread's timeline and may
+run on any thread. Observer operations use the program thread. The three clock ids
 exist on Linux and each call supplies its own timespec. The age lookup
 has the defined first-use origin on a missing process record. Clock
 queries, append, count and clear have no invalid input or system error
-to propagate. Clear of an absent name has no effect. Only indexed reads
-can fail. Entries own their label values. No call keeps a loan or
+to propagate. Clear of an absent name has no effect. Indexed reads can fail
+with an invalid index. `nativeObserve` raises `ERR_INVALID_ARG_VALUE`
+when the observation mode changes without a disconnect. Entries own their label values. No call keeps a loan or
 invokes program code.
 
 ## Observers

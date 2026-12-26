@@ -6,7 +6,7 @@ All of it is written in the language; there is no native file. A string of Mojo 
 | --- | --- |
 | `text.ts` | Public exports |
 | `text/codecs.ts` | `TextEncoder`, `TextEncodeIntoResult`, `TextDecoder`, `TextDecoderOptions`, `TextDecodeOptions` |
-| `text/label.ts` | `encodingOf(label)`: `utf-8`, `utf-16le`, `utf-16be` or `windows-1252` for the labels of the Encoding standard; another label is an error `ERR_INVALID_ARG_VALUE` |
+| `text/label.ts` | `encodingOf(label)`: `utf-8`, `utf-16le`, `utf-16be` or `windows-1252` for the labels of the Encoding Standard. For other labels it returns null and `text/codecs.ts` raises `ERR_INVALID_ARG_VALUE` |
 | `text/utf8.ts`, `text/utf16.ts` | decoders that keep an unfinished character between two pieces; wrong input gives U+FFFD, or an error `ERR_ENCODING_INVALID` with `fatal` |
 | `text/singlebyte.ts` | windows-1252 |
 
