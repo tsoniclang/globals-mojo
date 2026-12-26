@@ -12,8 +12,8 @@ The language supplies values, loans and cleanup. The compiler runtime
 owns the thread's loop, task and sequence frames, workers, descriptor
 registrations, clocks used for scheduling and wake-ups. A native module
 that needs the loop receives it from its caller. Loading a module starts
-no work. The program ends when `main` ends, including a synchronous
-return. A program that needs completion awaits it before returning.
+no work. After `main` returns, the loop waits for all background tasks.
+A pending timer alone does not keep it running.
 A timer's reference flag can be read and changed. It does not extend
 the program lifetime on Mojo.
 

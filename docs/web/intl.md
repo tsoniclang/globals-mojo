@@ -75,6 +75,13 @@ until the checked conversion to ICU's UDate. NumberFormat retains the
 public float64 inputs. Date locale entry points delegate to the date
 formatter with the respective date, time or combined defaults.
 
+Use unsigned magnitudes for duration fields so the smallest signed
+64-bit value can be formatted without overflow. Carry the lower groups
+of three digits in the same unsigned type. Accept all component ranges
+with at least one field present and a consistent sign. Pass each number
+to ICU with its sign intact. Classify a sign part by its actual text
+when ICU supplies one for NaN.
+
 ## Differences
 
 The sum of duration parts below one second is exact on Mojo and has the precision of the JavaScript engine (about 16 digits) on JavaScript.

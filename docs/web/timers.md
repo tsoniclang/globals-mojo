@@ -43,7 +43,7 @@ closure.
 - The shared `is_closed()` operation tests for an absent token after
   completion or cancellation. Only a cancellation sets the cancelled
   flag. An inactive timer always reports no reference. Only active handles can
-  change the flag. The flag never extends the program beyond `main`.
+  change the flag. The flag does not keep the loop running after the last background task.
 - A failed call propagates its failure to the loop. The handler ends the
   function once on completion, failure, cancellation and loop shutdown.
   The runtime defers the end of a currently executing handler until its
