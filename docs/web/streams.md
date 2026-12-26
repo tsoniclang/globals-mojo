@@ -134,6 +134,10 @@ sides. Terminate closes the readable side and rejects further writes.
 A failure that occurs after one side's owner has been released still
 reaches a wait held by the other side.
 
+Open zlib and the Brotli decoder on first use with `RTLD.NOW | RTLD.NODELETE`.
+Each codec owns its context and handle through the final call. Keeping the
+library mapped avoids loading it again for the next operation.
+
 Compression and decompression use the same endpoints. Validate the
 format in Tsonic before creating native state. The format selects
 gzip, zlib or raw DEFLATE framing. A private native context owns the
