@@ -32,8 +32,8 @@ class Choose implements Selector {
     }
 }
 
-function settings(server: boolean, version: int32): NativeContext {
-    const context = tlsContext(server, server, true, version, version);
+function settings(server: boolean, version: int32, request: boolean): NativeContext {
+    const context = tlsContext(server, request, true, version, version);
     contextCertificates(context, fixture("ca.pem"), true);
     contextAlpn(context, [2, 104, 50]);
     if (server) {
@@ -71,7 +71,7 @@ async function serve(version: int32, cancel: boolean): Task<void> {
     const incoming = await accept();
     const server = new Connection();
     const active = new Shared<Atomic<boolean>>(new Atomic<boolean>(false));
-    const selector = new Shared<Selector>(new Choose(settings(true, version), active));
+    const selector = new Shared<Selector>(new Choose(settings(true, version, true), active));
     const options = new TlsOptions(tlsContext(true, false, false, version, version), "", "", selector);
     const started = server.accept(incoming, options);
     if (cancel) {
@@ -105,7 +105,7 @@ async function serve(version: int32, cancel: boolean): Task<void> {
 
 async function client(version: int32, port: uint16): Task<void> {
     const connection = new Connection();
-    const options = new TlsOptions(settings(false, version), "localhost", "localhost", null);
+    const options = new TlsOptions(settings(false, version, false), "localhost", "localhost", null);
     await connection.connect("127.0.0.1", port, options);
     verify(connection);
     await connection.write("GET / HTTP/1.0\r\n\r\n".toBytes());
@@ -119,6 +119,41 @@ async function client(version: int32, port: uint16): Task<void> {
     }
     if ((string.fromBytes(prefix) ?? "") !== "HTTP/1.0 200") throw new Error("wrong response");
     await connection.close();
+    console.log("received");
+}
+
+async function writer(port: uint16): Task<void> {
+    const client = new Connection();
+    const options = new TlsOptions(settings(false, 0x304, false), "localhost", "localhost", null);
+    await client.connect("127.0.0.1", port, options);
+    let payload: uint8[] = [];
+    payload.reserve(1048576);
+    for (let i: uint32 = 0; i < 1048576; i += 1) payload.add(uint8(i % 251));
+    await client.write(move(payload));
+    if (client.bytesWritten() !== 1048576 || client.bytesRead() !== 0) throw new Error("wrong writer counts");
+    await client.close();
+}
+
+async function delayedRead(): Task<void> {
+    const listener = listen(1);
+    const sending = writer(addressPort(socketName(listener, false)));
+    const incoming = await acceptFrom(listener);
+    socketClose(listener);
+    const server = new Connection();
+    await server.accept(incoming, new TlsOptions(settings(true, 0x304, false), "", "", null));
+    await socketDelay(200);
+    let count: uint32 = 0;
+    while (true) {
+        const bytes = await server.read(16384);
+        if (bytes === null) break;
+        for (const byte of bytes) {
+            if (byte !== uint8(count % 251)) throw new Error("wrong writer byte");
+            count += 1;
+        }
+    }
+    if (count !== 1048576) throw new Error("wrong writer length");
+    await server.close();
+    await move(sending);
     console.log("received");
 }
 
@@ -206,6 +241,7 @@ export async function main(): Task<void> {
     const role = argument(1);
     const version: int32 = argument(2) === "12" ? 0x303 : 0x304;
     if (role === "server" || role === "cancel") await serve(version, role === "cancel");
+    else if (role === "writer") await delayedRead();
     else if (role === "plain" || role === "large") await earlyAnswer(role === "large");
     else if (role === "client") await client(version, uint16.parse(argument(3)) ?? 0);
     else {

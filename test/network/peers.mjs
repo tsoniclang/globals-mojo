@@ -180,7 +180,8 @@ export async function checkPeers(folder, prefix) {
     const app = await installed(folder, "peer", ["address", "socket", "context", "tls", "connection"]);
     const run = (tool, args, input) => launch(folder, prefix, tool, args, input);
     for (const mode of ["silent", "continuous", "large"]) await closeCase(run, app, mode);
-    console.log("Three close cases passed");
+    assert.equal(await run(app, ["writer"]).output(), "received\n");
+    console.log("Three plain close cases and the delayed TLS 1.3 writer passed");
     for (const version of ["12", "13"]) {
         await cancelledSelection(run, app, credentials(folder, version), version);
         await exercise(run, app, credentials(folder, version), version);
