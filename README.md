@@ -1,21 +1,26 @@
-# globals-mojo
+# @tsonic/globals-mojo
+
+Use Node 26.13.1 or later in the 26 series on Linux x64 with glibc or macOS 13.5 or later on Apple silicon. Keep optional dependencies enabled so npm can select the native compiler. [Set up the project](https://github.com/tsoniclang/tsonic/blob/main/docs/handbook/start/install.md).
+
+`npm install @tsonic/globals-mojo`
 
 This package supplies `js:globals` and `js:intl` for Tsonic on Mojo.
 It implements the same 1,118 signatures and members as the
 [JavaScript library](https://github.com/tsoniclang/globals-js).
-See [scope](docs/state.md) and [platform differences](docs/differences.md).
+See [scope](https://github.com/tsoniclang/globals-mojo/blob/main/docs/state.md) and [platform differences](https://github.com/tsoniclang/globals-mojo/blob/main/docs/differences.md).
 
 ## Install and run a program
 
-In an empty folder on Linux x64 with glibc 2.38 or later, or on macOS
-on Apple silicon, create
+On Apple silicon use native arm64 Pixi, install the Xcode Command Line Tools and set `platforms = ["osx-arm64"]` in place of the Linux line below. Build with Mojo 1.3.0. Native programs can run from macOS 11 if their linked libraries support it.
+
+On Linux x64 with glibc 2.38 or later, create
 `pixi.toml` for the native packages.
 
 ```toml
 [workspace]
 name = "app"
 channels = ["https://conda.modular.com/max", "conda-forge"]
-platforms = [{ subdir = "linux-64", glibc = "2.38" }, "osx-arm64"]
+platforms = [{ subdir = "linux-64", glibc = "2.38" }]
 
 [dependencies]
 mojo = "==1.3.0"
@@ -55,17 +60,3 @@ pixi run mojo build -I out/mojo out/mojo/start.mojo -o app
 ```
 
 The program prints `Distance = 5`.
-
-## Tests
-
-Keep the checkout of `globals-js` at the revision in `form.json`.
-The default checkout is a sibling. Set `FORM_SOURCE` to use another
-path. Set `TSONIC_MOJO` to the Mojo executable, `TSONIC_DRIVER` to
-`test/support/client.mjs` in a built `tsonic-mojo`, and `TSONIC_JS` to
-`dist/start.mjs` in a built `tsonic-js`. The use check takes
-`TSONIC_USES` from `test/support/uses.mjs` in that JavaScript target
-and `TSONIC_ROOT` from the common compiler checkout.
-
-Run `npm test` for the source comparison, native programs, installed
-Mojo clients, portable checks and the shared suite. See the
-[design](docs/design.md) for the scope and checks on both targets.
