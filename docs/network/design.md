@@ -111,7 +111,9 @@ the oldest also expires first. On checkout and admission remove expired
 pairs before counting. Fetch takes the newest and evicts the oldest.
 An HTTP agent selects newest or oldest and closes an arriving socket
 that exceeds its idle limit. Zero lifetime disables expiry. Otherwise
-use one loop timer for the oldest deadline in the store. Shutdown clears
+use one loop timer for the oldest deadline in the store. The timer
+holds a weak reference to the store. Dropping the last pool owner
+releases idle connections even when the timer is pending. Shutdown clears
 the remaining entries. Clearing a live pool does not invalidate its
 configuration. Keep active connections and queues out of this store.
 An agent reserving a new connection under a total socket limit first

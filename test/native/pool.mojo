@@ -1,3 +1,4 @@
+from tsonic_runtime.shared import weakof, upgradeweak
 from tsonic_runtime.loop import Loop, now
 from src.network.socket import socketOpen, socketClosed, socketClose
 from src.fetch.pool import Pool, fetchPool
@@ -20,7 +21,7 @@ def check_agents(mut loop: Loop) raises:
     saveIdle(loop, pool, "k", excess, None)
     saveIdle(loop, pool, "other", global_excess, None)
     check(socketClosed(excess) and socketClosed(global_excess), "Agent limits")
-    pool.state[].expire(loop, now() + 60_000_000_000)
+    pool.state.block[].value.expire(loop, now() + 60_000_000_000)
     check(not takeIdle(loop, NativePool(2, 2, 0, False, False), "k"), "Agent isolation")
     var taken = takeIdle(loop, pool, "k")
     check(taken and idleSocket(taken.value()) is first, "Agent FIFO")
@@ -77,7 +78,7 @@ def check_capacity(mut loop: Loop) raises:
     saveIdle(loop, kp, "k", newest, None)
     check(socketClosed(oldest), "socketClosed(oldest)")
     check(not socketClosed(newest), "not socketClosed(newest)")
-    kp.state[].expire(loop, now() + 5_000_000_000)
+    kp.state.block[].value.expire(loop, now() + 5_000_000_000)
     check(socketClosed(newest), "socketClosed(newest)")
 
     var big = Pool().idle
@@ -89,23 +90,32 @@ def check_capacity(mut loop: Loop) raises:
     saveIdle(loop, big, "k64", last, None)
     check(socketClosed(first), "socketClosed(first)")
     check(not socketClosed(last), "not socketClosed(last)")
-    big.state[].expire(loop, now() + 5_000_000_000)
+    big.state.block[].value.expire(loop, now() + 5_000_000_000)
     check(socketClosed(last), "socketClosed(last)")
+
+
+def dropped(mut loop: Loop) raises:
+    var pool = NativePool(1, 1, 60_000_000_000, True, False)
+    var observer = weakof(pool.state)
+    saveIdle(loop, pool, "idle", socketOpen(4, False), None)
+    _ = pool^
+    check(not upgradeweak(observer), "expiry timer retained the last pool owner")
 
 
 def main() raises:
     var at_exit = socketOpen(4, False)
     var loop = Loop()
+    var state = Pool().idle
     try:
         check_agents(loop)
         check_order(loop)
         check_capacity(loop)
-        var state = Pool().idle
+        dropped(loop)
         var t = socketOpen(4, False)
         saveIdle(loop, state, "t", t, None)
-        state.state[].expire(loop, now())
+        state.state.block[].value.expire(loop, now())
         check(not socketClosed(t), "not socketClosed(t)")
-        state.state[].expire(loop, now() + 5_000_000_000)
+        state.state.block[].value.expire(loop, now() + 5_000_000_000)
         check(socketClosed(t), "socketClosed(t)")
         check(not takeIdle(loop, state, "t"), "not takeIdle(loop, state, 't')")
         saveIdle(loop, state, "end", at_exit, None)
@@ -114,4 +124,5 @@ def main() raises:
             loop^.end()
         except problem:
             raise Error(problem.text)
+    check(not state.state.block[].value.entries, "idle store not cleared at loop shutdown")
     check(socketClosed(at_exit), "loop shutdown left an idle socket open")
