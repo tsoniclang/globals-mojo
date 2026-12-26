@@ -58,11 +58,12 @@ function peer(folder, mode) {
     });
 }
 
-export async function exercise(folder, prefix, app, mode) {
+export async function exercise(folder, { prefix, timeout }, app, mode) {
     const server = peer(folder, mode);
     const open = new Set();
-    let connections = 0;
+    let connections = 0, start;
     server.on("connection", socket => {
+        start ??= performance.now();
         connections++;
         open.add(socket);
         socket.once("close", () => open.delete(socket));
@@ -71,8 +72,7 @@ export async function exercise(folder, prefix, app, mode) {
     await once(server, "listening");
     try {
         const [command, ...args] = [...prefix, app, mode, String(server.address().port)];
-        const start = performance.now();
-        const { stdout, stderr } = await promisify(execFile)(command, args, { cwd: folder, timeout: 15000, maxBuffer: 65536 });
+        const { stdout, stderr } = await promisify(execFile)(command, args, { cwd: folder, timeout, maxBuffer: 65536 });
         if (mode === "early") assert.ok(performance.now() - start < 6000, "413 delayed by an unfinished upload");
         assert.equal(stdout + stderr, "");
         if (mode === "pool") assert.equal(connections, 1, "100 requests on one TLS connection");
@@ -82,11 +82,11 @@ export async function exercise(folder, prefix, app, mode) {
     }
 }
 
-export async function checkExchange(folder, prefix) {
+export async function checkExchange(folder, limits) {
     const app = await installed(folder, "exchange", ["headers", "connection", "http", "socket", "context"], "peer");
     for (const mode of ["echo", "secure", "early", "before", "after", "abort", "drop", "reset", "late", "truncated", "silent", "upgrade",
         "pool", "empty", "partial", "closed", "dirty"]) {
-        await exercise(folder, prefix, app, mode);
+        await exercise(folder, limits, app, mode);
     }
     console.log("Seventeen installed HTTP exchanges passed");
 }

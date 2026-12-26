@@ -118,7 +118,7 @@ async function peer(request, socket, mode, hex, code) {
     socket.end();
 }
 
-async function exercise(folder, prefix, app, mode, { name = mode, hex, code } = {}) {
+async function exercise(folder, { prefix, timeout }, app, mode, { name = mode, hex, code } = {}) {
     const tls = mode === "good";
     const server = tls
         ? secure({ key: readFileSync(join(folder, "key.pem")), cert: readFileSync(join(folder, "signed.pem")) })
@@ -131,15 +131,15 @@ async function exercise(folder, prefix, app, mode, { name = mode, hex, code } = 
     const timer = mode === "large" ? peakCommand(peak) : [];
     const [command, ...args] = [...prefix, ...timer, app, mode, address];
     const env = { ...process.env, SSL_CERT_FILE: join(folder, "ca.pem") };
-    let client;
+    let client, start;
     try {
         const check = upgrade.then(([request, socket]) => {
+            start = performance.now();
             client = socket;
             socket.on("error", () => socket.destroy());
             return peer(request, socket, mode, hex, code);
         });
-        const start = performance.now();
-        const program = promisify(execFile)(command, args, { cwd: folder, env, timeout: 13000 });
+        const program = promisify(execFile)(command, args, { cwd: folder, env, timeout });
         const [result] = await Promise.all([program, check]);
         assert.equal(result.stdout + result.stderr, "");
         if (mode === "blocked") {
@@ -160,22 +160,22 @@ async function exercise(folder, prefix, app, mode, { name = mode, hex, code } = 
     }
 }
 
-export async function checkWebSocket(folder, prefix) {
+export async function checkWebSocket(folder, limits) {
     const app = await installed(folder, "websocket", [], "peer");
-    await exercise(folder, prefix, app, "good");
-    await exercise(folder, prefix, app, "refused");
-    await exercise(folder, prefix, app, "refused", {
+    await exercise(folder, limits, app, "good");
+    await exercise(folder, limits, app, "refused");
+    await exercise(folder, limits, app, "refused", {
         name: "wrong key", hex: ["Accept: ", "Accept: !"]
     });
-    await exercise(folder, prefix, app, "refused", {
+    await exercise(folder, limits, app, "refused", {
         name: "unoffered protocol", hex: ["Protocol: two", "Protocol: other"]
     });
-    await exercise(folder, prefix, app, "refused", {
+    await exercise(folder, limits, app, "refused", {
         name: "unoffered extension", hex: ["Protocol: two", "Protocol: two\r\nSec-WebSocket-Extensions: fake"]
     });
-    for (const [name, hex, code] of invalid) await exercise(folder, prefix, app, "bad", { name, hex, code });
+    for (const [name, hex, code] of invalid) await exercise(folder, limits, app, "bad", { name, hex, code });
     for (const mode of ["pings", "large", "received", "timeout", "blocked"]) {
-        await exercise(folder, prefix, app, mode);
+        await exercise(folder, limits, app, mode);
     }
     console.log("WebSocket fragments, rejection and close checks passed");
 }

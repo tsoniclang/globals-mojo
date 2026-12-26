@@ -39,10 +39,10 @@ export async function preparePeers(run, folder) {
 const body = Buffer.concat([Buffer.of(42), Buffer.alloc(16384, 55)]);
 const request = "GET / HTTP/1.0\r\n\r\n";
 
-function launch(folder, prefix, tool, args, input) {
+function launch(folder, { prefix, timeout }, tool, args, input) {
     const [program, ...params] = [...prefix, tool, ...args];
     const ended = Promise.withResolvers(), port = Promise.withResolvers();
-    const proc = execFile(program, params, { cwd: folder, timeout: 20000, maxBuffer: 1024 * 1024 },
+    const proc = execFile(program, params, { cwd: folder, timeout, maxBuffer: 1024 * 1024 },
         (error, out, err) => ended.resolve({ error, out, err }));
     let text = "";
     proc.stdout.on("data", chunk => {
@@ -183,9 +183,9 @@ async function cancelledSelection(run, app, certs, version) {
     }
 }
 
-export async function checkPeers(folder, prefix) {
+export async function checkPeers(folder, limits) {
     const app = await installed(folder, "peer", ["address", "socket", "context", "tls", "connection", "turns"]);
-    const run = (tool, args, input) => launch(folder, prefix, tool, args, input);
+    const run = (tool, args, input) => launch(folder, limits, tool, args, input);
     for (const mode of ["silent", "continuous", "large"]) await closeCase(run, app, mode);
     assert.equal(await run(app, ["writer"]).output(), "received\n");
     console.log("Three plain close cases and the delayed TLS 1.3 writer passed");

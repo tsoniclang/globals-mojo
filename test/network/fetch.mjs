@@ -81,7 +81,7 @@ async function content(req, res) {
     res.writeHead(404); res.end();
 }
 
-async function exercise(folder, prefix, app, mode) {
+async function exercise(folder, { prefix, timeout }, app, mode) {
     const tls = mode === "pool";
     let connections = 0;
     const requests = [];
@@ -122,7 +122,7 @@ async function exercise(folder, prefix, app, mode) {
         const timer = mode === "large" || mode === "upload" ? peakCommand(peak) : [];
         const [command, ...args] = [...prefix, ...timer, app, mode, url];
         const env = { ...process.env, SSL_CERT_FILE: join(folder, "ca.pem") };
-        const { stdout, stderr } = await promisify(execFile)(command, args, { cwd: folder, env, timeout: 20000 });
+        const { stdout, stderr } = await promisify(execFile)(command, args, { cwd: folder, env, timeout });
         assert.equal(stdout + stderr, "");
         if (timer.length) {
             const kib = peakKiB(peak);
@@ -140,8 +140,8 @@ async function exercise(folder, prefix, app, mode) {
     }
 }
 
-export async function checkFetch(folder, prefix) {
+export async function checkFetch(folder, limits) {
     const app = await installed(folder, "fetch", ["socket"], "peer");
-    for (const mode of ["pool", "closed", "post", "partial", "get", "put", "content", "large", "upload"]) await exercise(folder, prefix, app, mode);
+    for (const mode of ["pool", "closed", "post", "partial", "get", "put", "content", "large", "upload"]) await exercise(folder, limits, app, mode);
     console.log("Fetch reuse, closure and retry checks passed");
 }

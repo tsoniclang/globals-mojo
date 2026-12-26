@@ -36,7 +36,16 @@ const driver = resolve(process.env.TSONIC_DRIVER ?? join(root, "../tsonic-mojo/t
 const mojoRoot = process.env.TSONIC_MOJO_ROOT ?? resolve(dirname(driver), "../..");
 const { memoryCheck } = await import(join(mojoRoot, "test/support/build.mjs"));
 const launcher = mac ? process.execPath : local ? "timeout" : "systemd-run";
-const prefix = mac ? [join(mojoRoot, "test/support/darwin.mjs"), "300", "6144"] : local ? ["300"] : limits;
+function prefixFor(seconds) {
+    return mac ? [join(mojoRoot, "test/support/darwin.mjs"), String(seconds), "6144"] : local ? ["300"] : limits;
+}
+const prefix = prefixFor(300);
+
+function networkLimit(seconds) {
+    // The Darwin supervisor starts the deadline once it has a slot.
+    return { prefix: [launcher, ...prefixFor(seconds)], timeout: mac ? 0 : seconds * 1000 };
+}
+
 const recorded = path => taken(`contract/cases/${path}`).toString();
 
 function localLabel(line) {
@@ -144,7 +153,7 @@ await Promise.all(Array.from({ length: 2 }, async () => {
         if (reason !== null) failed.push(`FAIL ${name}\n${reason}`);
     }
 }));
-if (names.includes("tls") && !failed.length) await checkPeers(folder, [launcher, ...prefix]);
+if (names.includes("tls") && !failed.length) await checkPeers(folder, networkLimit(20));
 if (selected("shutdown")) {
     const app = await installed(folder, "shutdown", [], "peer");
     for (const mode of ["derive", "generate"]) {
@@ -164,15 +173,15 @@ if (selected("framing")) {
     names.push("framing");
 }
 if (selected("fetch")) {
-    await checkFetch(folder, [launcher, ...prefix]);
+    await checkFetch(folder, networkLimit(20));
     names.push("fetch");
 }
 if (selected("websocket")) {
-    await checkWebSocket(folder, [launcher, ...prefix]);
+    await checkWebSocket(folder, networkLimit(13));
     names.push("websocket");
 }
 if (selected("exchange")) {
-    await checkExchange(folder, [launcher, ...prefix]);
+    await checkExchange(folder, networkLimit(15));
     names.push("exchange");
 }
 rmSync(folder, { recursive: true });
