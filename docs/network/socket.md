@@ -184,6 +184,10 @@ both ArcPointer counts before freeing storage (`mojo build --emit llvm`,
 `ArcPointer.__deinit__`). ThreadSanitizer with libtsan.so.2 reported
 a race between a decrement and the free.
 
+A successful client connect can precede readiness of the listening
+descriptor. The native control uses the same nonblocking accept and
+readiness retry as a service before checking the data transfer.
+
 The native test runner uses the runtime built alongside the selected
 `TSONIC_DRIVER`, just like an installed client. It adds a private package
 initializer in its own temporary directory. The source runtime and the

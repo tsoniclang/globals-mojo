@@ -86,12 +86,21 @@ def server(address: NativeAddress) raises -> NativeSocket:
     return listener
 
 
+def accept_peer(mut loop: Loop, listener: NativeSocket) raises -> NativeSocket:
+    var peer = socketAccept(listener)
+    while not peer:
+        var pending = socketReadable(loop, listener)
+        finish(loop, pending^)
+        peer = socketAccept(listener)
+    return peer.take()
+
+
 def tcp(mut loop: Loop, address: NativeAddress) raises:
     var listener = server(address)
     var client = socketOpen(addressFamily(address), False)
     var bound = socketName(listener, False)
     start(loop, client, bound)
-    var peer = socketAccept(listener).value().copy()
+    var peer = accept_peer(loop, listener)
     check(addressPort(socketName(client, True)) == addressPort(bound), "peer port")
     socketClose(loop, listener)
     socketClose(loop, listener)
@@ -133,7 +142,7 @@ def shortReads(mut loop: Loop) raises:
     var listener = server(address)
     var client = socketOpen(0, False)
     start(loop, client, address)
-    var peer = socketAccept(listener).value().copy()
+    var peer = accept_peer(loop, listener)
     var data = Array[UInt8, 10](fill=37)
     var kept = List[List[UInt8]]()
     var storage = state[StreamBuffer](loop, 0)
@@ -185,7 +194,7 @@ def interruption(mut loop: Loop) raises:
     var listener = server(addr)
     var client = socketOpen(4, False)
     start(loop, client, socketName(listener, False))
-    var peer = socketAccept(listener).value().copy()
+    var peer = accept_peer(loop, listener)
     var bytes = List[UInt8](length=1024 * 1024, fill=8)
     var short = False
     while True:
