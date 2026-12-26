@@ -297,6 +297,8 @@ errors independently of the shared declaration count.
 - `test/mojo/icu/parts.ts`
 - `test/mojo/observer-error.ts`
 - `test/mojo/observer.ts`
+- `test/mojo/release.ts`
+- `test/mojo/release.out`
 - `test/mojo/shutdown.out`
 - `test/mojo/shutdown.ts`
 - `test/mojo/streams.ts`

@@ -149,6 +149,12 @@ one TLS connection, peer closure between exchanges and no repeated POST.
 
 ## Checks
 
+The common live client completes reads or explicitly aborts pending
+operations. In `test/mojo/release.ts`, use the same HTTP peer to check
+release before headers, a dropped pending body read, an unused values
+sequence and the last owner of a reader without explicit cancellation.
+The peer confirms that those connections closed.
+
 Test independent header snapshots, duplicate cookies, insertion order,
 blob slices within slices, identity of the backing list, form copying,
 multipart bytes against Node after replacing the generated
