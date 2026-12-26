@@ -19,7 +19,9 @@ the program lifetime on Mojo.
 
 Tsonic owns portable algorithms and public interfaces. Mojo supplies
 host operations and calls system libraries. The native modules select
-the operating system at compile time. Numeric operations use native types and platform behavior throughout.
+the operating system at compile time. The [error numbers and clocks](design.md#error-numbers-and-clocks) and
+[native library names](design.md#native-library-names) have one source for both packages.
+Numeric operations use native types. Rounding follows the [shared library contract](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/16-our-libraries.md).
 See [Differences of the targets](differences.md) for numeric results,
 time, text, locale and program lifetime. Typed JSON
 belongs to the separate package `@tsonic/json`.

@@ -246,7 +246,8 @@ program that uses both.
 ### Paired measurements
 
 Run the [paired measurements](https://github.com/tsoniclang/node-js/blob/main/docs/design.md#paired-measurements)
-on one core. Require identical results before comparing times. Keep
+on one core. Require identical results and compare the best of 15 times
+on each side under the [shared limits](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/12-cases.md#cost-on-each-target). Keep
 measurements separate from declaration coverage and ordinary tests.
 
 Use the globals-js client with the native provider. Compare UTF-8
@@ -260,7 +261,9 @@ from ICU 78. Require the same strings and total sizes.
 The native programs exercise the platform directly. On Linux the runner
 uses a bounded systemd scope or a checked inherited scope. On macOS use
 the Mojo driver’s `test/support/darwin.mjs` supervisor for each native
-build and run, with 300 seconds and 6 GiB per command. The portable probes
+build and run, with 300 seconds and 6 GiB per command. Apply the
+[Mac concurrency limits](https://github.com/tsoniclang/tsonic-mojo/blob/main/docs/design/lld/08-tests.md#7-limits-of-a-run) across all runners.
+The portable probes
 compare larger tables with Node. The [shared runner](https://github.com/tsoniclang/globals-js/blob/main/docs/design.md#6-tests)
 runs the installed clients through the Mojo driver and checks output,
 error output and exit status. Use `TSONIC_DRIVER` for the client driver,
