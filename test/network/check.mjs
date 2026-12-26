@@ -1,4 +1,4 @@
-import { appendFileSync, copyFileSync, cpSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { appendFileSync, copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { root } from "../../scripts/take-form.mjs";
@@ -11,7 +11,8 @@ export async function installed(folder, name, modules, native = name) {
     const app = join(folder, name + "-app");
     mkdirSync(provider);
     mkdirSync(join(app, "src"), { recursive: true });
-    for (const file of ["package.json", "tsonic.json", "src"]) {
+    const { files } = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+    for (const file of ["package.json", ...files]) {
         cpSync(join(root, file), join(provider, file), { recursive: true });
     }
     for (const module of modules) {
