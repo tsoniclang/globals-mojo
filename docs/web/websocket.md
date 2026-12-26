@@ -62,8 +62,9 @@ Each client frame uses four fresh bytes from Web Crypto. The native
 framing operation writes the header, mask and masked payload into a single
 owned array with no per-byte calls across the language boundary. Deliver
 it with one write. The writer preserves send order and counts payload
-bytes until each write finishes. Send nothing after closing begins except
-the close handshake itself.
+bytes until each write finishes. Once closing begins, discard new sends.
+The writer finishes queued frames before the close frame, subject to
+the close deadline.
 
 ## Checks
 

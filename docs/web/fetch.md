@@ -115,9 +115,9 @@ order before integrity verification and body delivery. Advertise
 Only then load `libbrotlidec.so.1`. Name the library on failure.
 Decoding advances with the reader. An empty encoded response is empty.
 After the first payload byte require a complete encoding. Decode all
-gzip members in sequence and stop at a zero byte between members. For HTTP
+gzip members in sequence and stop at a zero byte between members.
 Node 26.13.1 can instead return the decoded prefix of a truncated body.
-deflate select zlib framing when the first byte has compression method
+For HTTP deflate select zlib framing when the first byte has compression method
 eight in its low four bits, otherwise use raw deflate. Each decoding
 stage produces at most 64 KiB per pull. A continuous stream has no
 cumulative array limit. A request for the whole body must fit an array.

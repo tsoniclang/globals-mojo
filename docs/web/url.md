@@ -49,7 +49,7 @@ run on any thread. The loader and ICU service are thread-safe, the
 state belongs to one thread, and the output buffer belongs to one call.
 Opening a library or service can fail. A system error from ICU raises,
 separately from invalid domain input. No callback or loan survives the
-call. Both providers take the [same files](../HLD.md#2-files-that-are-copied-from-globals-js).
+call. Both providers take the [same files](../design.md#4-shared-platform-operations).
 
 Compare with Node for emoji, sharp s, final sigma, valid and invalid
 Punycode, hyphens, a long label, right-to-left text with mixed digits,
