@@ -48,7 +48,7 @@ export function checkCurveName(curve: string, label: string): void {
     }
 }
 
-export function checkAesModeName(input: string, label: string): string {
+function checkAesModeName(input: string, label: string): string {
     const name = algorithmName(input);
     if (name !== "AES-CBC" && name !== "AES-CTR" && name !== "AES-GCM" && name !== "AES-KW") {
         failInvalid(label + " name is not supported");
@@ -72,7 +72,7 @@ export function checkEcName(input: string, label: string): string {
     return name;
 }
 
-export function checkUsageValue(usage: string): void {
+function checkUsageValue(usage: string): void {
     if (usage !== "encrypt" && usage !== "decrypt" && usage !== "sign"
         && usage !== "verify" && usage !== "deriveKey" && usage !== "deriveBits"
         && usage !== "wrapKey" && usage !== "unwrapKey") {
@@ -86,11 +86,11 @@ export function checkUsages(usages: Slice<string>): void {
     }
 }
 
-export function checkRawFormat(format: string, label: string): void {
+function checkRawFormat(format: string, label: string): void {
     if (format !== "raw") failInvalid(label + " requires raw format");
 }
 
-export function checkAsymmetricFormat(format: string, label: string): void {
+function checkAsymmetricFormat(format: string, label: string): void {
     if (format !== "pkcs8" && format !== "spki") {
         failInvalid(label + " requires pkcs8 or spki format");
     }
@@ -102,7 +102,7 @@ export function checkExportFormat(format: string): void {
     }
 }
 
-export function checkJwkRecord(jwk: Jwk): void {
+function checkJwkRecord(jwk: Jwk): void {
     const kty = jwk.kty;
     if (kty !== "RSA" && kty !== "EC" && kty !== "oct" && kty !== "OKP") {
         failInvalid("Invalid JWK key type");

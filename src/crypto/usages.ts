@@ -1,6 +1,6 @@
 import { failInvalid, checkUsages } from "./validation";
 
-export function permits(name: string, kind: string, usage: string): boolean {
+function permits(name: string, kind: string, usage: string): boolean {
     if (name === "AES-CBC" || name === "AES-CTR" || name === "AES-GCM") {
         return kind === "secret" && (usage === "encrypt" || usage === "decrypt" || usage === "wrapKey" || usage === "unwrapKey");
     }

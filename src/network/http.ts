@@ -88,7 +88,7 @@ async function receive(
     }
 }
 
-export async function exchange(
+async function exchange(
     connection: owned<Connection>, input: owned<Request>, information: owned<Information | null>
 ): Task<Response> {
     let success = false;

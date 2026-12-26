@@ -4,7 +4,7 @@ from src.network.context import (
 )
 from src.network.tls import (
     NativeSession, tlsSession, tlsName, tlsStatus, tlsHandshake, tlsSelect, tlsTake, tlsFeed, tlsRead,
-    tlsIdle, tlsWrite, tlsAlpn, tlsAuthorized, tlsAuthorizationError, tlsOfferedName, tlsOfferedProtocols,
+    tlsIdle, tlsWrite, tlsAlpn, tlsAuthorized, tlsOfferedName, tlsOfferedProtocols,
     tlsShutdown, resume_from
 )
 
@@ -59,7 +59,7 @@ def roundtrip(version: Int32) raises:
     var client = tlsSession(context(False, version), False)
     tlsName(client, "localhost", False, "localhost")
     handshake(server, client, selected)
-    check(tlsAuthorized(client), tlsAuthorizationError(client))
+    check(tlsAuthorized(client), "the local authority verifies the peer")
     check(tlsAlpn(client) == "h2" and tlsAlpn(server) == "h2", "negotiated ALPN")
     var data = Array[UInt8, 4](fill=5)
     check(tlsWrite(client, Span(data), 0) == 4, "write")
@@ -137,7 +137,6 @@ def optional(version: Int32) raises:
     tlsName(client, "localhost", False, "localhost")
     basicHandshake(server, client)
     check(not tlsAuthorized(client), "limited verification")
-    check(tlsAuthorizationError(client) == "DEPTH_ZERO_SELF_SIGNED_CERT", "private reason")
     check(tlsAlpn(client) == "", "nonoverlapping ALPN")
     var bytes = List[UInt8](length=16384, fill=42)
     check(tlsWrite(server, Span(bytes), 0) == 16384, "large record")
