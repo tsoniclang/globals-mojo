@@ -5,12 +5,8 @@ from tsonic_runtime.task import Pending, Work
 from ..network.openssl import OpenSSL, clear_errors, take_error
 from .handles import NativeCryptoKey
 from .oaep import oaep
+from .functions import IV_LENGTH, GET_TAG, SET_TAG, control, update, finish
 from .material import Secret, invalid, require_success
-
-
-comptime _IV_LENGTH = Int32(0x09)
-comptime _GET_TAG = Int32(0x10)
-comptime _SET_TAG = Int32(0x11)
 
 
 @fieldwise_init
@@ -31,36 +27,6 @@ struct NativeCipher(ImplicitlyCopyable, Identifiable):
 
 def nativeCipher(mode: String, var vector: List[UInt8], var extra: List[UInt8], amount: Int32) -> NativeCipher:
     return NativeCipher(ArcPointer(Parameters(mode, vector^, extra^, Int(amount))))
-
-
-def _control(lib: OwnedDLHandle, ctx: Int, op: Int32, amount: Int, at: Int) raises:
-    var control = lib.get_function[Int32]("EVP_CIPHER_CTX_ctrl")
-    clear_errors(lib)
-    require_success(lib, control(ctx, op, Int32(amount), at), "Cipher parameters")
-
-
-def _update(lib: OwnedDLHandle, ctx: Int, output: Int, data: Span[UInt8, _]) raises -> Int:
-    var update = lib.get_function[Int32]("EVP_CipherUpdate")
-    var count = 0
-    var pos = 0
-    while pos < len(data):
-        var size = Int32(min(1 << 30, len(data) - pos))
-        var written = Int32(0)
-        var to = 0 if output == 0 else output + count
-        clear_errors(lib)
-        var status = update(ctx, to, Pointer(to=written), data.unsafe_ptr().unsafe_offset(pos), size)
-        require_success(lib, status, "Cipher update")
-        count += Int(written)
-        pos += Int(size)
-    return count
-
-
-def _finish(lib: OwnedDLHandle, ctx: Int, to: Int) raises -> Int:
-    var finish = lib.get_function[Int32]("EVP_CipherFinal_ex")
-    var written = Int32(0)
-    clear_errors(lib)
-    require_success(lib, finish(ctx, to, Pointer(to=written)), "Cipher finish")
-    return Int(written)
 
 
 # A partial-width counter may roll over once. Let EVP process each contiguous range.
@@ -141,7 +107,7 @@ struct _Cipher(Work):
             var code = init(ctx, algorithm, Int(0), Int(0), Int32(self.encrypt), Int(0))
             require_success(lib, code, "Cipher initialization")
             if spec.mode == "AES-GCM":
-                _control(lib, ctx, _IV_LENGTH, len(spec.vector), 0)
+                control(lib, ctx, IV_LENGTH, len(spec.vector), 0)
             var vector = Int(spec.vector.unsafe_ptr()) if len(spec.vector) else 0
             clear_errors(lib)
             code = init(ctx, Int(0), self.key.key[].secret.value().data.unsafe_ptr(), vector, Int32(self.encrypt), Int(0))
@@ -160,18 +126,18 @@ struct _Cipher(Work):
                 end -= tag
                 if end < 0:
                     raise invalid("Decryption failed")
-                _control(lib, ctx, _SET_TAG, tag, Int(self.input.data.unsafe_ptr()) + end)
-            _ = _update(lib, ctx, 0, Span(spec.extra))
+                control(lib, ctx, SET_TAG, tag, Int(self.input.data.unsafe_ptr()) + end)
+            _ = update(lib, ctx, 0, Span(spec.extra))
         if spec.mode == "AES-KW" and (end % 8 != 0 or end < (16 if self.encrypt else 24)):
             raise invalid("Invalid wrapped size")
         var split = _split(spec.vector, spec.amount, end) if spec.mode == "AES-CTR" else end
-        var used = _update(lib, ctx, at, Span(self.input.data)[:split])
+        var used = update(lib, ctx, at, Span(self.input.data)[:split])
         if split < end:
             self._restart(lib, ctx)
-            used += _update(lib, ctx, at + used, Span(self.input.data)[split:end])
-        used += _finish(lib, ctx, at + used)
+            used += update(lib, ctx, at + used, Span(self.input.data)[split:end])
+        used += finish(lib, ctx, at + used)
         if self.encrypt and tag:
-            _control(lib, ctx, _GET_TAG, tag, at + used)
+            control(lib, ctx, GET_TAG, tag, at + used)
             used += tag
         return used
 

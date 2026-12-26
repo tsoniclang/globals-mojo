@@ -194,18 +194,24 @@ def _set_rsa(lib: OwnedDLHandle, ctx: Int, bits: Int32, exponent: List[UInt8]) r
 
 
 def generate(lib: OwnedDLHandle, details: Details, bits: Int32, exponent: List[UInt8]) raises -> Int:
+    var kind = family(details)
+    var curve = group(details) if kind == "EC" else String()
+    return generate_key(lib, kind, curve, bits, exponent)
+
+
+def generate_key(lib: OwnedDLHandle, kind: String, name: String, bits: Int32, exponent: List[UInt8]) raises -> Int:
     var start = lib.get_function[Int32]("EVP_PKEY_keygen_init")
     var create = lib.get_function[Int32]("EVP_PKEY_keygen")
     var release = lib.get_function[NoneType]("EVP_PKEY_CTX_free")
-    var ctx = context(lib, family(details))
+    var ctx = context(lib, kind)
     try:
         clear_errors(lib)
         require_success(lib, start(ctx), "Key generation")
-        if family(details) == "RSA":
+        if kind == "RSA":
             _set_rsa(lib, ctx, bits, exponent)
-        elif family(details) == "EC":
+        elif kind == "EC":
             var set = lib.get_function[Int32]("EVP_PKEY_CTX_set_group_name")
-            var curve = group(details) + "\0"
+            var curve = name + "\0"
             clear_errors(lib)
             require_success(lib, set(ctx, curve.as_bytes().unsafe_ptr()), "Unsupported curve")
         var key = 0

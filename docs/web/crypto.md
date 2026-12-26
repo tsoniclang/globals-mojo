@@ -80,12 +80,14 @@ usages, non-extractable keys, incompatible keys and malformed encodings.
 - `src/crypto/cipher.mojo`
 - `src/crypto/cipher.rules.json`
 - `src/crypto/cipher.ts`
+- `src/crypto/derivation.mojo`
 - `src/crypto/derive.mojo`
 - `src/crypto/derive.rules.json`
 - `src/crypto/derive.ts`
 - `src/crypto/fields.mojo`
 - `src/crypto/fields.rules.json`
 - `src/crypto/fields.ts`
+- `src/crypto/functions.mojo`
 - `src/crypto/handles.mojo`
 - `src/crypto/handles.rules.json`
 - `src/crypto/handles.ts`
