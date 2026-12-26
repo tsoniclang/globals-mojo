@@ -14,10 +14,9 @@ struct NativeBlob(ImplicitlyCopyable, Identifiable):
                 and self.count == other.count and self.media == other.media)
 
 
-def storeBytes(data: Span[UInt8, _], media: String) -> NativeBlob:
-    var list = List[UInt8](capacity=len(data))
-    list.extend(data)
-    return NativeBlob(ArcPointer(list^), 0, len(data), media)
+def storeBytes(var data: List[UInt8], media: String) -> NativeBlob:
+    var count = len(data)
+    return NativeBlob(ArcPointer(data^), 0, count, media)
 
 
 def byteRange(blob: NativeBlob, start: Int64, end: Int64, media: String) -> NativeBlob:

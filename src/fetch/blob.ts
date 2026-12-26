@@ -6,7 +6,7 @@ declare class NativeBlob implements ImplicitlyCopyable {
     private constructor();
 }
 
-declare function storeBytes(data: Slice<uint8>, media: string): NativeBlob;
+declare function storeBytes(data: owned<uint8[]>, media: string): NativeBlob;
 declare function byteRange(blob: NativeBlob, start: int64, end: int64, media: string): NativeBlob;
 declare function readBytes(blob: NativeBlob): uint8[];
 declare function byteCount(blob: NativeBlob): int64;
@@ -24,14 +24,14 @@ export class Blob implements ImplicitlyCopyable {
     constructor(data: Slice<uint8>, mediaType: string) {
         this.type = normalizeMediaType(mediaType);
         this.size = int64(data.count);
-        this.handle = storeBytes(data, this.type);
+        this.handle = storeBytes([...data], this.type);
     }
 
     constructor(text: string, mediaType: string) {
         const data = encodeUtf8(text);
         this.type = normalizeMediaType(mediaType);
         this.size = int64(data.count);
-        this.handle = storeBytes(data, this.type);
+        this.handle = storeBytes(move(data), this.type);
     }
 
     constructor(handle: NativeBlob) {
@@ -52,6 +52,10 @@ export class Blob implements ImplicitlyCopyable {
     }
 
     prepare(target: mut<FetchInput<NativeBlob>>): void { target.value = this.handle; }
+}
+
+export function blobFromBytes(data: owned<uint8[]>, media: string): Blob {
+    return new Blob(storeBytes(move(data), normalizeMediaType(media)));
 }
 
 export function bytesOf(blob: Blob): uint8[] {

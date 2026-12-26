@@ -42,7 +42,9 @@ later duplicates. Text stays separate from files. A binary form field
 retains an immutable blob and its effective name until serialization.
 
 `blob.mojo` owns an immutable list through an `ArcPointer`. This lets an
-implicitly copied Blob or File keep its bytes. A slice keeps the same list
+implicitly copied Blob or File keep its bytes. The public slice constructor copies borrowed bytes once. Text encoding and
+whole-body conversion transfer their owned lists into the same backing
+store. A slice keeps the same list
 and a new offset and count. Tsonic clamps both bounds relative to the
 current range, validates the media type and converts text. Each call to
 obtain mutable bytes returns an independent list. Constructors never
@@ -54,7 +56,11 @@ A request and every copy share one slot. A response owns its slot. The
 slot begins empty or holding a stream, with no reader. A transfer takes
 the stream once. Whole-body reads, iteration and cancellation make further
 consumption fail with `ERR_BODY_USED`. Only a chunk reader can continue
-a sequence of chunk reads. A clone before first use installs one branch
+a sequence of chunk reads. A read of an absent body still starts the
+consumer. A query for a missing stream via `body()` or `values()` returns
+null without starting a consumer. Constructing a Request from another
+transfers an inherited body after validation. An explicit replacement
+leaves the source untouched. A clone before first use installs one branch
 of a tee in the original slot and the other in a new slot. The tee holds
 weak references to its branches. Releasing an unread branch does not
 block the remaining reader. No callback or suspension holds a
@@ -77,7 +83,13 @@ of data and a stream whose first read ends are distinct cases.
 Use the six overloads of `fetch.ts` to prepare a request. A request
 without overrides shares the original body slot. The request owns its
 abort signal and the slot may be consumed once. Apply request validation
-before the first exchange. A fragment never goes on the wire or into a
+before the first exchange. The effective method for `no-cors` must be
+GET, HEAD or POST. Keep the empty referrer and the default `about:client`.
+Parse an explicit nonempty referrer as a URL and save the serialized
+value. An inherited referrer and its policy survive construction without
+request overrides. Applying request overrides resets both defaults before
+applying the explicit fields. A locally answered data URL consumes the
+request body slot without reading the upload. A fragment never goes on the wire or into a
 response URL. For data URLs, split the media type at the first comma,
 percent-decode the payload as bytes and apply forgiving Base64 only
 when the final parameter requests it. Other supported schemes are HTTP
@@ -150,7 +162,10 @@ one TLS connection, peer closure between exchanges and no repeated POST.
 ## Checks
 
 The common live client completes reads or explicitly aborts pending
-operations. In `test/mojo/release.ts`, use the same HTTP peer to check
+operations. In the shared client `fetch/ownership.ts`, compare absent body reads and
+stream queries, transfer and clone, referrer parsing, mode validation
+and Blob storage with the common JavaScript provider.
+In `test/mojo/release.ts`, use the same HTTP peer to check
 release before headers, a dropped pending body read, an unused values
 sequence and the last owner of a reader without explicit cancellation.
 The peer confirms that those connections closed.

@@ -208,7 +208,10 @@ export async function send(input: owned<RequestHead>): Task<Response> {
     let url = new URL(input.url);
     url.setHash("");
     const metadata = input.integrity;
-    if (url.protocol() === "data:") return await verified(dataResponse(url, input.signal), metadata);
+    if (url.protocol() === "data:") {
+        input.handle.body.body();
+        return await verified(dataResponse(url, input.signal), metadata);
+    }
     const answer = await exchange(move(input), move(url));
     return await verified(move(answer), metadata);
 }

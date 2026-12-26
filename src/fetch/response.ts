@@ -1,6 +1,6 @@
 import { ReadableStream } from "../streams";
 import { URL } from "../url";
-import { Blob } from "./blob";
+import { Blob, blobFromBytes } from "./blob";
 import { BodyHold } from "./body";
 import { FormData } from "./formdata";
 import { Headers, validateLine } from "./headers";
@@ -251,7 +251,7 @@ export class Response {
     async text(this: mut<Response>): Task<string> { return decodeUtf8(await this.hold.bytes()); }
     async blob(this: mut<Response>): Task<Blob> {
         const type = this.headers.get("content-type") ?? "";
-        return new Blob(await this.hold.bytes(), type);
+        return blobFromBytes(await this.hold.bytes(), type);
     }
 
     async formData(this: mut<Response>): Task<FormData> {

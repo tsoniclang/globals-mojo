@@ -23,7 +23,6 @@ class BodyState {
 
     take(this: mut<BodyState>): ReadableStream | null {
         if (this.used) consumed();
-        if (this.stream === null) return null;
         this.used = true;
         return replace(this.stream, null);
     }
@@ -31,9 +30,8 @@ class BodyState {
     next(this: mut<BodyState>): ReadableStreamDefaultReader | null {
         if (!this.chunked) {
             const stream = this.take();
-            if (stream === null) return null;
-            this.reader = stream.getReader();
             this.chunked = true;
+            if (stream !== null) this.reader = stream.getReader();
         }
         return copy(this.reader);
     }
@@ -115,9 +113,13 @@ export class BodyHold implements Copyable {
         return guard.value.used;
     }
 
-    body(): ReadableStream | null {
+    private take(): ReadableStream | null {
         using guard = this.state.value.lock();
         return guard.value.take();
+    }
+
+    body(): ReadableStream | null {
+        return this.present ? this.take() : null;
     }
 
     values(): AsyncSequence<uint8[]> | null {
@@ -125,7 +127,7 @@ export class BodyHold implements Copyable {
         return stream === null ? null : stream.values();
     }
 
-    bytes(): Task<uint8[]> { return collect(this.body()); }
+    bytes(): Task<uint8[]> { return collect(this.take()); }
 
     readChunk(): Task<uint8[] | null> {
         let reader: ReadableStreamDefaultReader | null;
