@@ -1,6 +1,6 @@
 # performance
 
-`performance.ts` has the class and its entries; `performance.mojo` has the clock and keeps the timeline. It is native to this library, because it needs a state.
+`performance.ts` exports the public classes from `performance/clock.ts`. The native clock and thread-local timeline live in `performance/clock.mojo`, shared with node-mojo.
 
 `performance.ts` has static methods with one name, such as `mark`. The compiler selects each overload by its inputs.
 
@@ -80,6 +80,8 @@ An idle registration never keeps a program alive past main.
 
 ### Files of performance
 
-- `src/performance.mojo`
-- `src/performance.rules.json`
 - `src/performance.ts`
+- `src/performance/__init__.mojo`
+- `src/performance/clock.mojo`
+- `src/performance/clock.rules.json`
+- `src/performance/clock.ts`

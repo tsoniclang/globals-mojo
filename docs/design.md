@@ -32,7 +32,7 @@ to this target and the source copier have their own rows.
 | delivery | events | Event dispatch, subscriptions and private task signals | abort, performance, subscriptions | `src`, `src/events` | `src/events.ts` | `docs/web/events.md` | `contract/cases/events` |
 | delivery | abort | Cancellation and linked signals | subscriptions, timers | `src`, `src/abort` | `src/abort.ts` | `docs/web/abort.md` | `contract/cases/abort` |
 | delivery | timers | Scheduled callback handles | — | `src`, `src/timers` | `src/timers.ts` | `docs/web/timers.md` | `contract/cases/timers` |
-| delivery | performance | Clock, timeline and observers | subscriptions, timers | `src` | `src/performance.ts` | `docs/web/performance.md` | `contract/cases/performance` |
+| delivery | performance | Clock, timeline and observers | subscriptions, timers | `src`, `src/performance` | `src/performance.ts` | `docs/web/performance.md` | `contract/cases/performance` |
 | delivery | subscriptions | Listener handles and error reporting | — | `src/subscriptions` | — | `docs/web/events.md` | `contract/cases/subscriptions` |
 | services | streams | Byte streams and transforms | abort, events, subscriptions | `src`, `src/streams` | `src/streams.ts` | `docs/web/streams.md` | `contract/cases/streams` |
 | services | fetch | HTTP requests, responses, body lifetime and form data | abort, crypto, events, network, streams, subscriptions, text, url | `src`, `src/fetch` | `src/fetch.ts` | `docs/web/fetch.md` | `contract/cases/fetch` |
@@ -62,8 +62,8 @@ from the package root.
 
 Count at most 600 lines per file and 20 direct units per folder. Group
 files sharing a stem, including native implementations, rules and
-expected outputs. A required Mojo package initializer with only comments
-or whitespace contributes no unit. Three units with the same first word
+expected outputs. Mojo requires `__init__.mojo` in each package, so this
+file does not count as a unit. Three units with the same first word
 belong in a folder of that name. Keep runners in `test/support` and
 other tests in their subject folders.
 
@@ -189,7 +189,7 @@ calling program code. Tsonic owns listener arguments and dispatch.
 | `console/__init__.mojo` | Backtrace and monotonic clock |
 | `websocket/lifetime.mojo` | Starts and retains a WebSocket activity on the loop |
 | `websocket/frames.mojo` | Frames and masks a borrowed payload in one allocation |
-| `performance.mojo` | Process start from `/proc/self/stat`, `CLOCK_BOOTTIME` and `sysconf` |
+| `performance/clock.mojo` | Process start from `/proc/self/stat`, `CLOCK_BOOTTIME` and `sysconf` |
 | `date.mojo` and `text/clock.mojo` | glibc calendar, 64-bit time and real-time clock |
 | `intl/icu.mojo` | Versioned `libicuuc.so`, matching `libicui18n.so` for Intl and `RTLD_NODELETE` |
 

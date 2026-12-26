@@ -4,7 +4,8 @@ All of it is written in the language; there is no native file. A string of Mojo 
 
 | File | Content |
 | --- | --- |
-| `text.ts` | `TextEncoder`, `TextEncodeIntoResult`, `TextDecoder`, `TextDecoderOptions`, `TextDecodeOptions` |
+| `text.ts` | Public exports |
+| `text/codecs.ts` | `TextEncoder`, `TextEncodeIntoResult`, `TextDecoder`, `TextDecoderOptions`, `TextDecodeOptions` |
 | `text/label.ts` | `encodingOf(label)`: `utf-8`, `utf-16le`, `utf-16be` or `windows-1252` for the labels of the Encoding standard; another label is an error `ERR_INVALID_ARG_VALUE` |
 | `text/utf8.ts`, `text/utf16.ts` | decoders that keep an unfinished character between two pieces; wrong input gives U+FFFD, or an error `ERR_ENCODING_INVALID` with `fatal` |
 | `text/singlebyte.ts` | windows-1252 |
@@ -52,6 +53,7 @@ The operations use caller-owned buffers and no shared state.
 - `src/text/base64.rules.json`
 - `src/text/base64.ts`
 - `src/text/clock.mojo`
+- `src/text/codecs.ts`
 - `src/text/cstring.mojo`
 - `src/text/hex.ts`
 - `src/text/join.mojo`
