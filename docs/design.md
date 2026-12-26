@@ -27,12 +27,12 @@ to this target and the source copier have their own rows.
 | values | intl | Locale selection, calendars, presentation and segmentation | system, text | `src`, `src/intl` | `src/intl.ts` | `docs/web/intl.md` | `contract/cases/intl` |
 | values | date | Calendar and time zone | intl, text | `src`, `src/date` | `src/date.ts` | `docs/web/date.md` | `contract/cases/date` |
 | values | url | Address and search parameter state | intl, text | `src`, `src/url` | `src/url.ts` | `docs/web/url.md` | `contract/cases/url` |
-| values | system | Native library names, OpenSSL loader, system errors and descriptor writes | text | `src/system` | — | `docs/design.md` | `test/native` |
+| values | system | Native library names, OpenSSL loader, clocks, system errors and descriptor writes | text | `src/system` | — | `docs/design.md` | `test/native` |
 | values | package | Native package initializer | — | `src` | — | `docs/design.md` | `test/support` |
 | delivery | events | Event dispatch, subscriptions and private task signals | abort, performance, subscriptions | `src`, `src/events` | `src/events.ts` | `docs/web/events.md` | `contract/cases/events` |
 | delivery | abort | Cancellation and linked signals | subscriptions, timers | `src`, `src/abort` | `src/abort.ts` | `docs/web/abort.md` | `contract/cases/abort` |
 | delivery | timers | Scheduled callback handles | — | `src`, `src/timers` | `src/timers.ts` | `docs/web/timers.md` | `contract/cases/timers` |
-| delivery | performance | Clock, timeline and observers | subscriptions, timers | `src`, `src/performance` | `src/performance.ts` | `docs/web/performance.md` | `contract/cases/performance` |
+| delivery | performance | Clock, timeline and observers | subscriptions, system, timers | `src`, `src/performance` | `src/performance.ts` | `docs/web/performance.md` | `contract/cases/performance` |
 | delivery | subscriptions | Listener handles and error reporting | — | `src/subscriptions` | — | `docs/web/events.md` | `contract/cases/subscriptions` |
 | services | streams | Byte streams and transforms | abort, events, subscriptions, system | `src`, `src/streams` | `src/streams.ts` | `docs/web/streams.md` | `contract/cases/streams` |
 | services | fetch | HTTP requests, responses, body lifetime and form data | abort, crypto, events, network, streams, subscriptions, text, url | `src`, `src/fetch` | `src/fetch.ts` | `docs/web/fetch.md` | `contract/cases/fetch` |
@@ -115,6 +115,22 @@ The private loop signal in `events/wake.mojo` serves stream and network
 waiters in both packages. The node-mojo form consumes the private modules it uses. Shared source
 fixes land here first. No process-global table bridges the packages.
 
+### Error numbers and clocks
+
+`system/errno.mojo` owns the ordered name and number rows of
+`node:os.constants.errno`. Each row selects a number at compile time.
+Keep aliases as separate rows. `errno_count()` gives the number of
+rows and `errno_row(index)` gives a name and number for a valid index.
+The native constants come from these rows. `code_name(code)` takes
+the first matching name. For other codes use a host name where
+available, then E followed by the number. `describe` appends the
+system's message. Capture the number before another host call.
+
+`system/clock.mojo` owns the process age in seconds and monotonic
+nanoseconds. Both packages use these clocks for elapsed time. The
+[performance timeline](web/performance.md) owns the conversion
+to an origin and millisecond readings.
+
 ### Native library names
 
 `system/libraries.mojo` selects the ABI file names at compile time for
@@ -194,15 +210,16 @@ calling program code. Tsonic owns listener arguments and dispatch.
 | `system/libraries.mojo` | File names for native library handles |
 | `system/openssl.mojo` | Lazy OpenSSL 3 initialization before crypto or TLS, thread-local errors |
 | `text/cstring.mojo` | Copies of terminated C strings and bounded byte buffers |
-| `system/errno.mojo` | Thread-local errno, `strerrorname_np` and `strerror` |
-| `system/write.mojo` | `pwritev2`, `RWF_NOSIGNAL`, signal masks and `sigtimedwait` |
+| `system/clock.mojo` | Monotonic time, real time and process age from Linux procfs or macOS proc_pidinfo |
+| `system/errno.mojo` | Error names, thread-local errno and strerror |
+| `system/write.mojo` | Linux `pwritev2` and masked fallback, macOS `F_SETNOSIGPIPE` and `writev` |
 | `subscriptions/report.mojo` | A failed listener scheduled on the current loop |
 | `timers/__init__.mojo` and `timers/handles.mojo` | Loop registration with the runtime timer token |
 | `console/__init__.mojo` | Backtrace and monotonic clock |
 | `websocket/lifetime.mojo` | Starts and retains a WebSocket activity on the loop |
 | `websocket/frames.mojo` | Frames and masks a borrowed payload in one allocation |
-| `performance/clock.mojo` | Process start from `/proc/self/stat`, `CLOCK_BOOTTIME` and `sysconf` |
-| `date.mojo` and `text/clock.mojo` | glibc calendar, 64-bit time and real-time clock |
+| `performance/clock.mojo` | Timeline origin from the system clock |
+| `date.mojo` and `text/clock.mojo` | Host calendar, 64-bit time and real-time clock |
 | `intl/icu.mojo` | Versioned `libicuuc.so`, matching `libicui18n.so` for Intl and `RTLD_NODELETE` |
 
 Use the array spread for a snapshot of contiguous values. Use
@@ -260,6 +277,7 @@ errors independently of the shared declaration count.
 ### Files of system
 
 - `src/system/__init__.mojo`
+- `src/system/clock.mojo`
 - `src/system/errno.mojo`
 - `src/system/libraries.mojo`
 - `src/system/openssl.mojo`
@@ -300,6 +318,7 @@ errors independently of the shared declaration count.
 - `test/native/console.mojo`
 - `test/native/date.mojo`
 - `test/native/domain.mojo`
+- `test/native/errno.mojo`
 - `test/native/frames.mojo`
 - `test/native/intl.mojo`
 - `test/native/join.mojo`

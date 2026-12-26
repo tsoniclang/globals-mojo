@@ -229,9 +229,10 @@ retired output is terminal, including for TLS protocol writes.
 
 ## Platform boundary
 
-The Linux x86-64 host supplies libc. OpenSSL is loaded only on demand.
+Linux x86-64 and macOS on Apple silicon supply libc. OpenSSL is loaded only on demand.
 Every system error retains its structured code. The system module
 `src/system/errno.mojo` sits below both network and console. It owns
+the [error numbers](../design.md#error-numbers-and-clocks),
 `errno`, `clear_errno`, `describe` and `failure(call, code)`.
 Read and clear the calling thread’s error through `std.ffi.get_errno`
 and `std.ffi.set_errno`. For `strerror`, the C result is a pointer to

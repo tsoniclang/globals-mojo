@@ -4,6 +4,7 @@
 import { execFile } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+import { constants } from "node:os";
 import { domainToASCII, domainToUnicode } from "node:url";
 import { checkExchange } from "../network/exchange.mjs";
 import { checkFetch } from "../network/fetch.mjs";
@@ -71,6 +72,7 @@ const programs = {
     frames: [{ expected: "" }],
     number: [{ args: numbers, expected: "" }],
     pipe: [{ expected: "" }],
+    errno: [{ expected: Object.entries(constants.errno).map(([name, code]) => `${name} ${code}\n`).join("") }],
     openssl: [{ expected: "" }],
     socket: [{ expected: "" }],
     tls: [{ expected: "" }],

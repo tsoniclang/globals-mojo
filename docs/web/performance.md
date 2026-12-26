@@ -8,7 +8,14 @@
 
 `Timeline` is a `Defaultable` state of the backend (part 5, section 5 of its design): one for each thread, made at the first call, released with the loop. It holds the recorded entries and the two origins of the thread's times.
 
-The origin is the start of the process: the age of the process is `CLOCK_BOOTTIME` minus the start time in `/proc/self/stat`. `now()` is `CLOCK_MONOTONIC` minus the origin, in milliseconds with a fraction. `timeOrigin()` is the origin as a time since 1970. Without `/proc` the origin is the first call.
+The origin is the start of the process. On Linux take the age from
+`CLOCK_BOOTTIME` minus the start ticks in `/proc/self/stat` divided by
+the clock frequency. On macOS use `proc_pidinfo(PROC_PIDTBSDINFO)` and
+subtract the process start in seconds and microseconds from real time.
+If the process record is unavailable the timeline starts at first use.
+`now()` measures fractional milliseconds from the origin with
+`CLOCK_MONOTONIC`. `timeOrigin()` is the origin in milliseconds since 1970.
+The system clock owns the host record and clock numbers.
 
 The same source supplies the clock, entry storage and observer delivery
 for `node:perf_hooks` on Mojo. An entry can hold a string detail. The

@@ -3,6 +3,7 @@
 from std.ffi import external_call
 from ..system.write import write_all
 from ..system.errno import failure
+from ..system.clock import monotonic_ns
 
 
 struct ConsoleState(Defaultable, Movable):
@@ -98,17 +99,11 @@ def nativeCountReset(mut state: ConsoleState) raises:
     nativeCountResetLabel(state, "default")
 
 
-def _now() -> Int64:
-    var time = Array[Int64, 2](fill=0)
-    _ = external_call["clock_gettime", Int32](Int32(1), time.unsafe_ptr())
-    return time[0] * 1_000_000_000 + time[1]
-
-
 def nativeTimeLabel(mut state: ConsoleState, label: String) raises:
     if label in state.timers:
         _print(state, 2, String("Warning: Label '", label, "' already exists for console.time()"))
     else:
-        state.timers[label] = _now()
+        state.timers[label] = monotonic_ns()
 
 
 def nativeTime(mut state: ConsoleState) raises:
@@ -121,7 +116,7 @@ def _elapsed(mut state: ConsoleState, label: String, end: Bool) raises:
         var method = String("timeEnd") if end else String("timeLog")
         _print(state, 2, String("Warning: No such label '", label, "' for console.", method, "()"))
         return
-    var elapsed = _now() - start
+    var elapsed = monotonic_ns() - start
     if end:
         _ = state.timers.pop(label)
     var micros = (elapsed + 500) // 1000

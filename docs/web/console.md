@@ -26,13 +26,18 @@ including warnings, can raise the system error. `nativeGroupEnd` only
 decreases a positive depth. `nativeGroupEmpty` and
 `nativeGroupCollapsedEmpty` only increase the depth. None of these
 operations writes or has a failure channel. The monotonic clock takes a
-valid Linux clock id and writes to a local timespec.
+valid host clock id and writes to a local timespec.
 
 ## Output
 
-`src/system/write.mojo` owns the Linux write operation, also copied by node-mojo.
+`src/system/write.mojo` owns the write operation, also copied by node-mojo.
 Read errno and report a system failure through `src/system/errno.mojo`.
-Every non-socket cursor write uses `pwritev2` with offset −1 and `RWF_NOSIGNAL`
+On macOS set `F_SETNOSIGPIPE` on the open file description before
+a cursor write. Keep the flag on for other writers on this description.
+Report any failure before writing. Use `writev` without changing any
+thread signal mask, pending signal or process disposition.
+
+On Linux every non-socket cursor write uses `pwritev2` with offset −1 and `RWF_NOSIGNAL`
 (0x100). Linux [6.18 defines the flag](https://github.com/torvalds/linux/blob/v6.18/include/uapi/linux/fs.h#L400-L406)
 and [applies it to pipe writes](https://github.com/torvalds/linux/blob/v6.18/fs/pipe.c#L428-L432).
 This preserves the descriptor cursor behavior of `write` and
@@ -45,7 +50,7 @@ on a short result. A file handle can return that short count. Both
 clients retry EINTR and keep the original descriptor open. Check a short
 write to a nonblocking pipe and a positioned write rejected with ESPIPE.
 
-EOPNOTSUPP writes nothing. Only on this result use a guarded write for
+On Linux EOPNOTSUPP writes nothing. Only on this result use a guarded write for
 that attempt. Never cache support. Save the calling thread's signal mask,
 block SIGPIPE and check if it was already pending. Save errno immediately
 after writing. On EPIPE with no earlier pending signal, consume a fresh

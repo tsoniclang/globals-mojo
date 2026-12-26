@@ -1,4 +1,5 @@
 from std.ffi import OwnedDLHandle, RTLD
+from src.system.libraries import icuuc
 from src.intl.icu import ICU, Services, common, intl
 from src.intl.lists import nativeList
 from src.intl.parts import nativePartsText
@@ -18,7 +19,7 @@ def main() raises:
     if first.major == uc.major and not (first is second.get().uc):
         raise Error("Intl opened its own copy of the same common library")
 
-    var library = OwnedDLHandle(String("libicuuc.so.", uc.major), RTLD.NOW | RTLD.NODELETE)
+    var library = OwnedDLHandle(icuuc(uc.major), RTLD.NOW | RTLD.NODELETE)
     var accepted = False
     try:
         _ = ICU(library^, uc.major + 1)
