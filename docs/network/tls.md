@@ -118,7 +118,9 @@ Never allow an unoffered protocol to be chosen.
 
 SSL_set_SSL_CTX changes the certificate. Explicitly install the selected
 trust store, client-certificate request and verification policy, minimum
-and maximum versions, options and ALPN selection on that SSL. The session
+and maximum versions and options on that SSL. Keep the server's fixed
+ALPN list across an SNI context switch. Only a protocol selected by
+the ALPN callback replaces that list for the session. The session
 retains its initial and selected contexts until OpenSSL has released
 all references. An ALPN callback reads only the negotiated server list
 and the client's offered bytes and returns a matching protocol or the
