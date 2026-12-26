@@ -154,7 +154,21 @@ def configured() raises:
     raise Error("missing dictionary accepted")
 
 
+# Exercise two live streams through the installed zlib. LLVM may export
+# the same entry points with a different private stream layout.
+def independent_streams() raises:
+    var first = nativeCodec(31, False)
+    var second = nativeCodec(31, False)
+    nativePut(first, [1, 2, 3], True)
+    nativePut(second, [4, 5], True)
+    if drain(second, "second") != gzip_member([4, 5]):
+        raise Error("second gzip stream changed")
+    if drain(first, "first") != gzip_member([1, 2, 3]):
+        raise Error("first gzip stream changed")
+
+
 def main() raises:
+    independent_streams()
     configured()
     members()
     var original = List[UInt8]()

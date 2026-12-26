@@ -1,7 +1,7 @@
 # Versioned symbols of one ICU installation.
 from std.memory import ArcPointer
-from std.ffi import OwnedDLHandle, RTLD
-from ..system.loader import service as once
+from std.ffi import OwnedDLHandle
+from ..system.loader import open_library, service as once
 from ..system.libraries import icuuc, icui18n
 
 
@@ -30,7 +30,7 @@ def load_icu(high: Int) raises -> Optional[ICU]:
     for major in range(high, 73, -1):
         var library: OwnedDLHandle
         try:
-            library = OwnedDLHandle(icuuc(major), RTLD.NOW | RTLD.NODELETE)
+            library = open_library(icuuc(major))
         except:
             continue
         return ICU(library^, major)
@@ -88,7 +88,7 @@ def _pair() raises -> International:
     while True:
         var data: OwnedDLHandle
         try:
-            data = OwnedDLHandle(icui18n(uc.major), RTLD.NOW | RTLD.NODELETE)
+            data = open_library(icui18n(uc.major))
         except:
             var lower = load_icu(uc.major - 1)
             if not lower:

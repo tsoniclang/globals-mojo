@@ -423,3 +423,9 @@ acquire ordering. On failure restore zero and propagate the loader error.
 Keep the bounded records and handles alive through process exit so
 workers and destructors can still call them. System calls available
 through the ordinary platform link use that link directly.
+
+Open each library through `system/loader.mojo` with immediate, local
+resolution and keep it loaded. On glibc add `RTLD_DEEPBIND` so internal
+calls use the library's own definitions even when LLVM exports a different
+Zlib or Zstd implementation. macOS uses two-level namespaces, and Linux
+sanitizer tests omit deep binding to preserve allocator interception.

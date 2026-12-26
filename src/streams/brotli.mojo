@@ -1,6 +1,6 @@
-from std.ffi import OwnedDLHandle, RTLD
+from std.ffi import OwnedDLHandle
 from std.memory import ArcPointer
-from ..system.loader import service
+from ..system.loader import open_library, service
 from .input import CodecInput
 from ..system.libraries import BROTLIDEC
 
@@ -8,7 +8,7 @@ from ..system.libraries import BROTLIDEC
 def _open() raises -> OwnedDLHandle:
     var owner: OwnedDLHandle
     try:
-        owner = OwnedDLHandle(BROTLIDEC, RTLD.NOW | RTLD.NODELETE)
+        owner = open_library(BROTLIDEC)
     except:
         raise Error(String("Brotli decompression requires ", BROTLIDEC))
     return owner^

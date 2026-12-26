@@ -1,14 +1,14 @@
-from std.ffi import OwnedDLHandle, RTLD
+from std.ffi import OwnedDLHandle
 from std.sys import size_of
 from .libraries import CRYPTO, SSL
-from .loader import service
+from .loader import open_library, service
 
 
 comptime OPENSSL_INIT_NO_ATEXIT = UInt64(0x00080000)
 
 
 def load_crypto() raises -> OwnedDLHandle:
-    var library = OwnedDLHandle(CRYPTO, RTLD.NOW | RTLD.NODELETE)
+    var library = open_library(CRYPTO)
     # Workers may still be running when the program returns.
     var initialize = library.get_function[Int32]("OPENSSL_init_crypto")
     if initialize(OPENSSL_INIT_NO_ATEXIT, Int(0)) != 1:
@@ -25,7 +25,7 @@ def crypto_handle() raises -> Handle:
 
 def _open_tls() raises -> OwnedDLHandle:
     _ = crypto_handle()
-    return OwnedDLHandle(SSL, RTLD.NOW | RTLD.NODELETE)
+    return open_library(SSL)
 
 
 struct OpenSSL(Defaultable, Movable):

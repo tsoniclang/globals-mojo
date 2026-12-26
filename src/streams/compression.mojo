@@ -1,7 +1,7 @@
 # LP64 z_stream. zlib verifies the structure size at initialization.
-from std.ffi import OwnedDLHandle, RTLD
+from std.ffi import OwnedDLHandle
 from std.memory import ArcPointer
-from ..system.loader import service
+from ..system.loader import open_library, service
 from std.sys import size_of
 from .input import CodecInput
 from ..system.libraries import Z
@@ -57,7 +57,7 @@ struct DeflateOptions(Copyable):
 
 
 def _open() raises -> OwnedDLHandle:
-    return OwnedDLHandle(Z, RTLD.NOW | RTLD.NODELETE)
+    return open_library(Z)
 
 
 def _library() raises -> ref[ImmUntrackedOrigin] OwnedDLHandle:

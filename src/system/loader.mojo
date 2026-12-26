@@ -1,9 +1,19 @@
 from std.atomic import Atomic
-from std.ffi import external_call
+from std.ffi import OwnedDLHandle, RTLD, external_call
 from std.memory.alloc import unsafe_alloc
-from std.sys import inlined_assembly
+from std.sys import inlined_assembly, is_defined
 from std.sys.info import CompilationTarget
 from ..system import PACKAGE
+
+
+def open_library(name: String) raises -> OwnedDLHandle:
+    comptime flags = RTLD.NOW | RTLD.NODELETE
+    comptime if CompilationTarget.is_linux() and not is_defined["TSONIC_SANITIZER_TEST"]():
+        # Prefer the library's own symbols over LLVM's embedded codecs.
+        comptime deepbind = 0x8
+        return OwnedDLHandle(name, flags | deepbind)
+    else:
+        return OwnedDLHandle(name, flags)
 
 
 @always_inline
