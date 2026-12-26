@@ -3,6 +3,8 @@
 [The public contract](HLD.md) sets the scope. All public operations have implementations.
 No operation has a confirmed platform exclusion.
 
+Outside ASCII, programs cannot rely on identical `TextEncoder.encodeInto().read` counts or `URLSearchParams.sort()` key order across targets. See [platform differences](differences.md).
+
 ## Implemented
 
 Console, math, number parsing, Intl, Date, URL,
