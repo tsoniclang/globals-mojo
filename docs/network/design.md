@@ -23,7 +23,7 @@ Neither package uses the other at run time.
 | `headers.ts` | Request and response lines, headers and trailers |
 | `token.ts` | ASCII token predicate for the two providers and node-js |
 | `pool.ts`, `pool.mojo`, `pool.rules.json` | Idle pairs, limits, expiry and handoff |
-| `framing.ts` | Content length, chunks and end of body |
+| `framing.ts`, `framing.mojo`, `framing.rules.json` | Content length, chunks, end of body and byte runs |
 | `__init__.mojo` | Native package boundary |
 
 A new `Connection()` owns no operating system resources. The handle is
@@ -290,6 +290,8 @@ runs against the local servers of `test/network/exchange.mjs`.
 - `src/network/context.mojo`
 - `src/network/context.rules.json`
 - `src/network/context.ts`
+- `src/network/framing.mojo`
+- `src/network/framing.rules.json`
 - `src/network/framing.ts`
 - `src/network/headers.ts`
 - `src/network/http.ts`

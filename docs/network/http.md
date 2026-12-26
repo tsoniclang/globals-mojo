@@ -42,10 +42,16 @@ another field list. The public request still receives its own values.
 ## Framing
 
 The Tsonic `Decoder` consumes an owned input at a time. Keep a byte
-cursor and scan a split line once. Reserve 64 bytes for the first
-line and reuse the same allocation across fields and split reads.
-This covers a method, a short target and a host field without growing
-from one byte at a time. A longer line grows under the same limit. Deliver each head before reading
+cursor and scan a split line once. `asciiRun(bytes, mark)` in
+`framing.mojo` counts adjacent printable ASCII bytes up to a caller's
+delimiter. It borrows a bounded slice on any thread, cannot fail and
+keeps no state or aliases. Tsonic selects a colon while reading a
+field name and handles controls, Latin-1, split runs, size accounting
+and CRLF. Decode an ordinary contiguous part from its slice directly.
+Only a split part or a conversion needs the reusable byte list.
+Keep the name across a split. An empty value after a colon is still
+a field. Reject a missing colon and validate names and values by
+the same rules as before. Deliver each head before reading
 body framing. Expose the parser's buffered-byte test separately from
 the test for a complete, persistent and reusable connection. Only the
 former determines whether the server can read ahead. Parse the upgrade
@@ -107,10 +113,11 @@ defaults belong to the wire, separate from the fields the program
 set. Supply them only when the message permits it. Emit fixed names
 and known values directly. Preserve all checks on caller-supplied
 names, values, conflicting lengths and transfer codings. Count the
-generated fields and bytes against the same limits. Assemble the
-head as bounded text, append whole strings and use its bytes directly
-for ASCII. For a head containing Latin-1 above 127, produce one byte
-per character.
+generated fields and bytes against the same limits. Reserve the list
+of text parts for the given fields, at most five generated fields
+and the delimiters. Join once at the measured size. Use the bytes
+directly for ASCII. For Latin-1 above 127 reserve one byte per
+character for conversion.
 
 ## Exchange
 
