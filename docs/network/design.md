@@ -174,6 +174,13 @@ successful read copies exactly the received bytes into an owned list,
 including zero bytes for an empty datagram. `packetData` transfers that
 list to Tsonic. The scratch address never enters a packet or a wait.
 Check buffer reuse, empty packets and distinct payloads in both families.
+Expose `socketReceive`, `socketSend`, `socketReadable` and `socketWritable`
+to the library's datagram code. The caller owns batching, wait order
+and cancellation so it can deliver an immediate result without starting
+a task per system call. `socketSetBuffer` and `socketGetBuffer` call
+`setsockopt` and `getsockopt` once for `SO_SNDBUF` or `SO_RCVBUF`. Like
+the existing options they can fail, run on the program loop and cannot
+enter a listener. Linux returns its adjusted size in bytes.
 
 There is one reader and one writer at the descriptor. Serialize competing
 operations before registering a wait. Each direction registers at most
