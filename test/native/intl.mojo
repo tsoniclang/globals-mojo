@@ -18,7 +18,7 @@ def main() raises:
     if first.major == uc.major and not (first is second.get().uc):
         raise Error("Intl opened its own copy of the same common library")
 
-    var library = OwnedDLHandle(String("libicuuc.so.", uc.major), RTLD.NOW)
+    var library = OwnedDLHandle(String("libicuuc.so.", uc.major), RTLD.NOW | RTLD.NODELETE)
     var accepted = False
     try:
         _ = ICU(library^, uc.major + 1)
