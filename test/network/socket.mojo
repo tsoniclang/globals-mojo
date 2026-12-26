@@ -249,6 +249,14 @@ def datagram(mut loop: Loop, address: NativeAddress) raises:
     check(socketGetBuffer(sender, True) > 0, "send buffer")
     check(socketGetBuffer(receiver, False) > 0, "receive buffer")
     socketTTL(sender, 2, False)
+    if addressFamily(address) == 4:
+        socketTTL(sender, 0, True)
+        socketTTL(sender, 255, True)
+        try:
+            socketTTL(sender, 256, True)
+            raise Error("invalid multicast TTL accepted")
+        except problem:
+            check(String(problem).startswith("EINVAL:"), "multicast TTL out of range")
     socketTTL(sender, 1, True)
     socketFlag(sender, False, True)
     socketFlag(sender, True, False)

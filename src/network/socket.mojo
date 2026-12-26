@@ -426,6 +426,8 @@ def socketTTL(sock: NativeSocket, ttl: UInt32, multicast: Bool) raises:
     if sock.state[].family == INET6:
         _number(sock, 41, _V6_TTL_GROUP if multicast else _V6_TTL, Int32(ttl))
     elif multicast:
+        if ttl > 255:
+            raise failure("setsockopt", EINVAL)
         var value = UInt8(ttl)
         _set(sock, 0, _IP_TTL_GROUP, Pointer(to=value), 1)
     else:
