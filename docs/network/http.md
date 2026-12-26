@@ -50,8 +50,8 @@ field name and handles controls, Latin-1, split runs, size accounting
 and CRLF. Decode an ordinary contiguous part from its slice directly.
 Only a split part or a conversion needs the reusable byte list.
 Keep the name across a split. An empty value after a colon is still
-a field. Reject a missing colon and validate names and values by
-the same rules as before. Deliver each head before reading
+a field. Reject a missing colon and validate names and values against
+the same grammar for both split and contiguous fields. Deliver each head before reading
 body framing. Expose the parser's buffered-byte test separately from
 the test for a complete, persistent and reusable connection. Only the
 former determines whether the server can read ahead. Parse the upgrade
