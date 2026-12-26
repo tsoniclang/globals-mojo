@@ -47,8 +47,8 @@ def _size(bytes: Span[UInt8, _]) -> Int:
 def _copy(mut target: Hello, extension: _Ext, ssl: Int, kind: UInt32) -> Bool:
     var address = 0
     var count = 0
-    var ok = extension(ssl, kind, Pointer(to=address).unsafe_origin_cast[MutUnsafeAnyOrigin](),
-                       Pointer(to=count).unsafe_origin_cast[MutUnsafeAnyOrigin]())
+    var ok = extension(ssl, kind, Pointer(to=address),
+                       Pointer(to=count))
     if not ok:
         return True
     if count < 2 or count > 65535:

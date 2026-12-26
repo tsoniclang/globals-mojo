@@ -352,7 +352,7 @@ def tlsRead(session: NativeSession, size: UInt32) raises -> Optional[List[UInt8]
     data.resize(unsafe_uninit_length=limit)
     var read = 0
     var result = state.api.read(state.ssl, Int(data.unsafe_ptr()), limit,
-                                Pointer(to=read).unsafe_origin_cast[MutUnsafeAnyOrigin]())
+                                Pointer(to=read))
     if result != 1:
         state.classify(result)
         if state.status != 6:
@@ -369,7 +369,7 @@ def tlsWrite(session: NativeSession, data: Span[UInt8, _], offset: UInt32) raise
     var count = min(16384, len(part))
     var written = 0
     var result = state.api.write(state.ssl, Int(part.unsafe_ptr()), count,
-                                 Pointer(to=written).unsafe_origin_cast[MutUnsafeAnyOrigin]())
+                                 Pointer(to=written))
     if result != 1:
         state.classify(result)
         return 0
@@ -384,7 +384,7 @@ def tlsTake(session: NativeSession) raises -> List[UInt8]:
         data.resize(unsafe_uninit_length=count)
         var got = 0
         if state.api.take(state.output, Int(data.unsafe_ptr()), count,
-                          Pointer(to=got).unsafe_origin_cast[MutUnsafeAnyOrigin]()) != 1 or got != count:
+                          Pointer(to=got)) != 1 or got != count:
             raise Error("ERR_TLS_PROTOCOL: Cannot drain output BIO")
     return data^
 
@@ -396,7 +396,7 @@ def tlsFeed(session: NativeSession, bytes: Span[UInt8, _]) raises:
         return
     var written = 0
     if state.api.feed(state.input, Int(bytes.unsafe_ptr()), len(bytes),
-                      Pointer(to=written).unsafe_origin_cast[MutUnsafeAnyOrigin]()) != 1 or written != len(bytes):
+                      Pointer(to=written)) != 1 or written != len(bytes):
         raise Error("ERR_TLS_PROTOCOL: Cannot feed input BIO")
 
 

@@ -73,7 +73,7 @@ struct DigestNames(Movable):
         self.lookup = symbol[def(_Input) thin abi(.c) -> Int](lib, "EVP_get_digestbyname")
 
     def find(self, label: ImmSpan[UInt8, _]) -> Int:
-        return self.lookup(label.unsafe_ptr().unsafe_origin_cast[ImmUnsafeAnyOrigin]())
+        return self.lookup(label.unsafe_ptr())
 
 
 # OSSL_PARAM in openssl/core.h on both supported ABIs.
