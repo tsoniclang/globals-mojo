@@ -10,6 +10,11 @@
 
 The origin is the start of the process: the age of the process is `CLOCK_BOOTTIME` minus the start time in `/proc/self/stat`. `now()` is `CLOCK_MONOTONIC` minus the origin, in milliseconds with a fraction. `timeOrigin()` is the origin as a time since 1970. Without `/proc` the origin is the first call.
 
+The same source supplies the clock, entry storage and observer delivery
+for `node:perf_hooks` on Mojo. An entry can hold a string detail. The
+private `nativeRecordDetail` operation adds one and `nativeDetail` reads it.
+The `js:performance` calls record no detail and expose none.
+
 ## Native functions
 
 `nativeNow`, `nativeTimeOrigin`, `nativeRecord(name, entryType, startTime, duration)`, `nativeCount(source)`, `nativeName(source, index)`, `nativeType(source, index)`, `nativeStart(source, index)`, `nativeDuration(source, index)`, `nativeClear(entryType, name)`. The source of each indexed read is a private `NativeEntries`
