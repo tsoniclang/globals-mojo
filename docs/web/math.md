@@ -2,12 +2,14 @@
 
 `src/math.ts` supplies the public types, constants and numeric predicates.
 The functions in `src/math.mojo` use the operations of Mojo 1.3.0.
-Use the native result even for ties, NaN, infinities and signed zero.
+The shared `Math.round` rule applies only to the library. The other
+operations keep the native results, including NaN, infinities and signed zero.
 No call keeps a loan, invokes a callback or changes a user object.
 The signatures and thread rules are in `src/math.rules.json`.
 
 | Query | Operation |
 | --- | --- |
+| `round` | Take the floor. If the distance from the floor is at least one half, return the ceiling. This keeps negative zero for −0.5 and preserves large integers. |
 | Elementary functions, powers and transcendental functions | The corresponding scalar operation in Mojo |
 | `min`, `max` | Reduce in input order from the first value. The empty slice gives the appropriate infinite identity. |
 | `hypot` | Reduce by the native two-argument operation starting at zero. |
