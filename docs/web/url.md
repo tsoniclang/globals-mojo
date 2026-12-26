@@ -17,10 +17,15 @@ character takes the whole name through decoding and the usual domain
 rules. Opaque hosts keep their own character set. Inspect only the last
 nontrailing label when deciding whether to run the IPv4 parser.
 
-Check literal dots first and fold the case of a path component only
-if its spelling can be a percent-encoded dot segment. Join the parsed
-segments directly, retaining the initial slash, repeated slashes and
-empty final segment.
+Read the last label directly from the domain bytes before testing for
+IPv4. The authority scan records the last user information separator and
+whether a colon requires inspecting brackets.
+
+Recognize literal and percent-encoded dot segments before encoding.
+Keep path segments in a single encoded byte list, each preceded by a
+slash. Repeated slashes and an empty final segment keep their separators.
+An escaped slash stays data. Shortening removes the last segment and
+its separator, except for a file drive at the root.
 
 `url/setters` has the changes that the setters of the standard make. `url/record` gives the text of a record and its origin.
 `serialize` renders its segments once and passes that path to `serializePath`.
