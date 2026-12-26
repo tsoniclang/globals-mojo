@@ -176,6 +176,18 @@ between calls. An incomplete following member fails like the first.
 This private operation leaves the formats of CompressionStream and
 DecompressionStream unchanged.
 
+### Codec options shared with node:zlib
+
+The native input and both decoders also serve node-mojo from these
+same files. A configuration passed to the zlib owner selects framing,
+level, strategy, window, memory, dictionary, output chunk size and
+flush operations. Defaults for the web streams stay here. The Node
+adapter supplies its settings and receives the corresponding codec
+error codes. A dictionary must stay valid through the native call
+that installs it. A zlib stream stays at a stable address even when
+the owner moves into a worker. A partially used codec can be destroyed
+without a final flush. The caller owns output limits and delivery.
+
 ### Files of streams
 
 - `src/streams.ts`
