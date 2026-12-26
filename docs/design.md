@@ -24,17 +24,17 @@ to this target and the source copier have their own rows.
 | values | uri | Whole URI, components and escapes | text | `src`, `src/uri` | `src/uri.ts` | `docs/web/uri.md` | `contract/cases/uri` |
 | values | clone | Copy by language ability | — | `src` | `src/clone.ts` | `docs/web/clone.md` | `contract/cases/clone` |
 | values | text | Encoding and byte conversions | — | `src`, `src/text` | `src/text.ts` | `docs/web/text.md` | `contract/cases/text` |
-| values | intl | Locale selection, calendars, presentation and segmentation | text | `src`, `src/intl` | `src/intl.ts` | `docs/web/intl.md` | `contract/cases/intl` |
+| values | intl | Locale selection, calendars, presentation and segmentation | system, text | `src`, `src/intl` | `src/intl.ts` | `docs/web/intl.md` | `contract/cases/intl` |
 | values | date | Calendar and time zone | intl, text | `src`, `src/date` | `src/date.ts` | `docs/web/date.md` | `contract/cases/date` |
 | values | url | Address and search parameter state | intl, text | `src`, `src/url` | `src/url.ts` | `docs/web/url.md` | `contract/cases/url` |
-| values | system | OpenSSL loader, Linux errors and descriptor writes | text | `src/system` | — | `docs/design.md` | `test/native` |
+| values | system | Native library names, OpenSSL loader, system errors and descriptor writes | text | `src/system` | — | `docs/design.md` | `test/native` |
 | values | package | Native package initializer | — | `src` | — | `docs/design.md` | `test/support` |
 | delivery | events | Event dispatch, subscriptions and private task signals | abort, performance, subscriptions | `src`, `src/events` | `src/events.ts` | `docs/web/events.md` | `contract/cases/events` |
 | delivery | abort | Cancellation and linked signals | subscriptions, timers | `src`, `src/abort` | `src/abort.ts` | `docs/web/abort.md` | `contract/cases/abort` |
 | delivery | timers | Scheduled callback handles | — | `src`, `src/timers` | `src/timers.ts` | `docs/web/timers.md` | `contract/cases/timers` |
 | delivery | performance | Clock, timeline and observers | subscriptions, timers | `src`, `src/performance` | `src/performance.ts` | `docs/web/performance.md` | `contract/cases/performance` |
 | delivery | subscriptions | Listener handles and error reporting | — | `src/subscriptions` | — | `docs/web/events.md` | `contract/cases/subscriptions` |
-| services | streams | Byte streams and transforms | abort, events, subscriptions | `src`, `src/streams` | `src/streams.ts` | `docs/web/streams.md` | `contract/cases/streams` |
+| services | streams | Byte streams and transforms | abort, events, subscriptions, system | `src`, `src/streams` | `src/streams.ts` | `docs/web/streams.md` | `contract/cases/streams` |
 | services | fetch | HTTP requests, responses, body lifetime and form data | abort, crypto, events, network, streams, subscriptions, text, url | `src`, `src/fetch` | `src/fetch.ts` | `docs/web/fetch.md` | `contract/cases/fetch` |
 | services | websocket | Connection, framing and listener lifetime | crypto, network, streams, subscriptions, text, timers, url | `src`, `src/websocket` | `src/websocket.ts` | `docs/web/websocket.md` | `contract/cases/websocket` |
 | services | crypto | Key ownership, Web Crypto operations and random bytes | system, text | `src`, `src/crypto` | `src/crypto.ts` | `docs/web/crypto.md` | `contract/cases/crypto` |
@@ -110,10 +110,20 @@ using the live inventory or executing a client from it.
 ## 4. Shared platform operations
 
 This package owns the URL algorithm, byte and text helpers, the UTC clock and date text in
-`text/clock.mojo`, Linux `system/write.mojo`, `text/cstring.mojo`, `system/errno.mojo` and `intl/icu.mojo`. It also owns the [network layer](network/design.md).
+`text/clock.mojo`, `system/write.mojo`, `text/cstring.mojo`, `system/errno.mojo` and `intl/icu.mojo`. It also owns the [network layer](network/design.md).
 The private loop signal in `events/wake.mojo` serves stream and network
 waiters in both packages. The node-mojo form consumes the private modules it uses. Shared source
 fixes land here first. No process-global table bridges the packages.
+
+### Native library names
+
+`system/libraries.mojo` selects the ABI file names at compile time for
+both packages. Linux uses `libNAME.so.MAJOR` and macOS uses
+`libNAME.MAJOR.dylib`. Keep fixed names for zlib, both Brotli libraries,
+Zstandard, nghttp2, c-ares and OpenSSL. For ICU, form the common and
+internationalization names with the major under consideration. Use
+these same names in loader errors. Loading, symbol lookup and handle
+lifetimes remain with the individual services.
 
 ### OpenSSL loader
 
@@ -177,10 +187,11 @@ owns it, calls `invoke` on the owning loop and calls `end` once on
 completion, cancellation or teardown. Release all state loans before
 calling program code. Tsonic owns listener arguments and dispatch.
 
-| Linux source | Host interface |
+| Native source | Host interface |
 | --- | --- |
 | `text/base64.mojo` | Base64 for Latin-1 text, JWK and Node buffers |
 | `crypto/` | OpenSSL 3 EVP operations, RAND_bytes and secret buffer disposal |
+| `system/libraries.mojo` | File names for native library handles |
 | `system/openssl.mojo` | Lazy OpenSSL 3 initialization before crypto or TLS, thread-local errors |
 | `text/cstring.mojo` | Copies of terminated C strings and bounded byte buffers |
 | `system/errno.mojo` | Thread-local errno, `strerrorname_np` and `strerror` |
@@ -250,6 +261,7 @@ errors independently of the shared declaration count.
 
 - `src/system/__init__.mojo`
 - `src/system/errno.mojo`
+- `src/system/libraries.mojo`
 - `src/system/openssl.mojo`
 - `src/system/write.mojo`
 

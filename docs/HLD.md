@@ -1,6 +1,6 @@
 # The installed globals library on Mojo
 
-Linux x64 programs import `js:globals`, a public module such as `js:math`,
+Programs on Linux x64 and macOS on Apple silicon import `js:globals`, a public module such as `js:math`,
 or the distinct `js:intl` entry. The [common contract](https://github.com/tsoniclang/globals-js/blob/main/docs/scope.md)
 fixes names, signatures, ownership, failure points and observable results.
 The [state](state.md) identifies work still needed to supply that contract.
@@ -18,7 +18,8 @@ A timer's reference flag can be read and changed. It does not extend
 the program lifetime on Mojo.
 
 Tsonic owns portable algorithms and public interfaces. Mojo supplies
-Linux operations and calls system libraries. Numeric operations use native types and platform behavior throughout.
+host operations and calls system libraries. The native modules select
+the operating system at compile time. Numeric operations use native types and platform behavior throughout.
 See [Differences of the targets](differences.md) for numeric results,
 time, text, locale and program lifetime. Typed JSON
 belongs to the separate package `@tsonic/json`.
@@ -32,7 +33,7 @@ and verification.
 ## Layers and dependencies
 
 1. Values own conversions, data records and the corresponding host
-   operations. Linux output and ICU access support these operations.
+   operations. Host output and ICU access support these operations.
 2. Delivery owns subscriptions, events, abort, observation and timers.
    Timer registrations and the lifetime of a retained callback belong
    to the compiler loop.
