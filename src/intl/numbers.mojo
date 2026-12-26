@@ -40,30 +40,32 @@ def _formatter(service: NativeIntl, locale: String, spec: String, pair: Bool) ra
 struct Numbers(Movable):
     var single: Formatter
     var pair: Formatter
+    var number_result: Formatter
+    var range_result: Formatter
 
     def __init__(out self, service: NativeIntl, locale: String, spec: String) raises:
         self.single = _formatter(service, locale, spec, False)
         self.pair = _formatter(service, locale, spec, True)
+        self.number_result = result_owner(service, "unumf")
+        self.range_result = result_owner(service, "unumrf")
 
-    def format(self, value: Float64) raises -> Formatter:
+    def format(self, value: Float64) raises -> ref[self] Formatter:
         ref lib = self.single.service.get()
         var write = lib.data.get_function[NoneType]("unumf_formatDouble" + lib.uc.suffix)
-        var result = result_owner(self.single.service, "unumf")
         var status = Int32(0)
-        write(self.single.address, value, result.address, Pointer(to=status))
+        write(self.single.address, value, self.number_result.address, Pointer(to=status))
         checked(status, "Formatting number")
-        return result^
+        return self.number_result
 
-    def interval(self, start: Float64, end: Float64) raises -> Formatter:
+    def interval(self, start: Float64, end: Float64) raises -> ref[self] Formatter:
         if isnan(start) or isnan(end):
             raise invalid("NaN range endpoint")
         ref lib = self.pair.service.get()
         var write = lib.data.get_function[NoneType]("unumrf_formatDoubleRange" + lib.uc.suffix)
-        var result = result_owner(self.pair.service, "unumrf")
         var status = Int32(0)
-        write(self.pair.address, start, end, result.address, Pointer(to=status))
+        write(self.pair.address, start, end, self.range_result.address, Pointer(to=status))
         checked(status, "Formatting range")
-        return result^
+        return self.range_result
 
 
 @fieldwise_init
@@ -139,6 +141,19 @@ def number_parts(
         output.append(Part(kind^, utf8(service.uc, text[at:stop]), relative^, source^))
         at = stop
     return NativeParts(ArcPointer(output^))
+
+
+def _number_text(result: Formatter, prefix: String) raises -> String:
+    ref service = result.service.get()
+    return utf8(service.uc, formatted(service, result_value(result, prefix)))
+
+
+def nativeFormatNumber(handle: NativeNumber, value: Float64) raises -> String:
+    return _number_text(handle.data[].format(value), "unumf")
+
+
+def nativeFormatRange(handle: NativeNumber, start: Float64, end: Float64) raises -> String:
+    return _number_text(handle.data[].interval(start, end), "unumrf")
 
 
 def nativeRender(handle: NativeNumber, value: Float64, unit: Bool) raises -> NativeParts:

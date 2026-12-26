@@ -2,7 +2,7 @@ import { nativeSystem } from "./tags";
 import { NativeIntl, intl } from "./icu";
 import { Digits, repeat } from "./digits";
 import { IntlPart, selected } from "./values";
-import { NativeParts, text, parts } from "./parts";
+import { NativeParts, parts } from "./parts";
 import { emptyLocales, oneLocale } from "./options";
 
 export class NumberFormatOptions {
@@ -165,6 +165,8 @@ declare class NativeNumber implements ImplicitlyCopyable {
 declare function nativeCurrencyDigits(service: NativeIntl, code: string): int32;
 declare function nativeUnitName(unit: string): void;
 declare function nativeNumber(service: NativeIntl, locale: string, spec: string): NativeNumber;
+declare function nativeFormatNumber(handle: NativeNumber, value: float64): string;
+declare function nativeFormatRange(handle: NativeNumber, start: float64, end: float64): string;
 declare function nativeRender(handle: NativeNumber, value: float64, unit: boolean): NativeParts;
 declare function nativeRange(handle: NativeNumber, start: float64, end: float64, unit: boolean): NativeParts;
 
@@ -344,11 +346,11 @@ export class NumberFormat {
     }
 
     format(value: float64): string {
-        return text(render(this.settings, value));
+        return nativeFormatNumber(this.settings.handle, value);
     }
 
     formatRange(start: float64, end: float64): string {
-        return text(renderRange(this.settings, start, end));
+        return nativeFormatRange(this.settings.handle, start, end);
     }
 
     formatRangeToParts(start: float64, end: float64): IntlPart[] {
