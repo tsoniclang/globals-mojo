@@ -1,6 +1,6 @@
 from std.ffi import OwnedDLHandle
 from std.os import abort
-from ..network.openssl import OpenSSL, clear_errors, take_error
+from ..system.openssl import OpenSSL, clear_errors, take_error
 
 
 struct Details(Copyable, Movable):

@@ -1,5 +1,5 @@
 from std.ffi import OwnedDLHandle
-from ..network.openssl import OpenSSL
+from ..system.openssl import OpenSSL
 from .material import PKey
 from .pkey import accept, validate_import, address, from_der, to_pkcs8, to_spki
 from .pkey import generate as generate_pair

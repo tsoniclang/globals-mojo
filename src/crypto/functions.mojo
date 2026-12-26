@@ -1,5 +1,5 @@
 from std.ffi import OwnedDLHandle
-from ..network.openssl import clear_errors, take_error
+from ..system.openssl import clear_errors, take_error
 from .material import require_success
 
 

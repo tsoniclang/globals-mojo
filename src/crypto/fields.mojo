@@ -1,7 +1,7 @@
 from std.ffi import OwnedDLHandle
 from tsonic_runtime.loop import Loop
 from tsonic_runtime.task import Pending, Work
-from ..network.openssl import OpenSSL, clear_errors
+from ..system.openssl import OpenSSL, clear_errors
 from ..text.base64 import decodeText, encodeBytes
 from .handles import NativeCryptoKey
 from .keys import NativeSpec

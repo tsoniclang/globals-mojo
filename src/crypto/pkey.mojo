@@ -1,6 +1,6 @@
 from std.ffi import OwnedDLHandle
 from std.memory import ArcPointer
-from ..network.openssl import clear_errors, take_error
+from ..system.openssl import clear_errors, take_error
 from .handles import NativeCryptoKey
 from .material import Details, Key, PKey, invalid, require_success
 

@@ -5,7 +5,7 @@ from .material import require_success
 from std.ffi import OwnedDLHandle
 from tsonic_runtime.loop import Loop
 from tsonic_runtime.task import Pending, Work
-from ..network.openssl import OpenSSL, clear_errors, take_error
+from ..system.openssl import OpenSSL, clear_errors, take_error
 from .handles import NativeCryptoKey
 from .material import invalid
 

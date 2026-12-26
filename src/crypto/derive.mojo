@@ -2,7 +2,7 @@ from std.ffi import OwnedDLHandle
 from std.memory import ArcPointer
 from tsonic_runtime.loop import Loop
 from tsonic_runtime.task import Pending, Work
-from ..network.openssl import OpenSSL, clear_errors, take_error
+from ..system.openssl import OpenSSL, clear_errors, take_error
 from .derivation import agreement, Derivation
 from .handles import NativeCryptoKey
 from .keys import NativeSpec

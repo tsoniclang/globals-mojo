@@ -1,7 +1,7 @@
 from std.memory import ArcPointer
 from tsonic_runtime.loop import Loop
 from tsonic_runtime.task import Pending, Work
-from ..network.openssl import OpenSSL
+from ..system.openssl import OpenSSL
 from .handles import NativeSubtleCrypto
 from .material import generate
 from .functions import digest

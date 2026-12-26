@@ -1,4 +1,4 @@
-from src.network.openssl import OpenSSL, clear_errors, take_error, symbol
+from src.system.openssl import OpenSSL, clear_errors, take_error, symbol
 from std.ffi import OwnedDLHandle
 
 

@@ -1,5 +1,5 @@
 from std.ffi import OwnedDLHandle
-from ..network.openssl import clear_errors, take_error
+from ..system.openssl import clear_errors, take_error
 from .pkey import address, require_pointer
 from .handles import NativeCryptoKey
 from .material import Secret, invalid, require_success
