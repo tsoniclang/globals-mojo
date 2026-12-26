@@ -38,6 +38,19 @@ def main() raises:
         raise Error("Brotli next after end")
     if String(unsafe_from_utf8=plain) != "decoded":
         raise Error("Brotli split input")
+    var strict = BrotliDecoder(16)
+    var trailing = packed.copy()
+    trailing.append(0)
+    strict.put(trailing^, True)
+    var failed = False
+    try:
+        _ = strict.next()
+    except problem:
+        if "Unexpected bytes" not in String(problem):
+            raise problem^
+        failed = True
+    if not failed:
+        raise Error("Web decoder accepted trailing bytes")
     var truncated = BrotliDecoder(16)
     packed.shrink(10)
     truncated.put(packed^, True)

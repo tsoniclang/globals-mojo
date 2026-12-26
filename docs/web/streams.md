@@ -173,7 +173,9 @@ CompressionStream and DecompressionStream use the same pull interface
 with the ordinary transform backpressure. They may have one output
 piece ready while waiting for demand. This lets a write that is finished
 return without waiting for an additional read. The Node adapter uses
-the same Brotli decoder with its configured chunk size.
+the same Brotli decoder with its configured chunk size. The Web adapter
+rejects bytes after the first Brotli stream. The Node adapter ignores
+those bytes, including data arriving in a later write.
 
 Use a single member for DecompressionStream. HTTP gzip and Node gunzip
 accept successive gzip members. At a member boundary, stop when the next
