@@ -10,7 +10,7 @@ URLSearchParams, URI, base64, clone, TextEncoder, TextDecoder, byte and text hel
 performance measurements and observers, events, abort signals, timers, byte streams,
 blobs, forms, headers, request and response bodies, Fetch, WebSocket and Web Crypto are available.
 The installed contract checks all 1,118 signatures and members in the two export
-modules. The [test procedure](design.md#6-tests) runs all 120 shared
+modules. The [test procedure](design.md#6-tests) runs all 122 shared
 clients and checks calls and uses of every one of the 999 public
 declarations. A missing signature, a failing client or an unused
 declaration fails the run.
