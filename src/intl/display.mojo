@@ -1,6 +1,36 @@
 from std.memory import ArcPointer
 from .icu import NativeIntl, International, checked, invalid, size_for, terminated, utf8
 from .tags import canonical, to_id
+from ..system.loader import service as once
+from .icu import installed, Call
+
+
+struct _Calls(Movable):
+    var uldn_close: Call[NoneType]
+    var uldn_openForContext: Call[Int]
+    var udatpg_open: Call[Int]
+    var udatpg_close: Call[NoneType]
+    var udatpg_getFieldDisplayName: Call[Int32]
+    var uldn_keyValueDisplayName: Call[Int32]
+    var uldn_localeDisplayName: Call[Int32]
+    var uldn_regionDisplayName: Call[Int32]
+    var uldn_scriptDisplayName: Call[Int32]
+
+    def __init__(out self) raises:
+        ref lib = installed()
+        self.uldn_close = lib.uc.library[].get_function[NoneType]("uldn_close" + lib.uc.suffix)
+        self.uldn_openForContext = lib.uc.library[].get_function[Int]("uldn_openForContext" + lib.uc.suffix)
+        self.udatpg_open = lib.data.get_function[Int]("udatpg_open" + lib.uc.suffix)
+        self.udatpg_close = lib.data.get_function[NoneType]("udatpg_close" + lib.uc.suffix)
+        self.udatpg_getFieldDisplayName = lib.data.get_function[Int32]("udatpg_getFieldDisplayName" + lib.uc.suffix)
+        self.uldn_keyValueDisplayName = lib.uc.library[].get_function[Int32]("uldn_keyValueDisplayName" + lib.uc.suffix)
+        self.uldn_localeDisplayName = lib.uc.library[].get_function[Int32]("uldn_localeDisplayName" + lib.uc.suffix)
+        self.uldn_regionDisplayName = lib.uc.library[].get_function[Int32]("uldn_regionDisplayName" + lib.uc.suffix)
+        self.uldn_scriptDisplayName = lib.uc.library[].get_function[Int32]("uldn_scriptDisplayName" + lib.uc.suffix)
+
+
+def _load() raises -> _Calls:
+    return _Calls()
 
 
 @fieldwise_init
@@ -10,17 +40,10 @@ struct _Names(Movable):
     var width: Int32
     var address: Int
 
-    def __deinit__(deinit self):
-        from std.os import abort
-        try:
-            self._close()
-        except:
-            abort()
+    var release: Call[NoneType]
 
-    def _close(self) raises:
-        ref uc = self.service.get().uc
-        var close = uc.library[].get_function[NoneType]("uldn_close" + uc.suffix)
-        close(self.address)
+    def __deinit__(deinit self):
+        self.release(self.address)
 
 
 @fieldwise_init
@@ -32,9 +55,8 @@ struct NativeNames(ImplicitlyCopyable, Identifiable):
 
 
 def nativeNames(service: NativeIntl, locale: String, style: String, languageDisplay: String) raises -> NativeNames:
-    ref uc = service.get().uc
-    var create = uc.library[].get_function[Int]("uldn_openForContext" + uc.suffix)
-    _ = uc.library[].get_function[NoneType]("uldn_close" + uc.suffix)
+    ref calls = once["icu_display"](_load)[]
+    var create = calls.uldn_openForContext
     var tag = terminated(locale)
     var options = Array[Int32, 3](fill=0)
     options[0] = Int32(1 if languageDisplay == "dialect" else 0)
@@ -47,7 +69,7 @@ def nativeNames(service: NativeIntl, locale: String, style: String, languageDisp
     if not names:
         raise invalid("Display name allocation")
     var width = Int32(0 if style == "long" else 1 if style == "short" else 2)
-    return NativeNames(ArcPointer(_Names(service, tag^, width, names)))
+    return NativeNames(ArcPointer(_Names(service, tag^, width, names, calls.uldn_close)))
 
 
 def _date_field(code: String) raises -> Int32:
@@ -62,11 +84,12 @@ def _date_field(code: String) raises -> Int32:
 
 
 def _field(names: _Names, code: String) raises -> String:
+    ref calls = once["icu_display"](_load)[]
     var key = _date_field(code)
     ref service = names.service.get()
-    var open = service.data.get_function[Int]("udatpg_open" + service.uc.suffix)
-    var close = service.data.get_function[NoneType]("udatpg_close" + service.uc.suffix)
-    var read = service.data.get_function[Int32]("udatpg_getFieldDisplayName" + service.uc.suffix)
+    var open = calls.udatpg_open
+    var close = calls.udatpg_close
+    var read = calls.udatpg_getFieldDisplayName
     var status = Int32(0)
     # The native calls borrow addresses from live storage (names.locale, label).
     var patterns = open(names.locale.as_bytes().unsafe_ptr(), Pointer(to=status))
@@ -115,15 +138,18 @@ def _identifier(service: International, kind: String, code: String) raises -> St
 
 
 def _read(names: _Names, kind: String, id: String, mut output: List[UInt16], mut status: Int32) raises -> Int32:
-    ref uc = names.service.get().uc
+    ref calls = once["icu_display"](_load)[]
     if kind == "calendar" or kind == "currency":
-        var value = uc.library[].get_function[Int32]("uldn_keyValueDisplayName" + uc.suffix)
+        var value = calls.uldn_keyValueDisplayName
         var key = terminated(kind)
         # The native calls borrow addresses from live storage (key, id, output).
         return value(names.address, key.as_bytes().unsafe_ptr(), id.as_bytes().unsafe_ptr(),
                      output.unsafe_ptr(), Int32(len(output)), Pointer(to=status))
-    var label = String("locale") if kind == "language" else kind.copy()
-    var read = uc.library[].get_function[Int32]("uldn_" + label + "DisplayName" + uc.suffix)
+    var read = calls.uldn_scriptDisplayName
+    if kind == "language":
+        read = calls.uldn_localeDisplayName
+    if kind == "region":
+        read = calls.uldn_regionDisplayName
     return read(names.address, id.as_bytes().unsafe_ptr(), output.unsafe_ptr(), Int32(len(output)), Pointer(to=status))
 
 

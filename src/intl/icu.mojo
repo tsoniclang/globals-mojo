@@ -1,6 +1,7 @@
 # Versioned symbols of one ICU installation.
 from std.memory import ArcPointer
 from std.ffi import OwnedDLHandle, RTLD
+from ..system.loader import service as once
 from ..system.libraries import icuuc, icui18n
 
 
@@ -8,6 +9,7 @@ struct ICU(ImplicitlyCopyable, Identifiable):
     var library: ArcPointer[OwnedDLHandle]
     var suffix: String
     var major: Int
+    var fallback: Bool
 
     def __init__(out self, var library: OwnedDLHandle, major: Int) raises:
         var suffix = String("_", major)
@@ -18,6 +20,7 @@ struct ICU(ImplicitlyCopyable, Identifiable):
         self.library = ArcPointer(library^)
         self.suffix = suffix^
         self.major = major
+        self.fallback = False
 
     def __is__(self, other: Self) -> Bool:
         return self.library is other.library
@@ -49,12 +52,12 @@ struct International(Movable):
 
 @fieldwise_init
 struct NativeIntl(ImplicitlyCopyable, Identifiable):
-    var data: ArcPointer[International]
+    var data: Pointer[International, ImmUntrackedOrigin]
 
     def __is__(self, other: Self) -> Bool:
-        return self.data is other.data
+        return Int(self.data) == Int(other.data)
 
-    def get(self) -> ref[origin_of(self.data[])] International:
+    def get(self) -> ref[ImmUntrackedOrigin] International:
         return self.data[]
 
 
@@ -67,18 +70,21 @@ struct Services(Defaultable, Movable):
         self.loaded = None
 
 
+def _primary() raises -> ICU:
+    var selected = load_icu(99)
+    if not selected:
+        raise Error(String("ERR_ICU_MISSING: ", icuuc(74), " or later is required"))
+    return selected.take()
+
+
 def common(mut services: Services) raises -> ICU:
     if not services.selected:
-        services.selected = load_icu(99)
-        if not services.selected:
-            raise Error(String("ERR_ICU_MISSING: ", icuuc(74), " or later is required"))
+        services.selected = once["icu_common"](_primary)[].copy()
     return services.selected.value().copy()
 
 
-def intl(mut services: Services) raises -> NativeIntl:
-    if services.loaded:
-        return services.loaded.value()
-    var uc = common(services)
+def _pair() raises -> International:
+    var uc = once["icu_common"](_primary)[].copy()
     while True:
         var data: OwnedDLHandle
         try:
@@ -90,11 +96,58 @@ def intl(mut services: Services) raises -> NativeIntl:
                     "ERR_ICU_MISSING: Intl requires matching ", icuuc(74), " and ", icui18n(74), " or later"
                 ))
             uc = lower.take()
+            uc.fallback = True
             continue
-        var loaded = NativeIntl(ArcPointer(International(uc, data^)))
-        services.selected = uc^
+        return International(uc, data^)
+
+
+def installed() raises -> ref[ImmUntrackedOrigin] International:
+    return once["icu_intl"](_pair)[]
+
+
+def intl(mut services: Services) raises -> NativeIntl:
+    if not services.loaded:
+        var loaded = NativeIntl(once["icu_intl"](_pair))
+        services.selected = loaded.get().uc.copy()
         services.loaded = loaded
-        return loaded^
+    return services.loaded.value()
+
+
+comptime Call[R: TrivialRegisterPassable] = type_of(installed().data.get_function[R](""))
+
+
+struct _Text(Movable):
+    var decode: Call[Int]
+    var encode: Call[Int]
+
+    def __init__(out self, ref[ImmUntrackedOrigin] uc: ICU) raises:
+        self.decode = uc.library[].get_function[Int]("u_strFromUTF8" + uc.suffix)
+        self.encode = uc.library[].get_function[Int]("u_strToUTF8" + uc.suffix)
+
+
+def primary() raises -> ref[ImmUntrackedOrigin] ICU:
+    return once["icu_common"](_primary)[]
+
+
+def _common_text() raises -> _Text:
+    return _Text(primary())
+
+
+def _intl_text() raises -> _Text:
+    return _Text(installed().uc)
+
+
+def versioned[key: StaticString, T: Movable](
+    uc: ICU, high: def() thin raises -> T, low: def() thin raises -> T
+) raises -> Pointer[T, ImmUntrackedOrigin]:
+    # i18n may need a lower major than the standalone common library.
+    if uc.fallback:
+        return once[key + "_paired"](low)
+    return once[key](high)
+
+
+def _text(uc: ICU) raises -> ref[ImmUntrackedOrigin] _Text:
+    return versioned["icu_text"](uc, _common_text, _intl_text)[]
 
 
 def invalid(text: String) -> Error:
@@ -127,7 +180,7 @@ def terminated(text: String) raises -> String:
 
 
 def utf16(uc: ICU, text: String) raises -> List[UInt16]:
-    var convert = uc.library[].get_function[Int]("u_strFromUTF8" + uc.suffix)
+    var convert = _text(uc).decode
     var count = Int32(0)
     var status = Int32(0)
     var length = bytes_for(text)
@@ -143,7 +196,7 @@ def utf16(uc: ICU, text: String) raises -> List[UInt16]:
 
 
 def utf8(uc: ICU, units: Span[UInt16, _]) raises -> String:
-    var convert = uc.library[].get_function[Int]("u_strToUTF8" + uc.suffix)
+    var convert = _text(uc).encode
     var count = Int32(0)
     var status = Int32(0)
     # ICU writes through the address of a sized output buffer.
@@ -162,21 +215,7 @@ def utf8(uc: ICU, units: Span[UInt16, _]) raises -> String:
 struct Formatter(Movable):
     var service: NativeIntl
     var address: Int
-    var release: String
+    var release: Call[NoneType]
 
     def __deinit__(deinit self):
-        from std.os import abort
-        try:
-            self._close()
-        except:
-            # The same symbol was checked before allocation.
-            abort()
-
-    def _close(self) raises:
-        ref service = self.service.get()
-        var close = service.data.get_function[NoneType](self.release + service.uc.suffix)
-        close(self.address)
-
-
-def prepare(service: International, release: String) raises:
-    _ = service.data.get_function[NoneType](release + service.uc.suffix)
+        self.release(self.address)

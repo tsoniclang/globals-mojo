@@ -1,13 +1,44 @@
-# A streaming decoder owns the library until its native state is released.
 from std.ffi import OwnedDLHandle, RTLD
 from std.memory import ArcPointer
-from std.os import abort
+from ..system.loader import service
 from .input import CodecInput
 from ..system.libraries import BROTLIDEC
 
 
+def _open() raises -> OwnedDLHandle:
+    var owner: OwnedDLHandle
+    try:
+        owner = OwnedDLHandle(BROTLIDEC, RTLD.NOW | RTLD.NODELETE)
+    except:
+        raise Error(String("Brotli decompression requires ", BROTLIDEC))
+    return owner^
+
+
+def _handle() raises -> ref[ImmUntrackedOrigin] OwnedDLHandle:
+    return service["brotli_decoder_handle"](_open)[]
+
+
+comptime _Call[R: TrivialRegisterPassable] = type_of(_handle().get_function[R](""))
+
+
+struct _Calls(Movable):
+    var BrotliDecoderCreateInstance: _Call[Int]
+    var BrotliDecoderDestroyInstance: _Call[NoneType]
+    var BrotliDecoderDecompressStream: _Call[Int32]
+
+    def __init__(out self) raises:
+        ref lib = _handle()
+        self.BrotliDecoderCreateInstance = lib.get_function[Int]("BrotliDecoderCreateInstance")
+        self.BrotliDecoderDestroyInstance = lib.get_function[NoneType]("BrotliDecoderDestroyInstance")
+        self.BrotliDecoderDecompressStream = lib.get_function[Int32]("BrotliDecoderDecompressStream")
+
+
+def _load() raises -> _Calls:
+    return _Calls()
+
+
 struct BrotliCodec(Movable):
-    var library: OwnedDLHandle
+    var calls: Pointer[_Calls, ImmUntrackedOrigin]
     var state: Int
     var chunk: Int
     var input: CodecInput
@@ -15,36 +46,24 @@ struct BrotliCodec(Movable):
     def __init__(out self, chunkSize: UInt32) raises:
         if chunkSize == 0:
             raise Error("ERR_OUT_OF_RANGE: Invalid Brotli chunk size")
-        var owner: OwnedDLHandle
-        try:
-            owner = OwnedDLHandle(BROTLIDEC, RTLD.NOW | RTLD.NODELETE)
-        except:
-            raise Error(String("Brotli decompression requires ", BROTLIDEC))
-        _ = owner.get_function[NoneType]("BrotliDecoderDestroyInstance")
-        _ = owner.get_function[Int32]("BrotliDecoderDecompressStream")
-        var create = owner.get_function[Int]("BrotliDecoderCreateInstance")
+        var calls = service["brotli_decoder"](_load)
+        var create = calls[].BrotliDecoderCreateInstance
         var state = create(Int(0), Int(0), Int(0))
         if not state:
             raise Error("Cannot allocate Brotli decoder")
-        self.library = owner^
+        self.calls = calls
         self.state = state
         self.chunk = Int(chunkSize)
         self.input = CodecInput()
 
     def __deinit__(deinit self):
-        try:
-            self._close()
-        except:
-            abort()
-
-    def _close(self) raises:
-        var release = self.library.get_function[NoneType]("BrotliDecoderDestroyInstance")
+        var release = self.calls[].BrotliDecoderDestroyInstance
         release(self.state)
 
     def pull(mut self, data: Span[UInt8, _]) raises -> Optional[List[UInt8]]:
         if not self.input.ready():
             return None
-        var decode = self.library.get_function[Int32]("BrotliDecoderDecompressStream")
+        var decode = self.calls[].BrotliDecoderDecompressStream
         ref input = self.input
         var available = len(data) - input.offset
         # The codec writes into reserved storage and only the filled bytes are read.

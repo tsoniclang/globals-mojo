@@ -4,6 +4,28 @@ from .tags import nativeSystem as numbering
 from .parts import Field, Part, NativeParts, formatted, fields, result_owner, result_value
 from .patterns import Dates, dates, calendar, style
 from .tags import to_id
+from ..system.loader import service as once
+from .icu import installed, Call
+
+
+struct _Calls(Movable):
+    var ufieldpositer_open: Call[Int]
+    var ufieldpositer_next: Call[Int32]
+    var ufieldpositer_close: Call[NoneType]
+    var udat_formatForFields: Call[Int32]
+    var udtitvfmt_formatToResult: Call[NoneType]
+
+    def __init__(out self) raises:
+        ref lib = installed()
+        self.ufieldpositer_open = lib.data.get_function[Int]("ufieldpositer_open" + lib.uc.suffix)
+        self.ufieldpositer_next = lib.data.get_function[Int32]("ufieldpositer_next" + lib.uc.suffix)
+        self.ufieldpositer_close = lib.data.get_function[NoneType]("ufieldpositer_close" + lib.uc.suffix)
+        self.udat_formatForFields = lib.data.get_function[Int32]("udat_formatForFields" + lib.uc.suffix)
+        self.udtitvfmt_formatToResult = lib.data.get_function[NoneType]("udtitvfmt_formatToResult" + lib.uc.suffix)
+
+
+def _load() raises -> _Calls:
+    return _Calls()
 
 
 @fieldwise_init
@@ -96,13 +118,14 @@ def _parts(
 
 
 def nativeFormat(handle: NativeDate, value: Int64) raises -> NativeParts:
+    ref calls = once["icu_dates"](_load)[]
     var time = _time(value)
     ref single = handle.data[].single
     ref lib = single.service.get()
-    var open = lib.data.get_function[Int]("ufieldpositer_open" + lib.uc.suffix)
-    var next = lib.data.get_function[Int32]("ufieldpositer_next" + lib.uc.suffix)
-    var close = lib.data.get_function[NoneType]("ufieldpositer_close" + lib.uc.suffix)
-    var format = lib.data.get_function[Int32]("udat_formatForFields" + lib.uc.suffix)
+    var open = calls.ufieldpositer_open
+    var next = calls.ufieldpositer_next
+    var close = calls.ufieldpositer_close
+    var format = calls.udat_formatForFields
     var status = Int32(0)
     var length = format(single.address, time, Int(0), Int32(0), Int(0), Pointer(to=status))
     var buffer = List[UInt16](length=size_for(status, length, "Date"), fill=0)
@@ -129,14 +152,15 @@ def nativeFormat(handle: NativeDate, value: Int64) raises -> NativeParts:
 
 
 def nativeRange(handle: NativeDate, start: Int64, end: Int64) raises -> NativeParts:
+    ref calls = once["icu_dates"](_load)[]
     ref pair = handle.data[].pair
     ref lib = pair.service.get()
-    var format = lib.data.get_function[NoneType]("udtitvfmt_formatToResult" + lib.uc.suffix)
-    var result = result_owner(pair.service, "udtitvfmt")
+    var format = calls.udtitvfmt_formatToResult
+    var result = result_owner["udtitvfmt"](pair.service)
     var status = Int32(0)
     format(pair.address, _time(start), _time(end), result.address, Pointer(to=status))
     checked(status, "Formatting date range")
-    var value = result_value(result, "udtitvfmt")
+    var value = result_value["udtitvfmt"](result)
     var output = _parts(lib, formatted(lib, value), fields(lib, value), True)
     _ = result^
     return output^

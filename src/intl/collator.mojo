@@ -1,9 +1,33 @@
 from std.memory import ArcPointer
-from .icu import Formatter, NativeIntl, prepare, bytes_for, checked, invalid, terminated
+from .icu import Formatter, NativeIntl, bytes_for, checked, invalid, terminated
 from .locale import nativeKeyword
 from .tags import nativeOverride
 from .tags import to_id
 from ..text.cstring import copied
+from ..system.loader import service as once
+from .icu import installed, Call
+
+
+struct _Calls(Movable):
+    var ucol_getAttribute: Call[Int32]
+    var ucol_close: Call[NoneType]
+    var ucol_open: Call[Int]
+    var ucol_setAttribute: Call[NoneType]
+    var ucol_getLocaleByType: Call[Int]
+    var ucol_strcollUTF8: Call[Int32]
+
+    def __init__(out self) raises:
+        ref lib = installed()
+        self.ucol_getAttribute = lib.data.get_function[Int32]("ucol_getAttribute" + lib.uc.suffix)
+        self.ucol_close = lib.data.get_function[NoneType]("ucol_close" + lib.uc.suffix)
+        self.ucol_open = lib.data.get_function[Int]("ucol_open" + lib.uc.suffix)
+        self.ucol_setAttribute = lib.data.get_function[NoneType]("ucol_setAttribute" + lib.uc.suffix)
+        self.ucol_getLocaleByType = lib.data.get_function[Int]("ucol_getLocaleByType" + lib.uc.suffix)
+        self.ucol_strcollUTF8 = lib.data.get_function[Int32]("ucol_strcollUTF8" + lib.uc.suffix)
+
+
+def _load() raises -> _Calls:
+    return _Calls()
 
 
 @fieldwise_init
@@ -14,8 +38,8 @@ struct NativeCollator(ImplicitlyCopyable, Identifiable):
         return self.item is other.item
 
     def read(self, key: Int32) raises -> Int32:
-        ref service = self.item[].service.get()
-        var read = service.data.get_function[Int32]("ucol_getAttribute" + service.uc.suffix)
+        ref calls = once["icu_collator"](_load)[]
+        var read = calls.ucol_getAttribute
         var status = Int32(0)
         var result = read(self.item[].address, key, Pointer(to=status))
         checked(status, "Reading a collation setting")
@@ -25,6 +49,7 @@ struct NativeCollator(ImplicitlyCopyable, Identifiable):
 def nativeCollator(
     service: NativeIntl, locale: String, usage: String, var collation: Optional[String]
 ) raises -> NativeCollator:
+    ref calls = once["icu_collator"](_load)[]
     ref lib = service.get()
     var id = to_id(lib.uc, locale)
     if collation:
@@ -32,23 +57,23 @@ def nativeCollator(
     if usage == "search":
         id = nativeOverride(service, id, "co", "search")
     var name = terminated(id)
-    prepare(lib, "ucol_close")
-    var open = lib.data.get_function[Int]("ucol_open" + lib.uc.suffix)
+    var release = calls.ucol_close
+    var open = calls.ucol_open
     var status = Int32(0)
     # ucol_open needs the address of name for the call.
     var address = open(name.as_bytes().unsafe_ptr(), Pointer(to=status))
     checked(status, "Invalid collation")
     if not address:
         raise invalid("Collator allocation")
-    return NativeCollator(ArcPointer(Formatter(service, address, "ucol_close")))
+    return NativeCollator(ArcPointer(Formatter(service, address, release)))
 
 
 def nativeAttributes(
     handle: NativeCollator, sensitivity: String, var numeric: Optional[Bool],
     var punctuation: Optional[Bool], var first: Optional[String]
 ) raises:
-    ref service = handle.item[].service.get()
-    var set = service.data.get_function[NoneType]("ucol_setAttribute" + service.uc.suffix)
+    ref calls = once["icu_collator"](_load)[]
+    var set = calls.ucol_setAttribute
     var address = handle.item[].address
     var status = Int32(0)
     # ICU strength, case level, normalization, numeric collation, alternate handling and case first.
@@ -84,8 +109,8 @@ def nativeFirst(handle: NativeCollator) raises -> String:
 
 
 def nativeCollation(handle: NativeCollator) raises -> String:
-    ref service = handle.item[].service.get()
-    var locale = service.data.get_function[Int]("ucol_getLocaleByType" + service.uc.suffix)
+    ref calls = once["icu_collator"](_load)[]
+    var locale = calls.ucol_getLocaleByType
     var status = Int32(0)
     var name = locale(handle.item[].address, Int32(1), Pointer(to=status))
     checked(status, "Collation locale")
@@ -97,8 +122,8 @@ def nativeCollation(handle: NativeCollator) raises -> String:
 
 
 def nativeCompare(handle: NativeCollator, a: String, b: String) raises -> Int32:
-    ref service = handle.item[].service.get()
-    var compare = service.data.get_function[Int32]("ucol_strcollUTF8" + service.uc.suffix)
+    ref calls = once["icu_collator"](_load)[]
+    var compare = calls.ucol_strcollUTF8
     var status = Int32(0)
     # The native calls borrow addresses from live storage (a, b).
     var result = compare(handle.item[].address, a.as_bytes().unsafe_ptr(), bytes_for(a),

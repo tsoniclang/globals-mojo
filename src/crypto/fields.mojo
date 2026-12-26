@@ -7,6 +7,52 @@ from .handles import NativeCryptoKey
 from .keys import NativeSpec
 from .material import Details, PKey, Secret, invalid, require_success
 from .pkey import accept, validate_import, address, component, context, family, field_size, group, require_pointer
+from ..system.loader import service as once
+from ..system.openssl import Function, crypto_handle
+
+
+struct _API(Movable):
+    var EVP_PKEY_get_raw_private_key: Function[Int32]
+    var EVP_PKEY_get_raw_public_key: Function[Int32]
+    var EVP_PKEY_new_raw_private_key_ex: Function[Int]
+    var EVP_PKEY_new_raw_public_key_ex: Function[Int]
+    var BN_secure_new: Function[Int]
+    var BN_clear_free: Function[NoneType]
+    var BN_bin2bn: Function[Int]
+    var OSSL_PARAM_BLD_to_param: Function[Int]
+    var OSSL_PARAM_free: Function[NoneType]
+    var EVP_PKEY_CTX_free: Function[NoneType]
+    var EVP_PKEY_fromdata_init: Function[Int32]
+    var EVP_PKEY_fromdata: Function[Int32]
+    var OSSL_PARAM_BLD_push_BN: Function[Int32]
+    var OSSL_PARAM_BLD_push_utf8_string: Function[Int32]
+    var OSSL_PARAM_BLD_push_octet_string: Function[Int32]
+    var OSSL_PARAM_BLD_new: Function[Int]
+    var OSSL_PARAM_BLD_free: Function[NoneType]
+
+    def __init__(out self) raises:
+        ref crypto = crypto_handle()[]
+        self.EVP_PKEY_get_raw_private_key = crypto.get_function[Int32]("EVP_PKEY_get_raw_private_key")
+        self.EVP_PKEY_get_raw_public_key = crypto.get_function[Int32]("EVP_PKEY_get_raw_public_key")
+        self.EVP_PKEY_new_raw_private_key_ex = crypto.get_function[Int]("EVP_PKEY_new_raw_private_key_ex")
+        self.EVP_PKEY_new_raw_public_key_ex = crypto.get_function[Int]("EVP_PKEY_new_raw_public_key_ex")
+        self.BN_secure_new = crypto.get_function[Int]("BN_secure_new")
+        self.BN_clear_free = crypto.get_function[NoneType]("BN_clear_free")
+        self.BN_bin2bn = crypto.get_function[Int]("BN_bin2bn")
+        self.OSSL_PARAM_BLD_to_param = crypto.get_function[Int]("OSSL_PARAM_BLD_to_param")
+        self.OSSL_PARAM_free = crypto.get_function[NoneType]("OSSL_PARAM_free")
+        self.EVP_PKEY_CTX_free = crypto.get_function[NoneType]("EVP_PKEY_CTX_free")
+        self.EVP_PKEY_fromdata_init = crypto.get_function[Int32]("EVP_PKEY_fromdata_init")
+        self.EVP_PKEY_fromdata = crypto.get_function[Int32]("EVP_PKEY_fromdata")
+        self.OSSL_PARAM_BLD_push_BN = crypto.get_function[Int32]("OSSL_PARAM_BLD_push_BN")
+        self.OSSL_PARAM_BLD_push_utf8_string = crypto.get_function[Int32]("OSSL_PARAM_BLD_push_utf8_string")
+        self.OSSL_PARAM_BLD_push_octet_string = crypto.get_function[Int32]("OSSL_PARAM_BLD_push_octet_string")
+        self.OSSL_PARAM_BLD_new = crypto.get_function[Int]("OSSL_PARAM_BLD_new")
+        self.OSSL_PARAM_BLD_free = crypto.get_function[NoneType]("OSSL_PARAM_BLD_free")
+
+
+def _load_api() raises -> _API:
+    return _API()
 
 
 def _rsa_names() -> List[String]:
@@ -32,9 +78,10 @@ def _encoded(var data: List[UInt8]) raises -> String:
 
 
 def _integer(lib: OwnedDLHandle, bytes: List[UInt8]) raises -> Int:
-    var allocate = lib.get_function[Int]("BN_secure_new")
-    var free = lib.get_function[NoneType]("BN_clear_free")
-    var read = lib.get_function[Int]("BN_bin2bn")
+    ref api = once["crypto_fields"](_load_api)[]
+    var allocate = api.BN_secure_new
+    var free = api.BN_clear_free
+    var read = api.BN_bin2bn
     clear_errors(lib)
     var number = require_pointer(lib, allocate(), "Key field allocation")
     try:
@@ -47,11 +94,12 @@ def _integer(lib: OwnedDLHandle, bytes: List[UInt8]) raises -> Int:
 
 
 def _construct(lib: OwnedDLHandle, builder: Int, spec: Details) raises -> Int:
-    var build = lib.get_function[Int]("OSSL_PARAM_BLD_to_param")
-    var release = lib.get_function[NoneType]("OSSL_PARAM_free")
-    var free = lib.get_function[NoneType]("EVP_PKEY_CTX_free")
-    var init = lib.get_function[Int32]("EVP_PKEY_fromdata_init")
-    var read = lib.get_function[Int32]("EVP_PKEY_fromdata")
+    ref api = once["crypto_fields"](_load_api)[]
+    var build = api.OSSL_PARAM_BLD_to_param
+    var release = api.OSSL_PARAM_free
+    var free = api.EVP_PKEY_CTX_free
+    var init = api.EVP_PKEY_fromdata_init
+    var read = api.EVP_PKEY_fromdata
     var ctx = context(lib, family(spec))
     try:
         clear_errors(lib)
@@ -71,8 +119,9 @@ def _construct(lib: OwnedDLHandle, builder: Int, spec: Details) raises -> Int:
 
 
 def _rsa(lib: OwnedDLHandle, builder: Int, spec: Details, fields: List[String], names: List[String]) raises -> Int:
-    var supply = lib.get_function[Int32]("OSSL_PARAM_BLD_push_BN")
-    var free = lib.get_function[NoneType]("BN_clear_free")
+    ref api = once["crypto_fields"](_load_api)[]
+    var supply = api.OSSL_PARAM_BLD_push_BN
+    var free = api.BN_clear_free
     var numbers = List[Int]()
     try:
         for i in range(len(fields)):
@@ -91,10 +140,11 @@ def _rsa(lib: OwnedDLHandle, builder: Int, spec: Details, fields: List[String], 
 def _ec(
     lib: OwnedDLHandle, builder: Int, spec: Details, public: List[UInt8], fields: List[String]
 ) raises -> Int:
-    var set_group = lib.get_function[Int32]("OSSL_PARAM_BLD_push_utf8_string")
-    var set_point = lib.get_function[Int32]("OSSL_PARAM_BLD_push_octet_string")
-    var set_secret = lib.get_function[Int32]("OSSL_PARAM_BLD_push_BN")
-    var free = lib.get_function[NoneType]("BN_clear_free")
+    ref api = once["crypto_fields"](_load_api)[]
+    var set_group = api.OSSL_PARAM_BLD_push_utf8_string
+    var set_point = api.OSSL_PARAM_BLD_push_octet_string
+    var set_secret = api.OSSL_PARAM_BLD_push_BN
+    var free = api.BN_clear_free
     var names: List[String] = ["group\0", "pub\0", "priv\0"]
     var curve = group(spec) + "\0"
     clear_errors(lib)
@@ -121,8 +171,8 @@ def _ec(
 
 
 def _raw(lib: OwnedDLHandle, key: Int, private: Bool) raises -> List[UInt8]:
-    var name = String("EVP_PKEY_get_raw_private_key") if private else String("EVP_PKEY_get_raw_public_key")
-    var get = lib.get_function[Int32](name)
+    ref api = once["crypto_fields"](_load_api)[]
+    var get = api.EVP_PKEY_get_raw_private_key if private else api.EVP_PKEY_get_raw_public_key
     var count = UInt(32)
     var data = List[UInt8](length=32, fill=0)
     clear_errors(lib)
@@ -132,9 +182,9 @@ def _raw(lib: OwnedDLHandle, key: Int, private: Bool) raises -> List[UInt8]:
 
 
 def _compact(lib: OwnedDLHandle, spec: Details, data: List[UInt8]) raises -> Int:
+    ref api = once["crypto_fields"](_load_api)[]
     var secret = spec.kind == "private"
-    var name = String("EVP_PKEY_new_raw_private_key_ex") if secret else String("EVP_PKEY_new_raw_public_key_ex")
-    var new = lib.get_function[Int](name)
+    var new = api.EVP_PKEY_new_raw_private_key_ex if secret else api.EVP_PKEY_new_raw_public_key_ex
     var algorithm = spec.name + "\0"
     clear_errors(lib)
     # The native calls borrow addresses from live storage (algorithm, data).
@@ -143,8 +193,9 @@ def _compact(lib: OwnedDLHandle, spec: Details, data: List[UInt8]) raises -> Int
 
 
 def _build(lib: OwnedDLHandle, spec: Details, fields: List[String], point: List[UInt8]) raises -> Int:
-    var create = lib.get_function[Int]("OSSL_PARAM_BLD_new")
-    var release = lib.get_function[NoneType]("OSSL_PARAM_BLD_free")
+    ref api = once["crypto_fields"](_load_api)[]
+    var create = api.OSSL_PARAM_BLD_new
+    var release = api.OSSL_PARAM_BLD_free
     clear_errors(lib)
     var builder = require_pointer(lib, create(), "Key parameter allocation")
     try:

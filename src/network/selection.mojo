@@ -1,6 +1,26 @@
 from std.ffi import OwnedDLHandle
 from std.memory import ArcPointer
 from ..system.openssl import symbol
+from ..system.loader import service as once
+from ..system.openssl import Function, ssl_handle
+
+
+struct _API(Movable):
+    var SSL_CTX_set_client_hello_cb: Function[NoneType]
+    var SSL_CTX_set_alpn_select_cb: Function[NoneType]
+    var SSL_client_hello_get0_ext: _Ext
+    var SSL_get_ex_data: _App
+
+    def __init__(out self) raises:
+        ref ssl = ssl_handle()[]
+        self.SSL_CTX_set_client_hello_cb = ssl.get_function[NoneType]("SSL_CTX_set_client_hello_cb")
+        self.SSL_CTX_set_alpn_select_cb = ssl.get_function[NoneType]("SSL_CTX_set_alpn_select_cb")
+        self.SSL_client_hello_get0_ext = symbol[_Ext](ssl, "SSL_client_hello_get0_ext")
+        self.SSL_get_ex_data = symbol[_App](ssl, "SSL_get_ex_data")
+
+
+def _load_api() raises -> _API:
+    return _API()
 
 comptime _Out = Pointer[Int, MutUnsafeAnyOrigin]
 comptime _Ext = def(Int, UInt32, _Out, _Out) thin abi(.c) -> Int32
@@ -14,8 +34,9 @@ struct Hooks(Movable):
     var app: _App
 
     def __init__(out self, ssl: OwnedDLHandle) raises:
-        self.extension = symbol[_Ext](ssl, "SSL_client_hello_get0_ext")
-        self.app = symbol[_App](ssl, "SSL_get_ex_data")
+        ref api = once["network_selection"](_load_api)[]
+        self.extension = api.SSL_client_hello_get0_ext
+        self.app = api.SSL_get_ex_data
 
 
 struct Hello(Movable):
@@ -122,9 +143,10 @@ def _choose(
 
 
 def install(ssl: OwnedDLHandle, context: Int) raises -> ArcPointer[Hooks]:
+    ref api = once["network_selection"](_load_api)[]
     var hooks = ArcPointer(Hooks(ssl))
-    var suspend = ssl.get_function[NoneType]("SSL_CTX_set_client_hello_cb")
-    var select = ssl.get_function[NoneType]("SSL_CTX_set_alpn_select_cb")
+    var suspend = api.SSL_CTX_set_client_hello_cb
+    var select = api.SSL_CTX_set_alpn_select_cb
     suspend(context, _hello, Pointer(to=hooks[]))
     select(context, _choose, Pointer(to=hooks[]))
     return hooks^

@@ -8,10 +8,51 @@ from tsonic_runtime.task import Pending, Work
 from ..system.openssl import OpenSSL, clear_errors, take_error
 from .handles import NativeCryptoKey
 from .material import invalid
+from ..system.loader import service as once
+from ..system.openssl import Function, crypto_handle
+
+
+struct _API(Movable):
+    var EVP_DigestSignInit_ex: Function[Int32]
+    var EVP_DigestVerifyInit_ex: Function[Int32]
+    var EVP_Q_mac: Function[Int]
+    var CRYPTO_memcmp: Function[Int32]
+    var ECDSA_SIG_free: Function[NoneType]
+    var ECDSA_SIG_get0_r: Function[Int]
+    var ECDSA_SIG_get0_s: Function[Int]
+    var BN_clear_free: Function[NoneType]
+    var ECDSA_SIG_set0: Function[Int32]
+    var ECDSA_SIG_new: Function[Int]
+    var EVP_PKEY_CTX_set_rsa_padding: Function[Int32]
+    var EVP_PKEY_CTX_set_rsa_pss_saltlen: Function[Int32]
+    var EVP_MD_CTX_new: Function[Int]
+    var EVP_MD_CTX_free: Function[NoneType]
+
+    def __init__(out self) raises:
+        ref crypto = crypto_handle()[]
+        self.EVP_DigestSignInit_ex = crypto.get_function[Int32]("EVP_DigestSignInit_ex")
+        self.EVP_DigestVerifyInit_ex = crypto.get_function[Int32]("EVP_DigestVerifyInit_ex")
+        self.EVP_Q_mac = crypto.get_function[Int]("EVP_Q_mac")
+        self.CRYPTO_memcmp = crypto.get_function[Int32]("CRYPTO_memcmp")
+        self.ECDSA_SIG_free = crypto.get_function[NoneType]("ECDSA_SIG_free")
+        self.ECDSA_SIG_get0_r = crypto.get_function[Int]("ECDSA_SIG_get0_r")
+        self.ECDSA_SIG_get0_s = crypto.get_function[Int]("ECDSA_SIG_get0_s")
+        self.BN_clear_free = crypto.get_function[NoneType]("BN_clear_free")
+        self.ECDSA_SIG_set0 = crypto.get_function[Int32]("ECDSA_SIG_set0")
+        self.ECDSA_SIG_new = crypto.get_function[Int]("ECDSA_SIG_new")
+        self.EVP_PKEY_CTX_set_rsa_padding = crypto.get_function[Int32]("EVP_PKEY_CTX_set_rsa_padding")
+        self.EVP_PKEY_CTX_set_rsa_pss_saltlen = crypto.get_function[Int32]("EVP_PKEY_CTX_set_rsa_pss_saltlen")
+        self.EVP_MD_CTX_new = crypto.get_function[Int]("EVP_MD_CTX_new")
+        self.EVP_MD_CTX_free = crypto.get_function[NoneType]("EVP_MD_CTX_free")
+
+
+def _load_api() raises -> _API:
+    return _API()
 
 
 def mac(lib: OwnedDLHandle, key: NativeCryptoKey, data: List[UInt8]) raises -> List[UInt8]:
-    var hmac = lib.get_function[Int]("EVP_Q_mac")
+    ref api = once["crypto_signature"](_load_api)[]
+    var hmac = api.EVP_Q_mac
     var output = List[UInt8](length=64, fill=0)
     var size = UInt(0)
     var name = String("HMAC\0")
@@ -51,7 +92,8 @@ struct _VerifyMac(Work):
         return self._verify(ssl.crypto())
 
     def _verify(self, lib: OwnedDLHandle) raises -> Bool:
-        var compare = lib.get_function[Int32]("CRYPTO_memcmp")
+        ref api = once["crypto_signature"](_load_api)[]
+        var compare = api.CRYPTO_memcmp
         var expected = mac(lib, self.key, self.data)
         if len(expected) != len(self.signature):
             return False
@@ -71,10 +113,11 @@ def verifyMac(
 
 
 def _fixed(lib: OwnedDLHandle, data: List[UInt8], width: Int) raises -> List[UInt8]:
-    var release = lib.get_function[NoneType]("ECDSA_SIG_free")
-    var left = lib.get_function[Int]("ECDSA_SIG_get0_r")
-    var right = lib.get_function[Int]("ECDSA_SIG_get0_s")
-    var sig = decode_der(lib, "d2i_ECDSA_SIG", data)
+    ref api = once["crypto_signature"](_load_api)[]
+    var release = api.ECDSA_SIG_free
+    var left = api.ECDSA_SIG_get0_r
+    var right = api.ECDSA_SIG_get0_s
+    var sig = decode_der["d2i_ECDSA_SIG"](lib, data)
     try:
         clear_errors(lib)
         var r = integer_bytes(lib, left(sig), width)
@@ -87,8 +130,9 @@ def _fixed(lib: OwnedDLHandle, data: List[UInt8], width: Int) raises -> List[UIn
 
 
 def _components(lib: OwnedDLHandle, sig: Int, bytes: List[UInt8], width: Int) raises:
-    var release = lib.get_function[NoneType]("BN_clear_free")
-    var enter = lib.get_function[Int32]("ECDSA_SIG_set0")
+    ref api = once["crypto_signature"](_load_api)[]
+    var release = api.BN_clear_free
+    var enter = api.ECDSA_SIG_set0
     var r = from_bytes(lib, bytes[:width])
     try:
         var s = from_bytes(lib, bytes[width:])
@@ -104,13 +148,14 @@ def _components(lib: OwnedDLHandle, sig: Int, bytes: List[UInt8], width: Int) ra
 
 
 def _der(lib: OwnedDLHandle, data: List[UInt8], width: Int) raises -> List[UInt8]:
-    var create = lib.get_function[Int]("ECDSA_SIG_new")
-    var release = lib.get_function[NoneType]("ECDSA_SIG_free")
+    ref api = once["crypto_signature"](_load_api)[]
+    var create = api.ECDSA_SIG_new
+    var release = api.ECDSA_SIG_free
     clear_errors(lib)
     var sig = require_pointer(lib, create(), "Signature allocation")
     try:
         _components(lib, sig, data, width)
-        return encode_der(lib, "i2d_ECDSA_SIG", sig)
+        return encode_der["i2d_ECDSA_SIG"](lib, sig)
     finally:
         release(sig)
 
@@ -121,8 +166,9 @@ struct _Signing(Movable):
     var hash: String
     var salt: Int32
 
-    def start(self, lib: OwnedDLHandle, ctx: Int, init: String) raises:
-        var begin = lib.get_function[Int32](init)
+    def start(self, lib: OwnedDLHandle, ctx: Int, signing: Bool) raises:
+        ref api = once["crypto_signature"](_load_api)[]
+        var begin = api.EVP_DigestSignInit_ex if signing else api.EVP_DigestVerifyInit_ex
         var pk = 0
         var code: Int32
         clear_errors(lib)
@@ -134,8 +180,8 @@ struct _Signing(Movable):
             code = begin(ctx, Pointer(to=pk), Int(0), Int(0), Int(0), address(self.key), Int(0))
         require_success(lib, code, "Signature initialization")
         if self.key.key[].info.name == "RSA-PSS":
-            var set_padding = lib.get_function[Int32]("EVP_PKEY_CTX_set_rsa_padding")
-            var set_salt = lib.get_function[Int32]("EVP_PKEY_CTX_set_rsa_pss_saltlen")
+            var set_padding = api.EVP_PKEY_CTX_set_rsa_padding
+            var set_salt = api.EVP_PKEY_CTX_set_rsa_pss_saltlen
             clear_errors(lib)
             require_success(lib, set_padding(pk, Int32(6)), "PSS padding")
             clear_errors(lib)
@@ -155,7 +201,8 @@ def signing(key: NativeCryptoKey, hash: String, salt: Int32) -> SigningInput:
 
 
 def _context(lib: OwnedDLHandle) raises -> Int:
-    var create = lib.get_function[Int]("EVP_MD_CTX_new")
+    ref api = once["crypto_signature"](_load_api)[]
+    var create = api.EVP_MD_CTX_new
     clear_errors(lib)
     return require_pointer(lib, create(), "Digest context")
 
@@ -171,10 +218,11 @@ struct _Signer(Work):
         return self._sign(ssl.crypto())
 
     def _sign(self, lib: OwnedDLHandle) raises -> List[UInt8]:
-        var close = lib.get_function[NoneType]("EVP_MD_CTX_free")
+        ref api = once["crypto_signature"](_load_api)[]
+        var close = api.EVP_MD_CTX_free
         var ctx = _context(lib)
         try:
-            self.input.settings[].start(lib, ctx, "EVP_DigestSignInit_ex")
+            self.input.settings[].start(lib, ctx, True)
             var signature = sign_value(lib, ctx, Span(self.data))
             ref details = self.input.settings[].key.key[].info
             if details.name == "ECDSA":
@@ -203,10 +251,11 @@ struct _Verifier(Work):
         return self._verify(ssl.crypto(), self.signature)
 
     def _verify(self, lib: OwnedDLHandle, signature: List[UInt8]) raises -> Bool:
-        var close = lib.get_function[NoneType]("EVP_MD_CTX_free")
+        ref api = once["crypto_signature"](_load_api)[]
+        var close = api.EVP_MD_CTX_free
         var ctx = _context(lib)
         try:
-            self.input.settings[].start(lib, ctx, "EVP_DigestVerifyInit_ex")
+            self.input.settings[].start(lib, ctx, False)
             return verify_value(lib, ctx, Span(signature), Span(self.data))
         finally:
             close(ctx)

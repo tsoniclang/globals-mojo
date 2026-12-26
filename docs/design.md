@@ -156,8 +156,7 @@ may release OpenSSL globals while the worker uses them. Leave those
 globals to process exit. An embedding application that initializes OpenSSL
 first must arrange this lifetime itself. A crypto request alone leaves
 libssl unopened. Each owner keeps the borrowed handle alive for
-the whole operation, including final release. A worker opens its own
-handles. A TLS context or session can retain a resolved call using
+the whole operation, including final release. Workers borrow the same immutable records. A TLS context or session can retain a resolved call using
 `symbol[F](library, name)` in `src/system/openssl.mojo`. F is the C ABI function
 type of the named symbol. The containing owner must retain the loader
 until the last call, including closure. A missing symbol fails before
@@ -166,7 +165,7 @@ For repeated digest work the system loader can supply a `DigestCalls`
 table. It owns one initialized crypto handle and the typed addresses
 for digest context creation, copy, update, finalization and release,
 including the HMAC operations. Resolve the complete group before
-handing it out. The first consumer on a loop may retain the table.
+handing it out. The process keeps the table for every loop and worker.
 Each active context also retains it until the last native call. Keep
 the table immutable. Never share a mutable digest context or its
 thread-local error state. TLS and other users pay no cost for this
@@ -212,6 +211,7 @@ calling program code. Tsonic owns listener arguments and dispatch.
 | --- | --- |
 | `text/base64.mojo` | Base64 for Latin-1 text, JWK and Node buffers |
 | `crypto/` | OpenSSL 3 EVP operations, RAND_bytes and secret buffer disposal |
+| `system/loader.mojo` | Publish one complete service record per package and process |
 | `system/libraries.mojo` | File names for native library handles |
 | `system/openssl.mojo` | Lazy OpenSSL 3 initialization before crypto or TLS, thread-local errors |
 | `text/cstring.mojo` | Copies of terminated C strings and bounded byte buffers |
@@ -293,6 +293,7 @@ errors independently of the shared declaration count.
 - `src/system/clock.mojo`
 - `src/system/errno.mojo`
 - `src/system/libraries.mojo`
+- `src/system/loader.mojo`
 - `src/system/linux.mojo`
 - `src/system/macos.mojo`
 - `src/system/openssl.mojo`
@@ -404,3 +405,21 @@ allocations at exit. The full address checks run on Linux only.
 ### Files of cost
 
 - `test/cost/web.mojo`
+
+
+## Native service lifetime
+
+The first use of a service opens its library and resolves its functions
+together. Keep optional functions in optional fields and report a missing
+one only on use. Streams, hashes and formatters retain the immutable
+record. Their mutable state belongs to the instance. Choose the matching
+ICU version and resolve its suffixed names during construction.
+
+`system/loader.mojo` owns one atomic word per service. The package prefix
+in `system/__init__.mojo` keeps the two providers independent. The
+word starts at zero. Compare-exchange claims it for one constructor.
+Publish the complete record with release ordering and read it with
+acquire ordering. On failure restore zero and propagate the loader error.
+Keep the bounded records and handles alive through process exit so
+workers and destructors can still call them. System calls available
+through the ordinary platform link use that link directly.

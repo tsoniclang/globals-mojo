@@ -1,5 +1,23 @@
 from .icu import ICU, NativeIntl, bytes_for, checked, invalid, size_for
 from .tags import canonical, locale_text, to_id, to_tag
+from ..system.loader import service as once
+from .icu import installed, Call
+
+
+struct _Calls(Movable):
+    var ulocale_openForLocaleID: Call[Int]
+    var ulocale_close: Call[NoneType]
+    var ulocale_getUnicodeKeywordValue: Call[Int32]
+
+    def __init__(out self) raises:
+        ref lib = installed()
+        self.ulocale_openForLocaleID = lib.uc.library[].get_function[Int]("ulocale_openForLocaleID" + lib.uc.suffix)
+        self.ulocale_close = lib.uc.library[].get_function[NoneType]("ulocale_close" + lib.uc.suffix)
+        self.ulocale_getUnicodeKeywordValue = lib.uc.library[].get_function[Int32]("ulocale_getUnicodeKeywordValue" + lib.uc.suffix)
+
+
+def _load() raises -> _Calls:
+    return _Calls()
 
 
 def nativeLocale(state: NativeIntl, tag: String) raises -> String:
@@ -44,10 +62,10 @@ def nativeLikely(state: NativeIntl, locale: String, add: Bool) raises -> String:
 
 
 def nativeKeyword(state: NativeIntl, locale: String, key: String) raises -> Optional[String]:
-    ref uc = state.get().uc
-    var create = uc.library[].get_function[Int]("ulocale_openForLocaleID" + uc.suffix)
-    var close = uc.library[].get_function[NoneType]("ulocale_close" + uc.suffix)
-    var read = uc.library[].get_function[Int32]("ulocale_getUnicodeKeywordValue" + uc.suffix)
+    ref calls = once["icu_locale"](_load)[]
+    var create = calls.ulocale_openForLocaleID
+    var close = calls.ulocale_close
+    var read = calls.ulocale_getUnicodeKeywordValue
     var status = Int32(0)
     # The native calls borrow addresses from live storage (locale, key, result).
     var id = create(locale.as_bytes().unsafe_ptr(), bytes_for(locale), Pointer(to=status))

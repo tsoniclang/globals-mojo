@@ -7,6 +7,22 @@ from .derivation import agreement, Derivation
 from .handles import NativeCryptoKey
 from .keys import NativeSpec
 from .material import Key, Secret, invalid
+from ..system.loader import service as once
+from ..system.openssl import Function, crypto_handle
+
+
+struct _API(Movable):
+    var EVP_get_digestbyname: Function[Int]
+    var OPENSSL_cleanse: Function[NoneType]
+
+    def __init__(out self) raises:
+        ref crypto = crypto_handle()[]
+        self.EVP_get_digestbyname = crypto.get_function[Int]("EVP_get_digestbyname")
+        self.OPENSSL_cleanse = crypto.get_function[NoneType]("OPENSSL_cleanse")
+
+
+def _load_api() raises -> _API:
+    return _API()
 
 
 @fieldwise_init
@@ -33,7 +49,8 @@ def keyInput(
 
 
 def _hash(lib: OwnedDLHandle, name: String) raises -> Int:
-    var lookup = lib.get_function[Int]("EVP_get_digestbyname")
+    ref api = once["crypto_derive"](_load_api)[]
+    var lookup = api.EVP_get_digestbyname
     var label = name.replace("-", "") + "\0"
     clear_errors(lib)
     # EVP_get_digestbyname needs the address of label for the call.
@@ -53,10 +70,11 @@ struct _Derive(Work):
     var excess: Int
 
     def run(deinit self) raises -> List[UInt8]:
+        ref api = once["crypto_derive"](_load_api)[]
         var owner = OpenSSL()
         var data = List[UInt8](length=self.size, fill=0)
         ref lib = owner.crypto()
-        var wipe = lib.get_function[NoneType]("OPENSSL_cleanse")
+        var wipe = api.OPENSSL_cleanse
         try:
             self._fill(lib, data)
         except error:

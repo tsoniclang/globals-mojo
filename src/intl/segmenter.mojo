@@ -1,5 +1,25 @@
 from std.memory import ArcPointer
 from .icu import International, NativeIntl, checked, invalid, utf16, utf8, terminated
+from ..system.loader import service as once
+from .icu import installed, Call
+
+
+struct _Calls(Movable):
+    var ubrk_open: Call[Int]
+    var ubrk_close: Call[NoneType]
+    var ubrk_next: Call[Int32]
+    var ubrk_getRuleStatus: Call[Int32]
+
+    def __init__(out self) raises:
+        ref lib = installed()
+        self.ubrk_open = lib.uc.library[].get_function[Int]("ubrk_open" + lib.uc.suffix)
+        self.ubrk_close = lib.uc.library[].get_function[NoneType]("ubrk_close" + lib.uc.suffix)
+        self.ubrk_next = lib.uc.library[].get_function[Int32]("ubrk_next" + lib.uc.suffix)
+        self.ubrk_getRuleStatus = lib.uc.library[].get_function[Int32]("ubrk_getRuleStatus" + lib.uc.suffix)
+
+
+def _load() raises -> _Calls:
+    return _Calls()
 
 
 @fieldwise_init
@@ -20,11 +40,12 @@ struct NativeSegments(ImplicitlyCopyable, Identifiable):
 def _segments(
     service: International, locale: String, mode: Int32, units: List[UInt16]
 ) raises -> NativeSegments:
+    ref calls = once["icu_segmenter"](_load)[]
     ref uc = service.uc
-    var open = uc.library[].get_function[Int]("ubrk_open" + uc.suffix)
-    var close = uc.library[].get_function[NoneType]("ubrk_close" + uc.suffix)
-    var advance = uc.library[].get_function[Int32]("ubrk_next" + uc.suffix)
-    var rule = uc.library[].get_function[Int32]("ubrk_getRuleStatus" + uc.suffix)
+    var open = calls.ubrk_open
+    var close = calls.ubrk_close
+    var advance = calls.ubrk_next
+    var rule = calls.ubrk_getRuleStatus
     var tag = terminated(locale)
     var status = Int32(0)
     # The native calls borrow addresses from live storage (tag, units).

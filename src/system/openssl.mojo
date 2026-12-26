@@ -1,6 +1,7 @@
 from std.ffi import OwnedDLHandle, RTLD
 from std.sys import size_of
 from .libraries import CRYPTO, SSL
+from .loader import service
 
 
 comptime OPENSSL_INIT_NO_ATEXIT = UInt64(0x00080000)
@@ -15,36 +16,68 @@ def load_crypto() raises -> OwnedDLHandle:
     return library^
 
 
+comptime Handle = Pointer[OwnedDLHandle, ImmUntrackedOrigin]
+
+
+def crypto_handle() raises -> Handle:
+    return service["crypto"](load_crypto)
+
+
+def _open_tls() raises -> OwnedDLHandle:
+    _ = crypto_handle()
+    return OwnedDLHandle(SSL, RTLD.NOW | RTLD.NODELETE)
+
+
 struct OpenSSL(Defaultable, Movable):
-    var _crypto: Optional[OwnedDLHandle]
-    var _tls: Optional[OwnedDLHandle]
+    var _crypto: Optional[Handle]
+    var _tls: Optional[Handle]
 
     def __init__(out self):
         self._crypto = None
         self._tls = None
 
-    def crypto(mut self) raises -> ref[origin_of(self._crypto.value())] OwnedDLHandle:
+    def crypto(mut self) raises -> ref[ImmUntrackedOrigin] OwnedDLHandle:
         if not self._crypto:
-            self._crypto = load_crypto()
-        return self._crypto.value()
+            self._crypto = crypto_handle()
+        return self._crypto.value()[]
 
-    def tls(mut self) raises -> ref[origin_of(self._tls.value())] OwnedDLHandle:
+    def tls(mut self) raises -> ref[ImmUntrackedOrigin] OwnedDLHandle:
         if not self._tls:
             _ = self.crypto()
-            self._tls = OwnedDLHandle(SSL, RTLD.NOW | RTLD.NODELETE)
-        return self._tls.value()
+            self._tls = ssl_handle()
+        return self._tls.value()[]
+
+
+def ssl_handle() raises -> Handle:
+    return service["ssl"](_open_tls)
+
+
+comptime Function[R: TrivialRegisterPassable] = type_of(crypto_handle()[].get_function[R](""))
+
+
+struct _Errors(Movable):
+    var clear: Function[NoneType]
+    var first: Function[UInt64]
+
+    def __init__(out self) raises:
+        ref lib = crypto_handle()[]
+        self.clear = lib.get_function[NoneType]("ERR_clear_error")
+        self.first = lib.get_function[UInt64]("ERR_get_error")
+
+
+def _errors() raises -> _Errors:
+    return _Errors()
 
 
 def clear_errors(crypto: OwnedDLHandle) raises:
-    var clear = crypto.get_function[NoneType]("ERR_clear_error")
-    clear()
+    service["errors"](_errors)[].clear()
 
 
 def take_error(crypto: OwnedDLHandle) raises -> UInt64:
-    var first = crypto.get_function[UInt64]("ERR_get_error")
-    var code = first()
+    ref errors = service["errors"](_errors)[]
+    var code = errors.first()
     if code != 0:
-        clear_errors(crypto)
+        errors.clear()
     return code
 
 
@@ -94,7 +127,7 @@ comptime _MacLength = Pointer[UInt, MutUnsafeAnyOrigin]
 
 
 struct DigestCalls(Movable):
-    var library: OwnedDLHandle
+    var library: Handle
     var names: DigestNames
     var allocate: def() thin abi(.c) -> Int
     var release: def(Int) thin abi(.c)
@@ -111,7 +144,8 @@ struct DigestCalls(Movable):
     var mac_final: def(Int, _Output, _MacLength, Int) thin abi(.c) -> Int32
 
     def __init__(out self) raises:
-        var lib = load_crypto()
+        self.library = crypto_handle()
+        ref lib = self.library[]
         self.names = DigestNames(lib)
         self.allocate = symbol[def() thin abi(.c) -> Int](lib, "EVP_MD_CTX_new")
         self.release = symbol[def(Int) thin abi(.c)](lib, "EVP_MD_CTX_free")
@@ -126,4 +160,27 @@ struct DigestCalls(Movable):
         self.mac_init = symbol[def(Int, _Input, Int, _Parameters) thin abi(.c) -> Int32](lib, "EVP_MAC_init")
         self.mac_update = symbol[def(Int, _Input, Int) thin abi(.c) -> Int32](lib, "EVP_MAC_update")
         self.mac_final = symbol[def(Int, _Output, _MacLength, Int) thin abi(.c) -> Int32](lib, "EVP_MAC_final")
-        self.library = lib^
+
+
+def _digests() raises -> DigestCalls:
+    return DigestCalls()
+
+
+def digests() raises -> Pointer[DigestCalls, ImmUntrackedOrigin]:
+    return service["digests"](_digests)
+
+
+struct Digest(Movable):
+    var hash: type_of(crypto_handle()[].get_function[Int32](""))
+    var clear: type_of(crypto_handle()[].get_function[NoneType](""))
+    var error: type_of(crypto_handle()[].get_function[UInt64](""))
+
+    def __init__(out self) raises:
+        ref lib = crypto_handle()[]
+        self.hash = lib.get_function[Int32]("EVP_Q_digest")
+        self.clear = lib.get_function[NoneType]("ERR_clear_error")
+        self.error = lib.get_function[UInt64]("ERR_get_error")
+
+
+def digest_calls() raises -> Digest:
+    return Digest()

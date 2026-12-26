@@ -1,13 +1,47 @@
 from std.math import isfinite, isnan
 from std.memory import ArcPointer, bitcast
-from .icu import NativeIntl, International, Formatter, checked, prepare, invalid, terminated, utf16, utf8, bytes_for
+from .icu import NativeIntl, International, Formatter, checked, invalid, terminated, utf16, utf8, bytes_for
+from .icu import installed, Call
+from ..system.loader import service as once
 from .parts import Field, NativeParts, Part, fields, formatted, result_owner, result_value
 from ..text.cstring import copied
 
 
+struct _Calls(Movable):
+    var unumf_close: Call[NoneType]
+    var unumrf_close: Call[NoneType]
+    var ucurr_getDefaultFractionDigits: Call[Int32]
+    var unumrf_openForSkeletonWithCollapseAndIdentityFallback: Call[Int]
+    var unumf_openForSkeletonAndLocale: Call[Int]
+    var unumf_formatDouble: Call[NoneType]
+    var unumrf_formatDoubleRange: Call[NoneType]
+    var unumf_resultToString: Call[Int32]
+    var unumf_formatDecimal: Call[NoneType]
+
+    def __init__(out self) raises:
+        ref lib = installed()
+        self.unumf_close = lib.data.get_function[NoneType]("unumf_close" + lib.uc.suffix)
+        self.unumrf_close = lib.data.get_function[NoneType]("unumrf_close" + lib.uc.suffix)
+        self.ucurr_getDefaultFractionDigits = lib.uc.library[].get_function[Int32]("ucurr_getDefaultFractionDigits" + lib.uc.suffix)
+        self.unumrf_openForSkeletonWithCollapseAndIdentityFallback = lib.data.get_function[Int]("unumrf_openForSkeletonWithCollapseAndIdentityFallback" + lib.uc.suffix)
+        self.unumf_openForSkeletonAndLocale = lib.data.get_function[Int]("unumf_openForSkeletonAndLocale" + lib.uc.suffix)
+        self.unumf_formatDouble = lib.data.get_function[NoneType]("unumf_formatDouble" + lib.uc.suffix)
+        self.unumrf_formatDoubleRange = lib.data.get_function[NoneType]("unumrf_formatDoubleRange" + lib.uc.suffix)
+        self.unumf_resultToString = lib.data.get_function[Int32]("unumf_resultToString" + lib.uc.suffix)
+        self.unumf_formatDecimal = lib.data.get_function[NoneType]("unumf_formatDecimal" + lib.uc.suffix)
+
+
+def _load() raises -> _Calls:
+    return _Calls()
+
+
+def _calls() raises -> Pointer[_Calls, ImmUntrackedOrigin]:
+    return once["icu_numbers"](_load)
+
+
 def nativeCurrencyDigits(service: NativeIntl, code: String) raises -> Int32:
     ref uc = service.get().uc
-    var digits = uc.library[].get_function[Int32]("ucurr_getDefaultFractionDigits" + uc.suffix)
+    var digits = _calls()[].ucurr_getDefaultFractionDigits
     var name = utf16(uc, code)
     name.append(0)
     var status = Int32(0)
@@ -17,43 +51,43 @@ def nativeCurrencyDigits(service: NativeIntl, code: String) raises -> Int32:
     return count
 
 
-def _formatter(service: NativeIntl, locale: String, spec: String, pair: Bool) raises -> Formatter:
+def _formatter(calls: _Calls, service: NativeIntl, locale: String, spec: String, pair: Bool) raises -> Formatter:
     ref lib = service.get()
     var id = terminated(locale)
     var skeleton = utf16(lib.uc, spec)
     var status = Int32(0)
-    var close = String("unumrf_close" if pair else "unumf_close")
-    prepare(lib, close)
+    var close = calls.unumrf_close if pair else calls.unumf_close
     var address: Int
     if pair:
-        var range = lib.data.get_function[Int]("unumrf_openForSkeletonWithCollapseAndIdentityFallback" + lib.uc.suffix)
+        var range = calls.unumrf_openForSkeletonWithCollapseAndIdentityFallback
         # Automatic affix collapse. Identical endpoints format as an approximation.
         # The native calls borrow addresses from live storage (skeleton, id).
         address = range(skeleton.unsafe_ptr(), Int32(len(skeleton)), Int32(0), Int32(2),
                         id.as_bytes().unsafe_ptr(), Int(0), Pointer(to=status))
     else:
-        var number = lib.data.get_function[Int]("unumf_openForSkeletonAndLocale" + lib.uc.suffix)
+        var number = calls.unumf_openForSkeletonAndLocale
         address = number(skeleton.unsafe_ptr(), Int32(len(skeleton)), id.as_bytes().unsafe_ptr(), Pointer(to=status))
     if status > 0 or not address:
         raise invalid("Invalid number format " + spec)
-    return Formatter(service, address, close^)
+    return Formatter(service, address, close)
 
 
 struct Numbers(Movable):
+    var calls: Pointer[_Calls, ImmUntrackedOrigin]
     var single: Formatter
     var pair: Formatter
     var number_result: Formatter
     var range_result: Formatter
 
     def __init__(out self, service: NativeIntl, locale: String, spec: String) raises:
-        self.single = _formatter(service, locale, spec, False)
-        self.pair = _formatter(service, locale, spec, True)
-        self.number_result = result_owner(service, "unumf")
-        self.range_result = result_owner(service, "unumrf")
+        self.calls = _calls()
+        self.single = _formatter(self.calls[], service, locale, spec, False)
+        self.pair = _formatter(self.calls[], service, locale, spec, True)
+        self.number_result = result_owner["unumf"](service)
+        self.range_result = result_owner["unumrf"](service)
 
     def format(self, value: Float64) raises -> ref[self] Formatter:
-        ref lib = self.single.service.get()
-        var write = lib.data.get_function[NoneType]("unumf_formatDouble" + lib.uc.suffix)
+        var write = self.calls[].unumf_formatDouble
         var status = Int32(0)
         write(self.single.address, value, self.number_result.address, Pointer(to=status))
         checked(status, "Formatting number")
@@ -62,8 +96,7 @@ struct Numbers(Movable):
     def interval(self, start: Float64, end: Float64) raises -> ref[self] Formatter:
         if isnan(start) or isnan(end):
             raise invalid("NaN range endpoint")
-        ref lib = self.pair.service.get()
-        var write = lib.data.get_function[NoneType]("unumrf_formatDoubleRange" + lib.uc.suffix)
+        var write = self.calls[].unumrf_formatDoubleRange
         var status = Int32(0)
         write(self.pair.address, start, end, self.range_result.address, Pointer(to=status))
         checked(status, "Formatting range")
@@ -106,11 +139,11 @@ def _kind(id: Int, unit: Bool, value: Float64) raises -> String:
 
 # Number ranges and grouping separators overlap the underlying numeric fields.
 # Split at each field edge and let the innermost number field own its text.
-def number_parts(
-    result: Formatter, prefix: String, start: Float64, end: Float64, unit: Optional[String]
+def number_parts[prefix: StaticString](
+    result: Formatter, start: Float64, end: Float64, unit: Optional[String]
 ) raises -> NativeParts:
     ref service = result.service.get()
-    var value = result_value(result, prefix)
+    var value = result_value[prefix](result)
     var positions = fields(service, value)
     var text = formatted(service, value)
     var output = List[Part]()
@@ -145,29 +178,28 @@ def number_parts(
     return NativeParts(ArcPointer(output^))
 
 
-def _number_text(result: Formatter, prefix: String) raises -> String:
+def _number_text[prefix: StaticString](result: Formatter) raises -> String:
     ref service = result.service.get()
-    return utf8(service.uc, formatted(service, result_value(result, prefix)))
+    return utf8(service.uc, formatted(service, result_value[prefix](result)))
 
 
 def nativeFormatNumber(handle: NativeNumber, value: Float64) raises -> String:
     ref result = handle.data[].format(value)
-    ref service = result.service.get()
     # Ask ICU for text directly. The formatted result remains live for
     # the full conversion, including a retry for longer output.
-    var read = service.data.get_function[Int32]("unumf_resultToString" + service.uc.suffix)
+    var read = handle.data[].calls[].unumf_resultToString
     var units = Array[UInt16, 64](fill=0)
     var status = Int32(0)
     # ICU receives the offset into live storage with the remaining length.
     var length = read(result.address, units.unsafe_ptr(), Int32(64), Pointer(to=status))
     if status == 15:
-        return _number_text(result, "unumf")
+        return _number_text["unumf"](result)
     checked(status, "Reading formatted number")
     if length < 0 or length > 64:
         raise invalid("Invalid formatted number length")
     for i in range(Int(length)):
         if units[i] > 127:
-            return _number_text(result, "unumf")
+            return _number_text["unumf"](result)
     var text = String()
     text.resize(Int(length))
     for i in range(Int(length)):
@@ -176,21 +208,21 @@ def nativeFormatNumber(handle: NativeNumber, value: Float64) raises -> String:
 
 
 def nativeFormatRange(handle: NativeNumber, start: Float64, end: Float64) raises -> String:
-    return _number_text(handle.data[].interval(start, end), "unumrf")
+    return _number_text["unumrf"](handle.data[].interval(start, end))
 
 
 def nativeRender(handle: NativeNumber, value: Float64, unit: Bool) raises -> NativeParts:
     var label: Optional[String] = None
     if unit:
         label = String()
-    return number_parts(handle.data[].format(value), "unumf", value, value, label)
+    return number_parts["unumf"](handle.data[].format(value), value, value, label)
 
 
 def nativeRange(handle: NativeNumber, start: Float64, end: Float64, unit: Bool) raises -> NativeParts:
     var label: Optional[String] = None
     if unit:
         label = String()
-    return number_parts(handle.data[].interval(start, end), "unumrf", start, end, label)
+    return number_parts["unumrf"](handle.data[].interval(start, end), start, end, label)
 
 
 def nativeUnitName(unit: String) raises:
@@ -199,14 +231,14 @@ def nativeUnitName(unit: String) raises:
 
 
 def nativeDecimal(service: NativeIntl, locale: String, spec: String, value: String) raises -> NativeParts:
-    ref lib = service.get()
-    var formatter = _formatter(service, locale, spec, False)
-    var write = lib.data.get_function[NoneType]("unumf_formatDecimal" + lib.uc.suffix)
-    var result = result_owner(service, "unumf")
+    ref calls = _calls()[]
+    var formatter = _formatter(calls, service, locale, spec, False)
+    var write = calls.unumf_formatDecimal
+    var result = result_owner["unumf"](service)
     var status = Int32(0)
     # unumf_formatDecimal needs the address of value for the call.
     write(formatter.address, value.as_bytes().unsafe_ptr(), bytes_for(value), result.address, Pointer(to=status))
     checked(status, "Formatting decimal")
     # Only the sign is needed to label number parts. The digits stay decimal.
     var sign = Float64(-1 if value.startswith("-") else 1)
-    return number_parts(result, "unumf", sign, sign, None)
+    return number_parts["unumf"](result, sign, sign, None)

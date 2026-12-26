@@ -1,6 +1,31 @@
 from std.memory import ArcPointer
 from .icu import International, checked, invalid
-from .icu import NativeIntl, Formatter, prepare
+from .icu import NativeIntl, Formatter, installed, Call
+from ..system.loader import service as once
+
+
+struct _Fields(Movable):
+    var ucfpos_open: Call[Int]
+    var ucfpos_close: Call[NoneType]
+    var ufmtval_nextPosition: Call[Int8]
+    var ucfpos_getCategory: Call[Int32]
+    var ucfpos_getField: Call[Int32]
+    var ucfpos_getIndexes: Call[NoneType]
+    var ufmtval_getString: Call[Int]
+
+    def __init__(out self) raises:
+        ref lib = installed()
+        self.ucfpos_open = lib.data.get_function[Int]("ucfpos_open" + lib.uc.suffix)
+        self.ucfpos_close = lib.data.get_function[NoneType]("ucfpos_close" + lib.uc.suffix)
+        self.ufmtval_nextPosition = lib.data.get_function[Int8]("ufmtval_nextPosition" + lib.uc.suffix)
+        self.ucfpos_getCategory = lib.data.get_function[Int32]("ucfpos_getCategory" + lib.uc.suffix)
+        self.ucfpos_getField = lib.data.get_function[Int32]("ucfpos_getField" + lib.uc.suffix)
+        self.ucfpos_getIndexes = lib.data.get_function[NoneType]("ucfpos_getIndexes" + lib.uc.suffix)
+        self.ufmtval_getString = lib.data.get_function[Int]("ufmtval_getString" + lib.uc.suffix)
+
+
+def _load() raises -> _Fields:
+    return _Fields()
 
 
 @fieldwise_init
@@ -12,14 +37,13 @@ struct Field(Movable):
 
 
 def fields(service: International, result: Int) raises -> List[Field]:
-    ref lib = service.data
-    ref suffix = service.uc.suffix
-    var create = lib.get_function[Int]("ucfpos_open" + suffix)
-    var close = lib.get_function[NoneType]("ucfpos_close" + suffix)
-    var next = lib.get_function[Int8]("ufmtval_nextPosition" + suffix)
-    var category = lib.get_function[Int32]("ucfpos_getCategory" + suffix)
-    var field = lib.get_function[Int32]("ucfpos_getField" + suffix)
-    var indexes = lib.get_function[NoneType]("ucfpos_getIndexes" + suffix)
+    ref calls = once["icu_fields"](_load)[]
+    var create = calls.ucfpos_open
+    var close = calls.ucfpos_close
+    var next = calls.ufmtval_nextPosition
+    var category = calls.ucfpos_getCategory
+    var field = calls.ucfpos_getField
+    var indexes = calls.ucfpos_getIndexes
     var status = Int32(0)
     var cursor = create(Pointer(to=status))
     checked(status, "Formatted field allocation")
@@ -43,7 +67,7 @@ def fields(service: International, result: Int) raises -> List[Field]:
 
 def formatted(service: International, result: Int) raises -> Span[UInt16, ImmUnsafeAnyOrigin]:
     # Borrowed from the UFormattedValue. Consume all slices before closing the result.
-    var read = service.data.get_function[Int]("ufmtval_getString" + service.uc.suffix)
+    var read = once["icu_fields"](_load)[].ufmtval_getString
     var length = Int32(0)
     var status = Int32(0)
     var text = read(result, Pointer(to=length), Pointer(to=status))
@@ -104,24 +128,39 @@ def nativeSource(parts: NativeParts, index: UInt32) raises -> Optional[String]:
     return parts.entries[][parts.index(index)].source
 
 
-def result_owner(service: NativeIntl, prefix: String) raises -> Formatter:
-    ref lib = service.get()
-    var end = prefix + "_closeResult"
-    prepare(lib, end)
-    var create = lib.data.get_function[Int](prefix + "_openResult" + lib.uc.suffix)
+struct _Result(Movable):
+    var create: Call[Int]
+    var close: Call[NoneType]
+    var convert: Call[Int]
+
+    def __init__(out self, prefix: String) raises:
+        ref lib = installed()
+        self.create = lib.data.get_function[Int](prefix + "_openResult" + lib.uc.suffix)
+        self.close = lib.data.get_function[NoneType](prefix + "_closeResult" + lib.uc.suffix)
+        self.convert = lib.data.get_function[Int](prefix + "_resultAsValue" + lib.uc.suffix)
+
+
+def _open[prefix: StaticString]() raises -> _Result:
+    return _Result(String(prefix))
+
+
+def _result[prefix: StaticString]() raises -> ref[ImmUntrackedOrigin] _Result:
+    return once[prefix](_open[prefix])[]
+
+
+def result_owner[prefix: StaticString](service: NativeIntl) raises -> Formatter:
+    ref calls = _result[prefix]()
     var status = Int32(0)
-    var address = create(Pointer(to=status))
+    var address = calls.create(Pointer(to=status))
     checked(status, "Formatted result")
     if not address:
         raise invalid("Formatted result allocation")
-    return Formatter(service, address, end^)
+    return Formatter(service, address, calls.close)
 
 
-def result_value(result: Formatter, prefix: String) raises -> Int:
-    ref lib = result.service.get()
-    var convert = lib.data.get_function[Int](prefix + "_resultAsValue" + lib.uc.suffix)
+def result_value[prefix: StaticString](result: Formatter) raises -> Int:
     var status = Int32(0)
-    var value = convert(result.address, Pointer(to=status))
+    var value = _result[prefix]().convert(result.address, Pointer(to=status))
     checked(status, "Formatted result")
     if not value:
         raise invalid("Missing formatted result")

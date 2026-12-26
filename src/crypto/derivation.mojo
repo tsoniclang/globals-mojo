@@ -3,10 +3,43 @@ from ..system.openssl import clear_errors, take_error
 from .pkey import address, require_pointer
 from .handles import NativeCryptoKey
 from .material import Secret, invalid, require_success
+from ..system.loader import service as once
+from ..system.openssl import Function, crypto_handle
 
 
-def _hkdf_input(lib: OwnedDLHandle, ctx: Int, name: String, data: Span[UInt8, _]) raises:
-    var supply = lib.get_function[Int32](name)
+struct _API(Movable):
+    var EVP_PKEY_CTX_set1_hkdf_salt: Function[Int32]
+    var EVP_PKEY_CTX_set1_hkdf_key: Function[Int32]
+    var EVP_PKEY_CTX_add1_hkdf_info: Function[Int32]
+    var PKCS5_PBKDF2_HMAC: Function[Int32]
+    var EVP_PKEY_CTX_new_from_name: Function[Int]
+    var EVP_PKEY_CTX_free: Function[NoneType]
+    var EVP_PKEY_derive_init: Function[Int32]
+    var EVP_PKEY_CTX_set_hkdf_md: Function[Int32]
+    var EVP_PKEY_derive: Function[Int32]
+    var EVP_PKEY_CTX_new: Function[Int]
+    var EVP_PKEY_derive_set_peer: Function[Int32]
+
+    def __init__(out self) raises:
+        ref crypto = crypto_handle()[]
+        self.EVP_PKEY_CTX_set1_hkdf_salt = crypto.get_function[Int32]("EVP_PKEY_CTX_set1_hkdf_salt")
+        self.EVP_PKEY_CTX_set1_hkdf_key = crypto.get_function[Int32]("EVP_PKEY_CTX_set1_hkdf_key")
+        self.EVP_PKEY_CTX_add1_hkdf_info = crypto.get_function[Int32]("EVP_PKEY_CTX_add1_hkdf_info")
+        self.PKCS5_PBKDF2_HMAC = crypto.get_function[Int32]("PKCS5_PBKDF2_HMAC")
+        self.EVP_PKEY_CTX_new_from_name = crypto.get_function[Int]("EVP_PKEY_CTX_new_from_name")
+        self.EVP_PKEY_CTX_free = crypto.get_function[NoneType]("EVP_PKEY_CTX_free")
+        self.EVP_PKEY_derive_init = crypto.get_function[Int32]("EVP_PKEY_derive_init")
+        self.EVP_PKEY_CTX_set_hkdf_md = crypto.get_function[Int32]("EVP_PKEY_CTX_set_hkdf_md")
+        self.EVP_PKEY_derive = crypto.get_function[Int32]("EVP_PKEY_derive")
+        self.EVP_PKEY_CTX_new = crypto.get_function[Int]("EVP_PKEY_CTX_new")
+        self.EVP_PKEY_derive_set_peer = crypto.get_function[Int32]("EVP_PKEY_derive_set_peer")
+
+
+def _load_api() raises -> _API:
+    return _API()
+
+
+def _hkdf_input(lib: OwnedDLHandle, ctx: Int, supply: Function[Int32], data: Span[UInt8, _]) raises:
     clear_errors(lib)
     # OpenSSL needs the address of data for the call.
     require_success(lib, supply(ctx, data.unsafe_ptr(), Int32(len(data))), "Invalid HKDF parameter")
@@ -20,7 +53,8 @@ struct Derivation(Movable):
         self, lib: OwnedDLHandle, data: Span[UInt8, _], salt: Span[UInt8, _],
         iterations: Int32, mut output: List[UInt8]
     ) raises:
-        var derive = lib.get_function[Int32]("PKCS5_PBKDF2_HMAC")
+        ref api = once["crypto_derivation"](_load_api)[]
+        var derive = api.PKCS5_PBKDF2_HMAC
         clear_errors(lib)
         # The native calls borrow addresses from live storage (data, salt, output).
         var code = derive(data.unsafe_ptr(), Int32(len(data)), salt.unsafe_ptr(), Int32(len(salt)),
@@ -31,11 +65,12 @@ struct Derivation(Movable):
         self, lib: OwnedDLHandle, key: Span[UInt8, _], salt: Span[UInt8, _],
         info: Span[UInt8, _], mut output: List[UInt8]
     ) raises:
-        var context = lib.get_function[Int]("EVP_PKEY_CTX_new_from_name")
-        var close = lib.get_function[NoneType]("EVP_PKEY_CTX_free")
-        var start = lib.get_function[Int32]("EVP_PKEY_derive_init")
-        var set_md = lib.get_function[Int32]("EVP_PKEY_CTX_set_hkdf_md")
-        var derive = lib.get_function[Int32]("EVP_PKEY_derive")
+        ref api = once["crypto_derivation"](_load_api)[]
+        var context = api.EVP_PKEY_CTX_new_from_name
+        var close = api.EVP_PKEY_CTX_free
+        var start = api.EVP_PKEY_derive_init
+        var set_md = api.EVP_PKEY_CTX_set_hkdf_md
+        var derive = api.EVP_PKEY_derive
         var label = String("HKDF\0")
         clear_errors(lib)
         # The native calls borrow addresses from live storage (label, output).
@@ -48,9 +83,9 @@ struct Derivation(Movable):
             require_success(lib, start(ctx), "HKDF initialization")
             clear_errors(lib)
             require_success(lib, set_md(ctx, self.md), "HKDF digest")
-            _hkdf_input(lib, ctx, "EVP_PKEY_CTX_set1_hkdf_key", key)
-            _hkdf_input(lib, ctx, "EVP_PKEY_CTX_set1_hkdf_salt", salt)
-            _hkdf_input(lib, ctx, "EVP_PKEY_CTX_add1_hkdf_info", info)
+            _hkdf_input(lib, ctx, api.EVP_PKEY_CTX_set1_hkdf_key, key)
+            _hkdf_input(lib, ctx, api.EVP_PKEY_CTX_set1_hkdf_salt, salt)
+            _hkdf_input(lib, ctx, api.EVP_PKEY_CTX_add1_hkdf_info, info)
             var size = UInt(len(output))
             clear_errors(lib)
             require_success(lib, derive(ctx, output.unsafe_ptr(), Pointer(to=size)), "HKDF failed")
@@ -61,11 +96,12 @@ struct Derivation(Movable):
 
 
 def agreement(lib: OwnedDLHandle, key: NativeCryptoKey, peer: NativeCryptoKey) raises -> Secret:
-    var context = lib.get_function[Int]("EVP_PKEY_CTX_new")
-    var close = lib.get_function[NoneType]("EVP_PKEY_CTX_free")
-    var start = lib.get_function[Int32]("EVP_PKEY_derive_init")
-    var connect = lib.get_function[Int32]("EVP_PKEY_derive_set_peer")
-    var agree = lib.get_function[Int32]("EVP_PKEY_derive")
+    ref api = once["crypto_derivation"](_load_api)[]
+    var context = api.EVP_PKEY_CTX_new
+    var close = api.EVP_PKEY_CTX_free
+    var start = api.EVP_PKEY_derive_init
+    var connect = api.EVP_PKEY_derive_set_peer
+    var agree = api.EVP_PKEY_derive
     clear_errors(lib)
     var ctx = require_pointer(lib, context(address(key), Int(0)), "Agreement context")
     try:

@@ -23,8 +23,7 @@ struct _Digest(Work):
     var data: List[UInt8]
 
     def run(deinit self) raises -> List[UInt8]:
-        var owner = OpenSSL()
-        return digest(owner.crypto(), self.name, Span(self.data))
+        return digest(self.name, Span(self.data))
 
 
 def digestBytes(mut loop: Loop, algorithm: String, var data: List[UInt8]) -> Pending[List[UInt8]]:

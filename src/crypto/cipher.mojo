@@ -7,6 +7,32 @@ from .handles import NativeCryptoKey
 from .oaep import oaep
 from .functions import IV_LENGTH, GET_TAG, SET_TAG, control, update, finish
 from .material import Secret, invalid, require_success
+from ..system.loader import service as once
+from ..system.openssl import Function, crypto_handle
+
+
+struct _API(Movable):
+    var EVP_CIPHER_CTX_new: Function[Int]
+    var EVP_CIPHER_CTX_free: Function[NoneType]
+    var OPENSSL_cleanse: Function[NoneType]
+    var EVP_CIPHER_fetch: Function[Int]
+    var EVP_CIPHER_free: Function[NoneType]
+    var EVP_CipherInit_ex2: Function[Int32]
+    var EVP_CIPHER_CTX_set_flags: Function[NoneType]
+
+    def __init__(out self) raises:
+        ref crypto = crypto_handle()[]
+        self.EVP_CIPHER_CTX_new = crypto.get_function[Int]("EVP_CIPHER_CTX_new")
+        self.EVP_CIPHER_CTX_free = crypto.get_function[NoneType]("EVP_CIPHER_CTX_free")
+        self.OPENSSL_cleanse = crypto.get_function[NoneType]("OPENSSL_cleanse")
+        self.EVP_CIPHER_fetch = crypto.get_function[Int]("EVP_CIPHER_fetch")
+        self.EVP_CIPHER_free = crypto.get_function[NoneType]("EVP_CIPHER_free")
+        self.EVP_CipherInit_ex2 = crypto.get_function[Int32]("EVP_CipherInit_ex2")
+        self.EVP_CIPHER_CTX_set_flags = crypto.get_function[NoneType]("EVP_CIPHER_CTX_set_flags")
+
+
+def _load_api() raises -> _API:
+    return _API()
 
 
 @fieldwise_init
@@ -64,11 +90,12 @@ struct _Cipher(Work):
             raise error^
 
     def _process(self, lib: OwnedDLHandle) raises -> List[UInt8]:
+        ref api = once["crypto_cipher"](_load_api)[]
         if self.options.spec[].mode == "RSA-OAEP":
             return oaep(lib, self.key, self.options.spec[].extra, self.input.data, self.encrypt)
-        var create = lib.get_function[Int]("EVP_CIPHER_CTX_new")
-        var free = lib.get_function[NoneType]("EVP_CIPHER_CTX_free")
-        var wipe = lib.get_function[NoneType]("OPENSSL_cleanse")
+        var create = api.EVP_CIPHER_CTX_new
+        var free = api.EVP_CIPHER_CTX_free
+        var wipe = api.OPENSSL_cleanse
         var bytes = List[UInt8](length=len(self.input.data) + 32, fill=0)
         clear_errors(lib)
         var ctx = create()
@@ -88,10 +115,11 @@ struct _Cipher(Work):
             free(ctx)
 
     def _start(self, lib: OwnedDLHandle, ctx: Int) raises:
+        ref api = once["crypto_cipher"](_load_api)[]
         ref spec = self.options.spec[]
-        var find = lib.get_function[Int]("EVP_CIPHER_fetch")
-        var free = lib.get_function[NoneType]("EVP_CIPHER_free")
-        var init = lib.get_function[Int32]("EVP_CipherInit_ex2")
+        var find = api.EVP_CIPHER_fetch
+        var free = api.EVP_CIPHER_free
+        var init = api.EVP_CipherInit_ex2
         var mode = String("WRAP") if spec.mode == "AES-KW" else String(spec.mode[byte=4:])
         var name = String("AES-", len(self.key.key[].secret.value().data) * 8, "-", mode, "\0")
         clear_errors(lib)
@@ -102,7 +130,7 @@ struct _Cipher(Work):
             raise invalid("Unsupported cipher")
         try:
             if spec.mode == "AES-KW":
-                var flags = lib.get_function[NoneType]("EVP_CIPHER_CTX_set_flags")
+                var flags = api.EVP_CIPHER_CTX_set_flags
                 clear_errors(lib)
                 flags(ctx, Int32(1))
             clear_errors(lib)
@@ -145,11 +173,12 @@ struct _Cipher(Work):
         return used
 
     def _restart(self, lib: OwnedDLHandle, ctx: Int) raises:
+        ref api = once["crypto_cipher"](_load_api)[]
         ref spec = self.options.spec[]
         var vector = spec.vector.copy()
         for i in range(spec.amount):
             vector[15 - i // 8] &= ~UInt8(1 << (i % 8))
-        var init = lib.get_function[Int32]("EVP_CipherInit_ex2")
+        var init = api.EVP_CipherInit_ex2
         clear_errors(lib)
         # EVP_CipherInit_ex2 needs the address of vector for the call.
         var code = init(ctx, Int(0), Int(0), vector.unsafe_ptr(), Int32(self.encrypt), Int(0))

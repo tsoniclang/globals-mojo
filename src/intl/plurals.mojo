@@ -1,7 +1,33 @@
 from std.memory import ArcPointer
-from .icu import NativeIntl, Formatter, checked, invalid, prepare, terminated, size_for, utf8
+from .icu import NativeIntl, Formatter, checked, invalid, terminated, size_for, utf8
 from .numbers import Numbers
 from .tags import to_id, to_tag, locale_text
+from ..system.loader import service as once
+from .icu import installed, Call
+
+
+struct _Calls(Movable):
+    var uplrules_close: Call[NoneType]
+    var uplrules_openForType: Call[Int]
+    var ures_openDirect: Call[Int]
+    var ures_getByKey: Call[Int]
+    var ures_close: Call[NoneType]
+    var uplrules_selectFormatted: Call[Int32]
+    var uplrules_selectForRange: Call[Int32]
+
+    def __init__(out self) raises:
+        ref lib = installed()
+        self.uplrules_close = lib.data.get_function[NoneType]("uplrules_close" + lib.uc.suffix)
+        self.uplrules_openForType = lib.data.get_function[Int]("uplrules_openForType" + lib.uc.suffix)
+        self.ures_openDirect = lib.uc.library[].get_function[Int]("ures_openDirect" + lib.uc.suffix)
+        self.ures_getByKey = lib.uc.library[].get_function[Int]("ures_getByKey" + lib.uc.suffix)
+        self.ures_close = lib.uc.library[].get_function[NoneType]("ures_close" + lib.uc.suffix)
+        self.uplrules_selectFormatted = lib.data.get_function[Int32]("uplrules_selectFormatted" + lib.uc.suffix)
+        self.uplrules_selectForRange = lib.data.get_function[Int32]("uplrules_selectForRange" + lib.uc.suffix)
+
+
+def _load() raises -> _Calls:
+    return _Calls()
 
 
 @fieldwise_init
@@ -19,23 +45,26 @@ struct NativePlural(ImplicitlyCopyable, Identifiable):
 
 
 def nativePlural(service: NativeIntl, locale: String, kind: String, spec: String) raises -> NativePlural:
-    ref lib = service.get()
+    ref calls = once["icu_plurals"](_load)[]
     var tag = terminated(locale)
-    prepare(lib, "uplrules_close")
-    var create = lib.data.get_function[Int]("uplrules_openForType" + lib.uc.suffix)
+    var release = calls.uplrules_close
+    var create = calls.uplrules_openForType
     var status = Int32(0)
     # uplrules_openForType needs the address of tag for the call.
     var rules = create(tag.as_bytes().unsafe_ptr(), Int32(1 if kind == "ordinal" else 0), Pointer(to=status))
     checked(status, "Invalid plural settings")
     if not rules:
         raise invalid("Plural rules allocation")
-    var handle = Formatter(service, rules, "uplrules_close")
+    var handle = Formatter(service, rules, release)
     return NativePlural(ArcPointer(_Rules(handle^, Numbers(service, locale, spec))))
 
 
 def _select(owner: Formatter, result: Formatter, name: String) raises -> String:
+    ref calls = once["icu_plurals"](_load)[]
     ref lib = owner.service.get()
-    var read = lib.data.get_function[Int32](name + lib.uc.suffix)
+    var read = calls.uplrules_selectForRange
+    if name == "uplrules_selectFormatted":
+        read = calls.uplrules_selectFormatted
     var status = Int32(0)
     var length = read(owner.address, result.address, Int(0), Int32(0), Pointer(to=status))
     var units = List[UInt16](length=size_for(status, length, "Plural category"), fill=0)
@@ -55,11 +84,12 @@ def nativeSelectRange(handle: NativePlural, start: Float64, end: Float64) raises
 
 
 def nativePluralLocale(service: NativeIntl, locale: String) raises -> String:
+    ref calls = once["icu_plurals"](_load)[]
     # ICU exposes the keys of the cardinal rule sets in its plurals resource bundle.
     ref uc = service.get().uc
-    var bundle = uc.library[].get_function[Int]("ures_openDirect" + uc.suffix)
-    var child = uc.library[].get_function[Int]("ures_getByKey" + uc.suffix)
-    var close = uc.library[].get_function[NoneType]("ures_close" + uc.suffix)
+    var bundle = calls.ures_openDirect
+    var child = calls.ures_getByKey
+    var close = calls.ures_close
     var status = Int32(0)
     var name = String("plurals\0")
     var key = String("locales\0")

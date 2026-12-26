@@ -1,10 +1,35 @@
 from std.memory import ArcPointer
 from .icu import NativeIntl, International, checked, invalid, terminated, utf16, utf8
 from .parts import NativeParts, Part, formatted, fields
+from ..system.loader import service as once
+from .icu import installed, Call
+
+
+struct _Calls(Movable):
+    var ulistfmt_openForType: Call[Int]
+    var ulistfmt_formatStringsToResult: Call[NoneType]
+    var ulistfmt_resultAsValue: Call[Int]
+    var ulistfmt_close: Call[NoneType]
+    var ulistfmt_openResult: Call[Int]
+    var ulistfmt_closeResult: Call[NoneType]
+
+    def __init__(out self) raises:
+        ref lib = installed()
+        self.ulistfmt_openForType = lib.data.get_function[Int]("ulistfmt_openForType" + lib.uc.suffix)
+        self.ulistfmt_formatStringsToResult = lib.data.get_function[NoneType]("ulistfmt_formatStringsToResult" + lib.uc.suffix)
+        self.ulistfmt_resultAsValue = lib.data.get_function[Int]("ulistfmt_resultAsValue" + lib.uc.suffix)
+        self.ulistfmt_close = lib.data.get_function[NoneType]("ulistfmt_close" + lib.uc.suffix)
+        self.ulistfmt_openResult = lib.data.get_function[Int]("ulistfmt_openResult" + lib.uc.suffix)
+        self.ulistfmt_closeResult = lib.data.get_function[NoneType]("ulistfmt_closeResult" + lib.uc.suffix)
+
+
+def _load() raises -> _Calls:
+    return _Calls()
 
 
 def _list(service: International, locale: String, kind: String, style: String) raises -> Int:
-    var open = service.data.get_function[Int]("ulistfmt_openForType" + service.uc.suffix)
+    ref calls = once["icu_lists"](_load)[]
+    var open = calls.ulistfmt_openForType
     var tag = terminated(locale)
     var type = Int32(0 if kind == "conjunction" else 1 if kind == "disjunction" else 2)
     var width = Int32(0 if style == "long" else 1 if style == "short" else 2)
@@ -18,7 +43,8 @@ def _list(service: International, locale: String, kind: String, style: String) r
 
 
 def _items(service: International, formatter: Int, items: Span[String, _], result: Int) raises:
-    var write = service.data.get_function[NoneType]("ulistfmt_formatStringsToResult" + service.uc.suffix)
+    ref calls = once["icu_lists"](_load)[]
+    var write = calls.ulistfmt_formatStringsToResult
     if len(items) > 2147483647:
         raise invalid("Too many list elements")
     var strings = List[List[UInt16]](capacity=len(items))
@@ -37,7 +63,8 @@ def _items(service: International, formatter: Int, items: Span[String, _], resul
 
 
 def _parts(service: International, result: Int) raises -> NativeParts:
-    var asValue = service.data.get_function[Int]("ulistfmt_resultAsValue" + service.uc.suffix)
+    ref calls = once["icu_lists"](_load)[]
+    var asValue = calls.ulistfmt_resultAsValue
     var status = Int32(0)
     var value = asValue(result, Pointer(to=status))
     checked(status, "Formatted list")
@@ -57,10 +84,11 @@ def _parts(service: International, result: Int) raises -> NativeParts:
 def nativeList(
     service: NativeIntl, locale: String, kind: String, style: String, items: Span[String, _]
 ) raises -> NativeParts:
+    ref calls = once["icu_lists"](_load)[]
     ref lib = service.get()
-    var close = lib.data.get_function[NoneType]("ulistfmt_close" + lib.uc.suffix)
-    var create = lib.data.get_function[Int]("ulistfmt_openResult" + lib.uc.suffix)
-    var end = lib.data.get_function[NoneType]("ulistfmt_closeResult" + lib.uc.suffix)
+    var close = calls.ulistfmt_close
+    var create = calls.ulistfmt_openResult
+    var end = calls.ulistfmt_closeResult
     var formatter = _list(lib, locale, kind, style)
     try:
         var status = Int32(0)

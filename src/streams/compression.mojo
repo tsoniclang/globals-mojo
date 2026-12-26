@@ -1,7 +1,7 @@
 # LP64 z_stream. zlib verifies the structure size at initialization.
 from std.ffi import OwnedDLHandle, RTLD
 from std.memory import ArcPointer
-from std.os import abort
+from ..system.loader import service
 from std.sys import size_of
 from .input import CodecInput
 from ..system.libraries import Z
@@ -56,8 +56,50 @@ struct DeflateOptions(Copyable):
         self.strict = True
 
 
+def _open() raises -> OwnedDLHandle:
+    return OwnedDLHandle(Z, RTLD.NOW | RTLD.NODELETE)
+
+
+def _library() raises -> ref[ImmUntrackedOrigin] OwnedDLHandle:
+    return service["zlib_handle"](_open)[]
+
+
+comptime _Call = type_of(_library().get_function[Int32](""))
+
+
+struct _Zlib(Movable):
+    var version: Int
+    var inflate: _Call
+    var deflate: _Call
+    var open_in: _Call
+    var open_out: _Call
+    var end_in: _Call
+    var end_out: _Call
+    var dictionary_in: _Call
+    var dictionary_out: _Call
+    var reset: _Call
+
+    def __init__(out self) raises:
+        ref lib = _library()
+        var version = lib.get_function[Int]("zlibVersion")
+        self.version = version()
+        self.inflate = lib.get_function[Int32]("inflate")
+        self.deflate = lib.get_function[Int32]("deflate")
+        self.open_in = lib.get_function[Int32]("inflateInit2_")
+        self.open_out = lib.get_function[Int32]("deflateInit2_")
+        self.end_in = lib.get_function[Int32]("inflateEnd")
+        self.end_out = lib.get_function[Int32]("deflateEnd")
+        self.dictionary_in = lib.get_function[Int32]("inflateSetDictionary")
+        self.dictionary_out = lib.get_function[Int32]("deflateSetDictionary")
+        self.reset = lib.get_function[Int32]("inflateReset")
+
+
+def _load() raises -> _Zlib:
+    return _Zlib()
+
+
 struct DeflateCodec(Movable):
-    var library: OwnedDLHandle
+    var calls: Pointer[_Zlib, ImmUntrackedOrigin]
     var stream: ArcPointer[_Stream]
     var options: DeflateOptions
     var input: CodecInput
@@ -67,46 +109,33 @@ struct DeflateCodec(Movable):
     def __init__(out self, var options: DeflateOptions) raises:
         if options.members and (options.window < 16 or not options.decompress):
             raise Error("Multiple members require a gzip decoder")
-        var library = OwnedDLHandle(Z, RTLD.NOW | RTLD.NODELETE)
-        var version = library.get_function[Int]("zlibVersion")
-        var name = String("inflate" if options.decompress else "deflate")
-        _ = library.get_function[Int32](name)
-        _ = library.get_function[Int32](name + "End")
-        var start = library.get_function[Int32](name + "Init2_")
+        var calls = service["zlib"](_load)
+        var start = calls[].open_in if options.decompress else calls[].open_out
         # The native state keeps a back pointer to the stream.
         var stream = ArcPointer(_Stream(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0))
         var size = Int32(size_of[_Stream]())
         var status: Int32
         if options.decompress:
-            status = start(Pointer(to=stream[]), options.window, version(), size)
+            status = start(Pointer(to=stream[]), options.window, calls[].version, size)
         else:
             status = start(Pointer(to=stream[]), options.level, Int32(8), options.window,
-                           options.memory, options.strategy, version(), size)
+                           options.memory, options.strategy, calls[].version, size)
         if status != 0:
             raise Error(String("Z_STREAM_ERROR: zlib initialization failed: ", status))
         self.stream = stream^
-        self.library = library^
+        self.calls = calls
         self.options = options^
         self.input = CodecInput()
         self.boundary = False
         self.padding = False
 
     def __deinit__(deinit self):
-        try:
-            self._close()
-        except:
-            abort()
-
-    def _close(self) raises:
-        # Keep the library and its state borrowed through the final call.
-        var name = String("inflateEnd" if self.options.decompress else "deflateEnd")
-        var end = self.library.get_function[Int32](name)
+        var end = self.calls[].end_in if self.options.decompress else self.calls[].end_out
         # An unfinished deflate reports discarded data even on ordinary cancellation.
         _ = end(Pointer(to=self.stream[]))
 
     def dictionary(self, data: Span[UInt8, _]) raises:
-        var name = String("inflate" if self.options.decompress else "deflate") + "SetDictionary"
-        var install = self.library.get_function[Int32](name)
+        var install = self.calls[].dictionary_in if self.options.decompress else self.calls[].dictionary_out
         # The codec needs the address of data for the call.
         var status = install(Pointer(to=self.stream[]), data.unsafe_ptr(), UInt32(len(data)))
         if status != 0:
@@ -117,7 +146,7 @@ struct DeflateCodec(Movable):
             self.padding = True
             self.input.consumed(True)
             return False
-        var reset = self.library.get_function[Int32]("inflateReset")
+        var reset = self.calls[].reset
         if reset(Pointer(to=self.stream[])) != 0:
             raise Error("Z_STREAM_ERROR: Cannot reset gzip inflater")
         self.boundary = False
@@ -129,8 +158,7 @@ struct DeflateCodec(Movable):
         if self.boundary and not data:
             self.input.consumed(True)
             return None
-        var name = String("inflate" if self.options.decompress else "deflate")
-        var call = self.library.get_function[Int32](name)
+        var call = self.calls[].inflate if self.options.decompress else self.calls[].deflate
         var mode = self.options.finish if self.input.final else self.options.flush
         var size = self.options.chunk
         # The codec writes into reserved storage and only the filled bytes are read.

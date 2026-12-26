@@ -1,6 +1,28 @@
 # Nontransitional IDNA processing of the complete domain with Bidi and ContextJ checks.
-from std.os import abort
 from ..intl.icu import ICU
+from ..intl.icu import Call, installed, primary, versioned
+
+
+struct _Calls(Movable):
+    var uidna_close: Call[NoneType]
+    var uidna_openUTS46: Call[Int]
+    var uidna_nameToUnicodeUTF8: Call[Int32]
+    var uidna_nameToASCII_UTF8: Call[Int32]
+
+    def __init__(out self, ref[ImmUntrackedOrigin] uc: ICU) raises:
+        self.uidna_close = uc.library[].get_function[NoneType]("uidna_close" + uc.suffix)
+        self.uidna_openUTS46 = uc.library[].get_function[Int]("uidna_openUTS46" + uc.suffix)
+        self.uidna_nameToUnicodeUTF8 = uc.library[].get_function[Int32]("uidna_nameToUnicodeUTF8" + uc.suffix)
+        self.uidna_nameToASCII_UTF8 = uc.library[].get_function[Int32]("uidna_nameToASCII_UTF8" + uc.suffix)
+
+
+def _common() raises -> _Calls:
+    return _Calls(primary())
+
+
+def _paired() raises -> _Calls:
+    return _Calls(installed().uc)
+
 
 comptime _OPTIONS = UInt32(4 | 8 | 16 | 32)
 # Empty label, DNS lengths, leading and trailing hyphen, hyphens at positions 3 and 4.
@@ -9,34 +31,23 @@ comptime _OVERFLOW = Int32(15)
 
 
 struct _Service(Movable):
-    var icu: ICU
     var address: Int
+    var calls: Pointer[_Calls, ImmUntrackedOrigin]
 
-    def __init__(out self, var icu: ICU) raises:
-        # Resolve the close operation before taking ownership of a service.
-        _ = icu.library[].get_function[NoneType]("uidna_close" + icu.suffix)
-        var create = icu.library[].get_function[Int]("uidna_openUTS46" + icu.suffix)
+    def __init__(out self, icu: ICU) raises:
+        self.calls = versioned["host"](icu, _common, _paired)
+        var create = self.calls[].uidna_openUTS46
         var status = Int32(0)
         var address = create(_OPTIONS, Pointer(to=status))
         if status > 0 or address == 0:
             raise Error(String("ERR_ICU: uidna_openUTS46 ", status))
-        self.icu = icu^
         self.address = address
 
     def __deinit__(deinit self):
-        try:
-            self._close()
-        except:
-            abort()
-
-    def _close(self) raises:
-        # Keep the library and its state borrowed through the final call.
-        var close = self.icu.library[].get_function[NoneType]("uidna_close" + self.icu.suffix)
-        close(self.address)
+        self.calls[].uidna_close(self.address)
 
     def convert(self, domain: String, unicode: Bool) raises -> Optional[String]:
-        var symbol = String("uidna_nameToUnicodeUTF8" if unicode else "uidna_nameToASCII_UTF8")
-        var convert = self.icu.library[].get_function[Int32](symbol + self.icu.suffix)
+        var convert = self.calls[].uidna_nameToUnicodeUTF8 if unicode else self.calls[].uidna_nameToASCII_UTF8
         var count = domain.byte_length()
         if count > 2147483647:
             raise Error("ERR_OUT_OF_RANGE: ICU names must fit in a signed 32-bit byte count")
@@ -55,6 +66,7 @@ struct _Service(Movable):
                 capacity = Int(size)
                 continue
             if status > 0:
+                var symbol = String("uidna_nameToUnicodeUTF8" if unicode else "uidna_nameToASCII_UTF8")
                 raise Error(String("ERR_ICU: ", symbol, " ", status))
             if (info[1] & ~_IGNORED) != 0:
                 return None

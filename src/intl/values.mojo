@@ -2,6 +2,40 @@ from std.collections import Set
 from .tags import canonical_list, select
 from ..text.cstring import copied
 from .icu import NativeIntl, International, checked, invalid, terminated
+from ..system.loader import service as once
+from .icu import installed, Call
+
+
+struct _Calls(Movable):
+    var ucal_getKeywordValuesForLocale: Call[Int]
+    var ucol_getKeywordValues: Call[Int]
+    var ucurr_openISOCurrencies: Call[Int]
+    var unumsys_openAvailableNames: Call[Int]
+    var ucal_openTimeZoneIDEnumeration: Call[Int]
+    var unumsys_openByName: Call[Int]
+    var unumsys_close: Call[NoneType]
+    var unumsys_isAlgorithmic: Call[Int8]
+    var uloc_toUnicodeLocaleType: Call[Int]
+    var uenum_close: Call[NoneType]
+    var uenum_next: Call[Int]
+
+    def __init__(out self) raises:
+        ref lib = installed()
+        self.ucal_getKeywordValuesForLocale = lib.data.get_function[Int]("ucal_getKeywordValuesForLocale" + lib.uc.suffix)
+        self.ucol_getKeywordValues = lib.data.get_function[Int]("ucol_getKeywordValues" + lib.uc.suffix)
+        self.ucurr_openISOCurrencies = lib.uc.library[].get_function[Int]("ucurr_openISOCurrencies" + lib.uc.suffix)
+        self.unumsys_openAvailableNames = lib.data.get_function[Int]("unumsys_openAvailableNames" + lib.uc.suffix)
+        self.ucal_openTimeZoneIDEnumeration = lib.data.get_function[Int]("ucal_openTimeZoneIDEnumeration" + lib.uc.suffix)
+        self.unumsys_openByName = lib.data.get_function[Int]("unumsys_openByName" + lib.uc.suffix)
+        self.unumsys_close = lib.data.get_function[NoneType]("unumsys_close" + lib.uc.suffix)
+        self.unumsys_isAlgorithmic = lib.data.get_function[Int8]("unumsys_isAlgorithmic" + lib.uc.suffix)
+        self.uloc_toUnicodeLocaleType = lib.uc.library[].get_function[Int]("uloc_toUnicodeLocaleType" + lib.uc.suffix)
+        self.uenum_close = lib.uc.library[].get_function[NoneType]("uenum_close" + lib.uc.suffix)
+        self.uenum_next = lib.uc.library[].get_function[Int]("uenum_next" + lib.uc.suffix)
+
+
+def _load() raises -> _Calls:
+    return _Calls()
 
 
 # ECMA-402's sanctioned single units. The compound "-per-" forms are
@@ -19,28 +53,27 @@ def _units() -> List[String]:
 
 
 def _enumeration(service: International, key: String) raises -> Int:
-    ref data = service.data
-    ref suffix = service.uc.suffix
+    ref calls = once["icu_values"](_load)[]
     var status = Int32(0)
     var result: Int
     if key == "calendar":
-        var calendars = data.get_function[Int]("ucal_getKeywordValuesForLocale" + suffix)
+        var calendars = calls.ucal_getKeywordValuesForLocale
         var calendar = String("calendar\0")
         var root = String("und\0")
         # The native calls borrow addresses from live storage (calendar, root, collation).
         result = calendars(calendar.as_bytes().unsafe_ptr(), root.as_bytes().unsafe_ptr(), Int8(0), Pointer(to=status))
     elif key == "collation":
-        var collations = data.get_function[Int]("ucol_getKeywordValues" + suffix)
+        var collations = calls.ucol_getKeywordValues
         var collation = String("collation\0")
         result = collations(collation.as_bytes().unsafe_ptr(), Pointer(to=status))
     elif key == "currency":
-        var currencies = service.uc.library[].get_function[Int]("ucurr_openISOCurrencies" + suffix)
+        var currencies = calls.ucurr_openISOCurrencies
         result = currencies(Int32(0x7fffffff), Pointer(to=status))
     elif key == "numberingSystem":
-        var systems = data.get_function[Int]("unumsys_openAvailableNames" + suffix)
+        var systems = calls.unumsys_openAvailableNames
         result = systems(Pointer(to=status))
     elif key == "timeZone":
-        var zones = data.get_function[Int]("ucal_openTimeZoneIDEnumeration" + suffix)
+        var zones = calls.ucal_openTimeZoneIDEnumeration
         result = zones(Int32(2), Int(0), Int(0), Pointer(to=status))
     else:
         raise invalid("Unknown supported values key")
@@ -51,9 +84,10 @@ def _enumeration(service: International, key: String) raises -> Int:
 
 
 def _decimal(service: International, value: String) raises -> Bool:
-    var create = service.data.get_function[Int]("unumsys_openByName" + service.uc.suffix)
-    var close = service.data.get_function[NoneType]("unumsys_close" + service.uc.suffix)
-    var test = service.data.get_function[Int8]("unumsys_isAlgorithmic" + service.uc.suffix)
+    ref calls = once["icu_values"](_load)[]
+    var create = calls.unumsys_openByName
+    var close = calls.unumsys_close
+    var test = calls.unumsys_isAlgorithmic
     var name = terminated(value)
     var status = Int32(0)
     # ICU needs the address of name for the call.
@@ -67,10 +101,11 @@ def _decimal(service: International, value: String) raises -> Bool:
 
 
 def _item(service: International, key: String, value: String) raises -> Optional[String]:
+    ref calls = once["icu_values"](_load)[]
     if key == "calendar" or key == "collation":
         if key == "collation" and (value == "search" or value == "standard"):
             return None
-        var convert = service.uc.library[].get_function[Int]("uloc_toUnicodeLocaleType" + service.uc.suffix)
+        var convert = calls.uloc_toUnicodeLocaleType
         var label = terminated(key)
         var name = terminated(value)
         # The native calls borrow addresses from live storage (label, name).
@@ -87,10 +122,11 @@ def _item(service: International, key: String, value: String) raises -> Optional
 
 
 def supported(service: International, key: String) raises -> List[String]:
+    ref calls = once["icu_values"](_load)[]
     if key == "unit":
         return _units()
-    var close = service.uc.library[].get_function[NoneType]("uenum_close" + service.uc.suffix)
-    var next = service.uc.library[].get_function[Int]("uenum_next" + service.uc.suffix)
+    var close = calls.uenum_close
+    var next = calls.uenum_next
     var names = _enumeration(service, key)
     var result = List[String]()
     var seen = Set[String]()
