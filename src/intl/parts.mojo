@@ -50,6 +50,7 @@ def formatted(service: International, result: Int) raises -> Span[UInt16, ImmUns
     checked(status, "Reading formatted text")
     if not text or length < 0:
         raise invalid("Missing formatted text")
+    # ICU lends the UTF-16 result until the formatter releases it.
     var start = Pointer[UInt16, ImmUnsafeAnyOrigin](unsafe_from_address=text)
     return Span[UInt16, ImmUnsafeAnyOrigin](unsafe_ptr=start, length=Int(length))
 

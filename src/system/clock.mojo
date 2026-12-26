@@ -9,6 +9,7 @@ comptime MONOTONIC = Int32(1 if CompilationTarget.is_linux() else 6)
 
 def _nanoseconds(clock: Int32) -> Int64:
     var stamp = Array[Int64, 2](fill=0)
+    # clock_gettime needs the address of stamp for the call.
     _ = external_call["clock_gettime", Int32](clock, stamp.unsafe_ptr())
     return stamp[0] * 1_000_000_000 + stamp[1]
 

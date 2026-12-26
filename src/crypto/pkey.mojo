@@ -43,6 +43,7 @@ def require_pointer(lib: OwnedDLHandle, value: Int, message: String) raises -> I
 def from_bytes(lib: OwnedDLHandle, values: Span[UInt8, _]) raises -> Int:
     var read = lib.get_function[Int]("BN_bin2bn")
     clear_errors(lib)
+    # BN_bin2bn needs the address of values for the call.
     return require_pointer(lib, read(values.unsafe_ptr(), Int32(len(values)), Int(0)), "Invalid key integer")
 
 
@@ -53,6 +54,7 @@ def integer_bytes(lib: OwnedDLHandle, number: Int, width: Int = 0) raises -> Lis
     var size = width if width else (Int(count(number)) + 7) // 8
     var result = List[UInt8](length=size, fill=0)
     clear_errors(lib)
+    # OpenSSL needs the address of result for the call.
     if export(number, result.unsafe_ptr(), Int32(size)) != Int32(size):
         _ = take_error(lib)
         raise invalid("Key integer length")
@@ -65,6 +67,7 @@ def component(lib: OwnedDLHandle, key: Int, name: String, width: Int = 0) raises
     var number = 0
     var label = name + "\0"
     clear_errors(lib)
+    # OpenSSL needs the address of label for the call.
     require_success(lib, get(key, label.as_bytes().unsafe_ptr(), Pointer(to=number)), "Missing key field")
     try:
         return integer_bytes(lib, number, width)
@@ -78,6 +81,7 @@ def _check_group(lib: OwnedDLHandle, key: Int, details: Details) raises:
     text.resize(80)
     var count = UInt(0)
     clear_errors(lib)
+    # OpenSSL writes through the address of a sized output buffer.
     require_success(lib, read(key, text.unsafe_ptr_mut(), Int(80), Pointer(to=count)), "Missing curve")
     text.resize(Int(count))
     if text != group(details):
@@ -109,6 +113,7 @@ def accept(var key: PKey, var details: Details) raises -> NativeCryptoKey:
     var test = lib.get_function[Int32]("EVP_PKEY_is_a")
     var label = family(details) + "\0"
     clear_errors(lib)
+    # OpenSSL needs the address of label for the call.
     require_success(lib, test(key.address, label.as_bytes().unsafe_ptr()), "Wrong key algorithm")
     if family(details) == "RSA":
         var measure = lib.get_function[Int32]("EVP_PKEY_get_bits")
@@ -128,6 +133,7 @@ def encode_der(lib: OwnedDLHandle, name: String, address: Int) raises -> List[UI
         _ = take_error(lib)
         raise invalid("Key encoding failed")
     var output = List[UInt8](length=Int(size), fill=0)
+    # OpenSSL needs the address of output for the call.
     var at = output.unsafe_ptr()
     clear_errors(lib)
     if write(address, Pointer(to=at)) != size:
@@ -138,6 +144,7 @@ def encode_der(lib: OwnedDLHandle, name: String, address: Int) raises -> List[UI
 
 def decode_der(lib: OwnedDLHandle, name: String, data: List[UInt8]) raises -> Int:
     var read = lib.get_function[Int](name)
+    # OpenSSL needs the address of data for the call.
     var pos = data.unsafe_ptr()
     clear_errors(lib)
     var value = read(Int(0), Pointer(to=pos), len(data))
@@ -176,6 +183,7 @@ def context(lib: OwnedDLHandle, name: String) raises -> Int:
     var create = lib.get_function[Int]("EVP_PKEY_CTX_new_from_name")
     var label = name + "\0"
     clear_errors(lib)
+    # EVP_PKEY_CTX_new_from_name needs the address of label for the call.
     return require_pointer(lib, create(Int(0), label.as_bytes().unsafe_ptr(), Int(0)), "Key context")
 
 
@@ -213,6 +221,7 @@ def generate_key(lib: OwnedDLHandle, kind: String, name: String, bits: Int32, ex
             var set = lib.get_function[Int32]("EVP_PKEY_CTX_set_group_name")
             var curve = name + "\0"
             clear_errors(lib)
+            # OpenSSL needs the address of curve for the call.
             require_success(lib, set(ctx, curve.as_bytes().unsafe_ptr()), "Unsupported curve")
         var key = 0
         clear_errors(lib)

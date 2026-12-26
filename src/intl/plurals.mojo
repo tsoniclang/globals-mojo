@@ -24,6 +24,7 @@ def nativePlural(service: NativeIntl, locale: String, kind: String, spec: String
     prepare(lib, "uplrules_close")
     var create = lib.data.get_function[Int]("uplrules_openForType" + lib.uc.suffix)
     var status = Int32(0)
+    # uplrules_openForType needs the address of tag for the call.
     var rules = create(tag.as_bytes().unsafe_ptr(), Int32(1 if kind == "ordinal" else 0), Pointer(to=status))
     checked(status, "Invalid plural settings")
     if not rules:
@@ -39,6 +40,7 @@ def _select(owner: Formatter, result: Formatter, name: String) raises -> String:
     var length = read(owner.address, result.address, Int(0), Int32(0), Pointer(to=status))
     var units = List[UInt16](length=size_for(status, length, "Plural category"), fill=0)
     status = 0
+    # ICU needs the address of units for the call.
     length = read(owner.address, result.address, units.unsafe_ptr(), Int32(len(units)), Pointer(to=status))
     checked(status, "Plural category")
     return utf8(lib.uc, Span(units)[:Int(length)])
@@ -61,6 +63,7 @@ def nativePluralLocale(service: NativeIntl, locale: String) raises -> String:
     var status = Int32(0)
     var name = String("plurals\0")
     var key = String("locales\0")
+    # The native calls borrow addresses from live storage (name, key, tag).
     var root = bundle(Int(0), name.as_bytes().unsafe_ptr(), Pointer(to=status))
     checked(status, "Plural rules resource")
     if not root:

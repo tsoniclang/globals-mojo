@@ -11,6 +11,7 @@ def nativeCurrencyDigits(service: NativeIntl, code: String) raises -> Int32:
     var name = utf16(uc, code)
     name.append(0)
     var status = Int32(0)
+    # ucurr_getDefaultFractionDigits needs the address of name for the call.
     var count = digits(name.unsafe_ptr(), Pointer(to=status))
     checked(status, "Currency precision")
     return count
@@ -27,6 +28,7 @@ def _formatter(service: NativeIntl, locale: String, spec: String, pair: Bool) ra
     if pair:
         var range = lib.data.get_function[Int]("unumrf_openForSkeletonWithCollapseAndIdentityFallback" + lib.uc.suffix)
         # Automatic affix collapse. Identical endpoints format as an approximation.
+        # The native calls borrow addresses from live storage (skeleton, id).
         address = range(skeleton.unsafe_ptr(), Int32(len(skeleton)), Int32(0), Int32(2),
                         id.as_bytes().unsafe_ptr(), Int(0), Pointer(to=status))
     else:
@@ -156,6 +158,7 @@ def nativeFormatNumber(handle: NativeNumber, value: Float64) raises -> String:
     var read = service.data.get_function[Int32]("unumf_resultToString" + service.uc.suffix)
     var units = Array[UInt16, 64](fill=0)
     var status = Int32(0)
+    # ICU receives the offset into live storage with the remaining length.
     var length = read(result.address, units.unsafe_ptr(), Int32(64), Pointer(to=status))
     if status == 15:
         return _number_text(result, "unumf")
@@ -201,6 +204,7 @@ def nativeDecimal(service: NativeIntl, locale: String, spec: String, value: Stri
     var write = lib.data.get_function[NoneType]("unumf_formatDecimal" + lib.uc.suffix)
     var result = result_owner(service, "unumf")
     var status = Int32(0)
+    # unumf_formatDecimal needs the address of value for the call.
     write(formatter.address, value.as_bytes().unsafe_ptr(), bytes_for(value), result.address, Pointer(to=status))
     checked(status, "Formatting decimal")
     # Only the sign is needed to label number parts. The digits stay decimal.

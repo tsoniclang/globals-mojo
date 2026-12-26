@@ -48,6 +48,7 @@ struct _Service(Movable):
             var info = Array[UInt32, 4](fill=0)
             info[0] = 16
             var status = Int32(0)
+            # The native calls borrow addresses from live storage (domain, output, info).
             var size = convert(self.address, domain.as_bytes().unsafe_ptr(), Int32(count),
                                output.unsafe_ptr_mut(), Int32(capacity), info.unsafe_ptr(), Pointer(to=status))
             if status == _OVERFLOW and Int(size) > capacity:

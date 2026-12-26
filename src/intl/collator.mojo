@@ -35,6 +35,7 @@ def nativeCollator(
     prepare(lib, "ucol_close")
     var open = lib.data.get_function[Int]("ucol_open" + lib.uc.suffix)
     var status = Int32(0)
+    # ucol_open needs the address of name for the call.
     var address = open(name.as_bytes().unsafe_ptr(), Pointer(to=status))
     checked(status, "Invalid collation")
     if not address:
@@ -99,6 +100,7 @@ def nativeCompare(handle: NativeCollator, a: String, b: String) raises -> Int32:
     ref service = handle.item[].service.get()
     var compare = service.data.get_function[Int32]("ucol_strcollUTF8" + service.uc.suffix)
     var status = Int32(0)
+    # The native calls borrow addresses from live storage (a, b).
     var result = compare(handle.item[].address, a.as_bytes().unsafe_ptr(), bytes_for(a),
                          b.as_bytes().unsafe_ptr(), bytes_for(b), Pointer(to=status))
     checked(status, "Comparing strings")

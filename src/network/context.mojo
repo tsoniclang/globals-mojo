@@ -100,6 +100,7 @@ struct Context(Movable):
             return
         var offset = len(self.session_policy)
         self.session_policy.resize(offset + count, 0)
+        # The policy buffer reserves space for the next authority digest.
         var output = self.session_policy.unsafe_ptr().unsafe_offset(offset)
         var size = encode(cert, Pointer(to=output))
         self.check(Int(size) == count, "i2d_X509")
@@ -109,6 +110,7 @@ struct Context(Movable):
         if self.session_policy:
             var hash = self.library.crypto().get_function[Int]("SHA256")
             var id = Array[UInt8, 32](fill=0)
+            # The native calls borrow addresses from live storage (self.session_policy, id).
             var done = hash(self.session_policy.unsafe_ptr(), UInt(len(self.session_policy)), id.unsafe_ptr())
             self.check(done != 0, "SHA256")
             var set = self.library.tls().get_function[Int32]("SSL_CTX_set_session_id_context")
@@ -176,6 +178,7 @@ def _input(lib: OwnedDLHandle, bytes: Span[UInt8, _]) raises -> Int:
     if len(bytes) > 2147483647:
         raise Error("ERR_OUT_OF_RANGE: TLS credential size")
     var create = lib.get_function[Int]("BIO_new_mem_buf")
+    # BIO_new_mem_buf needs the address of bytes for the call.
     var bio = create(bytes.unsafe_ptr(), Int32(len(bytes)))
     if not bio:
         raise Error("ERR_TLS_CONTEXT: BIO_new_mem_buf")
@@ -264,6 +267,7 @@ def contextKey(context: NativeContext, text: String, passphrase: String) raises:
     clear_errors(lib)
     var bio = _input(lib, text.as_bytes())
     try:
+        # PEM_read_bio_PrivateKey needs the address of password for the call.
         var key = read(bio, Int(0), Int(0), password.as_bytes().unsafe_ptr())
         state.check(key != 0, "PEM_read_bio_PrivateKey")
         try:
@@ -280,6 +284,7 @@ def contextTickets(context: NativeContext) raises -> List[UInt8]:
     var length = state.control(state.pointer, 58, 0, 0)
     state.check(length > 0, "ticket size")
     var bytes = List[UInt8](length=length, fill=0)
+    # OpenSSL needs the address of bytes for the call.
     var ok = state.control(state.pointer, 58, length, Int(bytes.unsafe_ptr()))
     state.check(ok == 1, "ticket keys")
     return bytes^
@@ -292,6 +297,7 @@ def setContextTickets(context: NativeContext, bytes: Span[UInt8, _]) raises:
     state.check(length > 0, "ticket size")
     if len(bytes) != length:
         raise Error(String("ERR_INVALID_ARG_VALUE: Expected ", length, " bytes for ticket keys"))
+    # OpenSSL needs the address of bytes for the call.
     var ok = state.control(state.pointer, 59, length, Int(bytes.unsafe_ptr()))
     state.check(ok == 1, "ticket keys")
 
@@ -340,6 +346,7 @@ def contextPfx(context: NativeContext, data: Span[UInt8, _], passphrase: String)
         state.check(False, "d2i_PKCS12_bio")
         return
     var bundle = _Bundle(0, 0, 0)
+    # OpenSSL needs the address of password for the call.
     var status = parse(container, password.as_bytes().unsafe_ptr(), Pointer(to=bundle.key),
                        Pointer(to=bundle.cert), Pointer(to=bundle.chain))
     drop(container)
@@ -362,6 +369,7 @@ def _terminated(value: String) raises -> String:
 
 
 def _configure(mut state: Context, key: Int32, list: String) raises:
+    # OpenSSL needs the address of list for the call.
     var ok = state.control(state.pointer, key, 0, Int(list.as_bytes().unsafe_ptr()))
     state.check(ok == 1, "TLS algorithm list")
 
@@ -369,6 +377,7 @@ def _configure(mut state: Context, key: Int32, list: String) raises:
 def configure_suites(mut state: Context, suites: String) raises:
     var names = _terminated(suites)
     var select = state.library.tls().get_function[Int32]("SSL_CTX_set_ciphersuites")
+    # SSL_CTX_set_ciphersuites needs the address of names for the call.
     var ok = select(state.pointer, names.as_bytes().unsafe_ptr())
     state.check(ok == 1, "SSL_CTX_set_ciphersuites")
 
@@ -386,6 +395,7 @@ def contextAlgorithms(
     if ciphers:
         var list = _terminated(ciphers)
         var set = state.library.tls().get_function[Int32]("SSL_CTX_set_cipher_list")
+        # SSL_CTX_set_cipher_list needs the address of list for the call.
         var ok = set(state.pointer, list.as_bytes().unsafe_ptr())
         state.check(ok == 1, "ciphers")
     if sigalgs:

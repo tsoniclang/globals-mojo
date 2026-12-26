@@ -14,6 +14,7 @@ def digest(lib: OwnedDLHandle, algorithm: String, data: Span[UInt8, _]) raises -
     var size = UInt(0)
     var name = algorithm + "\0"
     clear_errors(lib)
+    # The native calls borrow addresses from live storage (name, data, output).
     if hash(Int(0), name.as_bytes().unsafe_ptr(), Int(0), data.unsafe_ptr(),
             len(data), output.unsafe_ptr(), Pointer(to=size)) != 1:
         _ = take_error(lib)
@@ -37,6 +38,7 @@ def update(lib: OwnedDLHandle, ctx: Int, output: Int, data: Span[UInt8, _]) rais
         var written = Int32(0)
         var to = 0 if output == 0 else output + count
         clear_errors(lib)
+        # OpenSSL receives the offset into live storage with the remaining length.
         var status = update(ctx, to, Pointer(to=written), data.unsafe_ptr().unsafe_offset(pos), size)
         require_success(lib, status, "Cipher update")
         count += Int(written)
@@ -56,6 +58,7 @@ def sign_value(lib: OwnedDLHandle, ctx: Int, data: Span[UInt8, _]) raises -> Lis
     var compute = lib.get_function[Int32]("EVP_DigestSign")
     var count = UInt(0)
     clear_errors(lib)
+    # The native calls borrow addresses from live storage (data, signature).
     var status = compute(ctx, Int(0), Pointer(to=count), data.unsafe_ptr(), len(data))
     require_success(lib, status, "Signature length")
     var signature = List[UInt8](length=Int(count), fill=0)
@@ -69,6 +72,7 @@ def sign_value(lib: OwnedDLHandle, ctx: Int, data: Span[UInt8, _]) raises -> Lis
 def verify_value(lib: OwnedDLHandle, ctx: Int, signature: Span[UInt8, _], data: Span[UInt8, _]) raises -> Bool:
     var check = lib.get_function[Int32]("EVP_DigestVerify")
     clear_errors(lib)
+    # The native calls borrow addresses from live storage (signature, data).
     var result = check(ctx, signature.unsafe_ptr(), len(signature), data.unsafe_ptr(), len(data))
     if result != 1:
         _ = take_error(lib)

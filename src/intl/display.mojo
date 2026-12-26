@@ -41,6 +41,7 @@ def nativeNames(service: NativeIntl, locale: String, style: String, languageDisp
     options[1] = Int32(0x200 if style == "long" else 0x201)
     options[2] = 0x301  # UDISPCTX_NO_SUBSTITUTE, so the caller can request null.
     var status = Int32(0)
+    # The native calls borrow addresses from live storage (tag, options).
     var names = create(tag.as_bytes().unsafe_ptr(), options.unsafe_ptr(), Int32(3), Pointer(to=status))
     checked(status, "Display name settings")
     if not names:
@@ -67,6 +68,7 @@ def _field(names: _Names, code: String) raises -> String:
     var close = service.data.get_function[NoneType]("udatpg_close" + service.uc.suffix)
     var read = service.data.get_function[Int32]("udatpg_getFieldDisplayName" + service.uc.suffix)
     var status = Int32(0)
+    # The native calls borrow addresses from live storage (names.locale, label).
     var patterns = open(names.locale.as_bytes().unsafe_ptr(), Pointer(to=status))
     checked(status, "Date labels")
     if not patterns:
@@ -105,6 +107,7 @@ def _identifier(service: International, kind: String, code: String) raises -> St
             if c < 48 or c > 57:
                 raise invalid("Invalid region")
         elif 65 <= c <= 90 or 97 <= c <= 122:
+            # ASCII case conversion preserves byte length and UTF-8 boundaries.
             result.unsafe_ptr_mut()[unsafe_offset=i] = c | 32 if kind == "script" and i > 0 else c & 223
         else:
             raise invalid("Invalid " + kind + " code")
@@ -116,6 +119,7 @@ def _read(names: _Names, kind: String, id: String, mut output: List[UInt16], mut
     if kind == "calendar" or kind == "currency":
         var value = uc.library[].get_function[Int32]("uldn_keyValueDisplayName" + uc.suffix)
         var key = terminated(kind)
+        # The native calls borrow addresses from live storage (key, id, output).
         return value(names.address, key.as_bytes().unsafe_ptr(), id.as_bytes().unsafe_ptr(),
                      output.unsafe_ptr(), Int32(len(output)), Pointer(to=status))
     var label = String("locale") if kind == "language" else kind.copy()

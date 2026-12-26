@@ -8,6 +8,7 @@ def joinBytes(parts: Span[List[UInt8], _]) raises -> List[UInt8]:
         if total > 4_294_967_295:
             raise Error("ERR_OUT_OF_RANGE: The buffer is too large")
     # Each nonempty source fills one disjoint interval of this fresh allocation.
+    # The summed input lengths exactly cover the fresh output.
     var output = List[UInt8](unsafe_uninit_length=total)
     var offset = 0
     for part in parts:

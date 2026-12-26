@@ -53,6 +53,7 @@ def _copy(mut target: Hello, extension: _Ext, ssl: Int, kind: UInt32) -> Bool:
         return True
     if count < 2 or count > 65535:
         return False
+    # OpenSSL supplies the extension address with its byte length.
     var data = Span[UInt8, ImmUnsafeAnyOrigin](unsafe_ptr=_Bytes(unsafe_from_address=address), length=count)
     if _size(data) != count - 2:
         return False
@@ -73,6 +74,7 @@ def _hello(ssl: Int, alert: Pointer[Int32, MutUnsafeUntrackedOrigin], hooks: _Co
     if not pointer:
         alert[] = 80
         return 0
+    # The handshake retains the registered hello context throughout this callback.
     ref target = _Hello(unsafe_from_address=pointer)[]
     if target.rejected:
         alert[] = 112  # unrecognized_name
@@ -92,6 +94,7 @@ def _choose(
     var pointer = hooks[].app(ssl, 0)
     if not pointer:
         return 2
+    # The handshake retains the selection context throughout this callback.
     ref target = _Hello(unsafe_from_address=pointer)[]
     var offered = Span[UInt8, ImmUnsafeAnyOrigin](unsafe_ptr=raw, length=Int(length))
     ref local = target.protocols

@@ -36,6 +36,7 @@ def _hash(lib: OwnedDLHandle, name: String) raises -> Int:
     var lookup = lib.get_function[Int]("EVP_get_digestbyname")
     var label = name.replace("-", "") + "\0"
     clear_errors(lib)
+    # EVP_get_digestbyname needs the address of label for the call.
     var md = lookup(label.as_bytes().unsafe_ptr())
     if md == 0:
         _ = take_error(lib)
@@ -59,6 +60,7 @@ struct _Derive(Work):
         try:
             self._fill(lib, data)
         except error:
+            # OPENSSL_cleanse needs the address of data for the call.
             wipe(data.unsafe_ptr(), len(data))
             raise error^
         if self.excess:

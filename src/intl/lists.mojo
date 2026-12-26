@@ -9,6 +9,7 @@ def _list(service: International, locale: String, kind: String, style: String) r
     var type = Int32(0 if kind == "conjunction" else 1 if kind == "disjunction" else 2)
     var width = Int32(0 if style == "long" else 1 if style == "short" else 2)
     var status = Int32(0)
+    # ulistfmt_openForType needs the address of tag for the call.
     var formatter = open(tag.as_bytes().unsafe_ptr(), type, width, Pointer(to=status))
     checked(status, "Invalid list format")
     if not formatter:
@@ -26,6 +27,7 @@ def _items(service: International, formatter: Int, items: Span[String, _], resul
     for item in items:
         strings.append(utf16(service.uc, item))
     for text in strings:
+        # The list retains each UTF-16 string while ICU reads the pointer array.
         data.append(Int(text.unsafe_ptr()))
         counts.append(Int32(len(text)))
     var status = Int32(0)

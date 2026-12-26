@@ -75,6 +75,7 @@ struct _Idle(Movable):
 
 def contents(owner: Shared[_Idle, False]) -> ref[MutUnsafeAnyOrigin] _Idle:
     # Bind the loop-local state to the lifetime of this strong owner.
+    # The live owner keeps the block stable for the returned reference.
     return Pointer(to=owner.block[].value).unsafe_origin_cast[MutUnsafeAnyOrigin]()[]
 
 

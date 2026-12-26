@@ -97,4 +97,5 @@ def utc_text(milliseconds: Int64) -> String:
     out.append(UInt8(0x20))
     append_time(out, parts)
     out.extend(" GMT".as_bytes())
+    # The date fields and punctuation are ASCII.
     return String(unsafe_from_utf8=out)

@@ -56,6 +56,7 @@ def symbol[F: TrivialRegisterPassable](library: OwnedDLHandle, name: String) rai
     if not address:
         raise Error("Missing OpenSSL 3 symbol " + name)
     var value = address.value()
+    # The symbol's declared OpenSSL signature determines the function type.
     return Pointer(to=value).unsafe_bitcast[F]()[]
 
 
@@ -73,6 +74,7 @@ struct DigestNames(Movable):
         self.lookup = symbol[def(_Input) thin abi(.c) -> Int](lib, "EVP_get_digestbyname")
 
     def find(self, label: ImmSpan[UInt8, _]) -> Int:
+        # The system call needs the address of label for the call.
         return self.lookup(label.unsafe_ptr())
 
 

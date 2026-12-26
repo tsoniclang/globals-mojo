@@ -47,6 +47,7 @@ struct BrotliCodec(Movable):
         var decode = self.library.get_function[Int32]("BrotliDecoderDecompressStream")
         ref input = self.input
         var available = len(data) - input.offset
+        # The codec writes into reserved storage and only the filled bytes are read.
         var source = data.unsafe_ptr().unsafe_offset(input.offset)
         var buffer = List[UInt8](unsafe_uninit_length=self.chunk)
         var room = self.chunk

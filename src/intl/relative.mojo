@@ -20,6 +20,7 @@ def nativeRelative(service: NativeIntl, locale: String, style: String) raises ->
     prepare(lib, "ureldatefmt_close")
     var open = lib.data.get_function[Int]("ureldatefmt_open" + lib.uc.suffix)
     var status = Int32(0)
+    # ureldatefmt_open needs the address of id for the call.
     var address = open(id.as_bytes().unsafe_ptr(), Int(0), width, Int32(256), Pointer(to=status))
     checked(status, "Relative time")
     if not address:

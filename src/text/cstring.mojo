@@ -11,6 +11,7 @@ def c_string(buffer: Span[UInt8, _]) -> String:
 
 def copied(address: Int) -> String:
     """A copy of the C text at this address. Bytes that are no UTF-8 become U+FFFD."""
+    # The caller supplies a live terminated C string for this copy.
     var start = Pointer[UInt8, ImmUnsafeAnyOrigin](unsafe_from_address=address)
     var length = external_call["strlen", Int](start)
     return String(from_utf8_lossy=Span[UInt8, ImmUnsafeAnyOrigin](unsafe_ptr=start, length=length))

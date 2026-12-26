@@ -53,6 +53,7 @@ def nativeDebug(mut state: ConsoleState, text: String) raises:
 
 def _trace(state: ConsoleState, header: String) raises:
     var frames = Array[Int, 64](fill=0)
+    # backtrace needs the address of frames for the call.
     var count = external_call["backtrace", Int32](frames.unsafe_ptr(), Int32(64))
     var trace = header
     for i in range(Int(count)):

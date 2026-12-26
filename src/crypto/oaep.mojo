@@ -10,6 +10,7 @@ def _label(lib: OwnedDLHandle, ctx: Int, label: List[UInt8]) raises:
     var set = lib.get_function[Int32]("EVP_PKEY_CTX_set0_rsa_oaep_label")
     var free = lib.get_function[NoneType]("CRYPTO_free")
     clear_errors(lib)
+    # OpenSSL needs the address of label for the call.
     var data = duplicate(label.unsafe_ptr(), len(label), Int(0), Int32(0))
     _ = require_pointer(lib, data, "OAEP label")
     try:
@@ -31,6 +32,7 @@ def _start(lib: OwnedDLHandle, ctx: Int, operation: String, hash: String, label:
     clear_errors(lib)
     require_success(lib, set_padding(ctx, Int32(4)), "OAEP padding")
     clear_errors(lib)
+    # OpenSSL needs the address of digest for the call.
     require_success(lib, set_hash(ctx, digest.as_bytes().unsafe_ptr(), Int(0)), "OAEP hash")
     clear_errors(lib)
     require_success(lib, set_mask(ctx, digest.as_bytes().unsafe_ptr(), Int(0)), "OAEP mask hash")
@@ -52,6 +54,7 @@ def oaep(
         _start(lib, ctx, operation, key.key[].info.hash.value(), label)
         var count = UInt(0)
         clear_errors(lib)
+        # The native calls borrow addresses from live storage (data, result).
         var status = transform(ctx, Int(0), Pointer(to=count), data.unsafe_ptr(), len(data))
         require_success(lib, status, "OAEP length")
         var result = List[UInt8](length=Int(count), fill=0)

@@ -50,6 +50,7 @@ def _append_zone(mut out: List[UInt8], parts: CalendarTime):
     var copy = parts.copy()
     var buffer = Array[UInt8, 64](fill=0)
     var format = String("%Z\0")
+    # The native calls borrow addresses from live storage (buffer, format).
     var count = Int(external_call["strftime", Int](
         buffer.unsafe_ptr(), Int(64), format.unsafe_ptr(), Pointer(to=copy)
     ))
@@ -85,6 +86,7 @@ def nativeToString(milliseconds: Int64) -> String:
     out.append(UInt8(0x20))
     append_time(out, parts)
     _append_offset(out, parts)
+    # The date fields and zone text form complete UTF-8.
     return String(unsafe_from_utf8=out)
 
 
@@ -94,6 +96,7 @@ def nativeToDateString(milliseconds: Int64) -> String:
     _ = external_call["localtime_r", Int](Pointer(to=seconds), Pointer(to=parts))
     var out = List[UInt8](capacity=64)
     _append_date(out, parts)
+    # The date fields and separators are ASCII.
     return String(unsafe_from_utf8=out)
 
 
@@ -104,4 +107,5 @@ def nativeToTimeString(milliseconds: Int64) -> String:
     var out = List[UInt8](capacity=64)
     append_time(out, parts)
     _append_offset(out, parts)
+    # The time fields and zone text form complete UTF-8.
     return String(unsafe_from_utf8=out)

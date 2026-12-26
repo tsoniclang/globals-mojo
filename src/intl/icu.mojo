@@ -131,6 +131,7 @@ def utf16(uc: ICU, text: String) raises -> List[UInt16]:
     var count = Int32(0)
     var status = Int32(0)
     var length = bytes_for(text)
+    # The native calls borrow addresses from live storage (text, buffer).
     _ = convert(Int(0), Int32(0), Pointer(to=count), text.as_bytes().unsafe_ptr(), length, Pointer(to=status))
     var buffer = List[UInt16](length=size_for(status, count, "UTF-16"), fill=0)
     status = 0
@@ -145,6 +146,7 @@ def utf8(uc: ICU, units: Span[UInt16, _]) raises -> String:
     var convert = uc.library[].get_function[Int]("u_strToUTF8" + uc.suffix)
     var count = Int32(0)
     var status = Int32(0)
+    # ICU writes through the address of a sized output buffer.
     _ = convert(Int(0), Int32(0), Pointer(to=count), units.unsafe_ptr(), Int32(len(units)), Pointer(to=status))
     var buffer = String()
     buffer.resize(size_for(status, count, "UTF-8"))

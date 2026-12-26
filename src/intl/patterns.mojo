@@ -9,6 +9,7 @@ def _host_zone(lib: International) raises -> String:
     var length = read(Int(0), Int32(0), Pointer(to=status))
     var result = List[UInt16](length=size_for(status, length, "System zone"), fill=0)
     status = 0
+    # ucal_getDefaultTimeZone needs the address of result for the call.
     length = read(result.unsafe_ptr(), Int32(len(result)), Pointer(to=status))
     checked(status, "System zone")
     return utf8(lib.uc, Span(result)[:Int(length)])
@@ -21,6 +22,7 @@ def system_zone(lib: International, zone: Optional[String]) raises -> String:
     var status = Int32(0)
     var system = Int8(0)
     var first = UInt16(0)
+    # The native calls borrow addresses from live storage (input, result).
     var length = read(input.unsafe_ptr(), Int32(len(input)), Pointer(to=first), Int32(1),
                       Pointer(to=system), Pointer(to=status))
     var result = List[UInt16](length=size_for(status, length, "Invalid time zone"), fill=0)
@@ -54,6 +56,7 @@ def _best_pattern(lib: International, skeleton: String, locale: String) raises -
     var read = lib.data.get_function[Int32]("udatpg_getBestPatternWithOptions" + lib.uc.suffix)
     var input = utf16(lib.uc, skeleton)
     var status = Int32(0)
+    # The native calls borrow addresses from live storage (locale, input, output).
     var handle = open(locale.as_bytes().unsafe_ptr(), Pointer(to=status))
     checked(status, "Date patterns")
     if not handle:
@@ -79,6 +82,7 @@ def _pattern(format: Formatter) raises -> List[UInt16]:
     var length = read(format.address, Int8(0), Int(0), Int32(0), Pointer(to=status))
     var output = List[UInt16](length=size_for(status, length, "Formatter pattern"), fill=0)
     status = 0
+    # udat_toPattern needs the address of output for the call.
     length = read(format.address, Int8(0), output.unsafe_ptr(), Int32(len(output)), Pointer(to=status))
     checked(status, "Formatter pattern")
     output.resize(Int(length), 0)
@@ -88,6 +92,7 @@ def _pattern(format: Formatter) raises -> List[UInt16]:
 def _skeleton(lib: International, pattern: List[UInt16]) raises -> List[UInt16]:
     var read = lib.data.get_function[Int32]("udatpg_getSkeleton" + lib.uc.suffix)
     var status = Int32(0)
+    # The native calls borrow addresses from live storage (pattern, output).
     var length = read(Int(0), pattern.unsafe_ptr(), Int32(len(pattern)), Int(0), Int32(0), Pointer(to=status))
     var output = List[UInt16](length=size_for(status, length, "Date skeleton"), fill=0)
     status = 0
@@ -150,6 +155,7 @@ def _interval(service: NativeIntl, id: String, zone: List[UInt16], pattern: List
     var open = lib.data.get_function[Int]("udtitvfmt_open" + lib.uc.suffix)
     var skeleton = _skeleton(lib, pattern)
     var status = Int32(0)
+    # The native calls borrow addresses from live storage (id, skeleton, zone).
     var address = open(id.as_bytes().unsafe_ptr(), skeleton.unsafe_ptr(), Int32(len(skeleton)),
                        zone.unsafe_ptr(), Int32(len(zone)), Pointer(to=status))
     checked(status, "Date interval")
@@ -171,6 +177,7 @@ def dates(
     var address: Int
     if skeleton:
         var pattern = _best_pattern(lib, skeleton, id)
+        # The native calls borrow addresses from live storage (id, tz, pattern).
         address = open(Int32(-2), Int32(-2), id.as_bytes().unsafe_ptr(), tz.unsafe_ptr(), Int32(len(tz)),
                        pattern.unsafe_ptr(), Int32(len(pattern)), Pointer(to=status))
     else:

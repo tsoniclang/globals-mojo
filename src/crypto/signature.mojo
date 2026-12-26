@@ -18,6 +18,7 @@ def mac(lib: OwnedDLHandle, key: NativeCryptoKey, data: List[UInt8]) raises -> L
     var digest = key.key[].info.hash.value() + "\0"
     ref secret = key.key[].secret.value().data
     clear_errors(lib)
+    # OpenSSL needs a byte address while the string is live.
     if hmac(Int(0), name.as_bytes().unsafe_ptr(), Int(0), digest.as_bytes().unsafe_ptr(), Int(0),
             secret.unsafe_ptr(), len(secret), data.unsafe_ptr(), len(data), output.unsafe_ptr(), len(output),
             Pointer(to=size)) == 0:
@@ -55,6 +56,7 @@ struct _VerifyMac(Work):
         if len(expected) != len(self.signature):
             return False
         clear_errors(lib)
+        # The native calls borrow addresses from live storage (expected, self.signature).
         return compare(expected.unsafe_ptr(), self.signature.unsafe_ptr(), len(expected)) == 0
 
 
@@ -126,6 +128,7 @@ struct _Signing(Movable):
         clear_errors(lib)
         if self.hash:
             var name = self.hash.replace("-", "") + "\0"
+            # OpenSSL needs the address of name for the call.
             code = begin(ctx, Pointer(to=pk), name.as_bytes().unsafe_ptr(), Int(0), Int(0), address(self.key), Int(0))
         else:
             code = begin(ctx, Pointer(to=pk), Int(0), Int(0), Int(0), address(self.key), Int(0))

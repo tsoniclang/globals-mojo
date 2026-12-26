@@ -19,6 +19,7 @@ struct Poll(TrivialRegisterPassable):
 def poll(requests: Span[mut=True, Poll, _], timeout: Int32) -> Int32:
     # nfds_t is unsigned long on Linux and unsigned int on Darwin.
     comptime if CompilationTarget.is_linux():
+        # The system call needs the address of requests for the call.
         return external_call["poll", Int32](requests.unsafe_ptr(), UInt(len(requests)), timeout)
     else:
         return external_call["poll", Int32](requests.unsafe_ptr(), UInt32(len(requests)), timeout)
@@ -34,6 +35,7 @@ def write_once(descriptor: Int32, vectors: Span[Int, _], count: Int32) -> Int:
 def write_all(descriptor: Int32, data: Span[UInt8, _], newline: Bool = False) -> Int32:
     """Borrow bytes until return. A second iovec adds a newline without copying the line."""
     var lf = StaticString("\n")
+    # The native calls borrow addresses from live storage (data, lf).
     var vectors: Array[Int, 4] = [Int(data.unsafe_ptr()), len(data), Int(lf.as_bytes().unsafe_ptr()), 1]
     var count = Int32(2) if newline else Int32(1)
     var remaining = len(data) + Int(newline)

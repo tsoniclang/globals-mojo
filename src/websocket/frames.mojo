@@ -5,6 +5,7 @@ def frame(opcode: UInt8, data: Span[UInt8, _], mask: Span[UInt8, _]) raises -> L
         raise Error("ERR_OUT_OF_RANGE: Invalid WebSocket frame size")
     var extra = 0 if length <= 125 else (2 if length <= 65535 else 8)
     var start = extra + 6
+    # The header and payload together fill the reserved frame.
     var result = List[UInt8](unsafe_uninit_length=start + length)
     result[0] = opcode | 128
     result[1] = UInt8(128 + length) if extra == 0 else UInt8(254 if extra == 2 else 255)

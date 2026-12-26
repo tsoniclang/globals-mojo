@@ -112,6 +112,7 @@ def nativeFormat(handle: NativeDate, value: Int64) raises -> NativeParts:
     if not cursor:
         raise invalid("Date field allocation")
     try:
+        # ICU needs the address of buffer for the call.
         length = format(single.address, time, buffer.unsafe_ptr(), Int32(len(buffer)), cursor, Pointer(to=status))
         checked(status, "Formatting date")
         var positions = List[Field]()

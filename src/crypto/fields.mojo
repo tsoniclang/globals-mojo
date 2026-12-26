@@ -39,6 +39,7 @@ def _integer(lib: OwnedDLHandle, bytes: List[UInt8]) raises -> Int:
     var number = require_pointer(lib, allocate(), "Key field allocation")
     try:
         clear_errors(lib)
+        # OpenSSL needs the address of bytes for the call.
         return require_pointer(lib, read(bytes.unsafe_ptr(), Int32(len(bytes)), number), "Invalid key field")
     except err:
         free(number)
@@ -79,6 +80,7 @@ def _rsa(lib: OwnedDLHandle, builder: Int, spec: Details, fields: List[String], 
             var n = _integer(lib, value.data)
             numbers.append(n)
             clear_errors(lib)
+            # OpenSSL needs a byte address while the string is live.
             require_success(lib, supply(builder, names[i].as_bytes().unsafe_ptr(), n), "Invalid RSA component")
         return _construct(lib, builder, spec)
     finally:
@@ -96,6 +98,7 @@ def _ec(
     var names: List[String] = ["group\0", "pub\0", "priv\0"]
     var curve = group(spec) + "\0"
     clear_errors(lib)
+    # The native calls borrow addresses from live storage (curve, public).
     var status = set_group(builder, names[0].as_bytes().unsafe_ptr(), curve.as_bytes().unsafe_ptr(), Int(0))
     require_success(lib, status, "EC group")
     clear_errors(lib)
@@ -123,6 +126,7 @@ def _raw(lib: OwnedDLHandle, key: Int, private: Bool) raises -> List[UInt8]:
     var count = UInt(32)
     var data = List[UInt8](length=32, fill=0)
     clear_errors(lib)
+    # OpenSSL needs the address of data for the call.
     require_success(lib, get(key, data.unsafe_ptr(), Pointer(to=count)), "Raw key export")
     return data^
 
@@ -133,6 +137,7 @@ def _compact(lib: OwnedDLHandle, spec: Details, data: List[UInt8]) raises -> Int
     var new = lib.get_function[Int](name)
     var algorithm = spec.name + "\0"
     clear_errors(lib)
+    # The native calls borrow addresses from live storage (algorithm, data).
     var key = new(Int(0), algorithm.as_bytes().unsafe_ptr(), Int(0), data.unsafe_ptr(), len(data))
     return require_pointer(lib, key, "Invalid raw key")
 

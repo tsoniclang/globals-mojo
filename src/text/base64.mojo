@@ -86,6 +86,7 @@ def decode_buffer(data: Span[UInt8, _], mut result: List[UInt8]):
 def encodeBytes(data: Span[UInt8, _], url: Bool) -> String:
     var output = List[UInt8](capacity=((len(data) + 2) // 3) * 4)
     _ = encode64(data, url, True, output)
+    # The base64 alphabet and padding are ASCII.
     return String(unsafe_from_utf8=output)
 
 

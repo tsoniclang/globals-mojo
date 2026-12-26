@@ -8,6 +8,7 @@ from .material import Secret, invalid, require_success
 def _hkdf_input(lib: OwnedDLHandle, ctx: Int, name: String, data: Span[UInt8, _]) raises:
     var supply = lib.get_function[Int32](name)
     clear_errors(lib)
+    # OpenSSL needs the address of data for the call.
     require_success(lib, supply(ctx, data.unsafe_ptr(), Int32(len(data))), "Invalid HKDF parameter")
 
 
@@ -21,6 +22,7 @@ struct Derivation(Movable):
     ) raises:
         var derive = lib.get_function[Int32]("PKCS5_PBKDF2_HMAC")
         clear_errors(lib)
+        # The native calls borrow addresses from live storage (data, salt, output).
         var code = derive(data.unsafe_ptr(), Int32(len(data)), salt.unsafe_ptr(), Int32(len(salt)),
                           iterations, self.md, Int32(len(output)), output.unsafe_ptr())
         require_success(lib, code, "PBKDF2 failed")
@@ -36,6 +38,7 @@ struct Derivation(Movable):
         var derive = lib.get_function[Int32]("EVP_PKEY_derive")
         var label = String("HKDF\0")
         clear_errors(lib)
+        # The native calls borrow addresses from live storage (label, output).
         var ctx = context(Int(0), label.as_bytes().unsafe_ptr(), Int(0))
         if ctx == 0:
             _ = take_error(lib)
@@ -75,6 +78,7 @@ def agreement(lib: OwnedDLHandle, key: NativeCryptoKey, peer: NativeCryptoKey) r
         require_success(lib, agree(ctx, Int(0), Pointer(to=length)), "Agreement size")
         var shared = Secret(List[UInt8](length=Int(length), fill=0))
         clear_errors(lib)
+        # OpenSSL needs the address of shared.data for the call.
         require_success(lib, agree(ctx, shared.data.unsafe_ptr(), Pointer(to=length)), "Agreement failed")
         shared.data.shrink(Int(length))
         return shared^

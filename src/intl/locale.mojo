@@ -49,6 +49,7 @@ def nativeKeyword(state: NativeIntl, locale: String, key: String) raises -> Opti
     var close = uc.library[].get_function[NoneType]("ulocale_close" + uc.suffix)
     var read = uc.library[].get_function[Int32]("ulocale_getUnicodeKeywordValue" + uc.suffix)
     var status = Int32(0)
+    # The native calls borrow addresses from live storage (locale, key, result).
     var id = create(locale.as_bytes().unsafe_ptr(), bytes_for(locale), Pointer(to=status))
     checked(status, "Invalid locale ID")
     if not id:

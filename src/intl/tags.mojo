@@ -7,6 +7,7 @@ def locale_text(uc: ICU, name: String, text: String) raises -> String:
     var convert = uc.library[].get_function[Int32](name + uc.suffix)
     var input = terminated(text)
     var status = Int32(0)
+    # The native calls borrow addresses from live storage (input, result).
     var length = convert(input.as_bytes().unsafe_ptr(), Int(0), Int32(0), Pointer(to=status))
     var result = String()
     result.resize(size_for(status, length, name))
@@ -21,6 +22,7 @@ def to_tag(uc: ICU, locale: String) raises -> String:
     var convert = uc.library[].get_function[Int32]("uloc_toLanguageTag" + uc.suffix)
     var input = terminated(locale)
     var status = Int32(0)
+    # The native calls borrow addresses from live storage (input, result).
     var length = convert(input.as_bytes().unsafe_ptr(), Int(0), Int32(0), Int8(1), Pointer(to=status))
     var result = String()
     result.resize(size_for(status, length, "Invalid language tag"))
@@ -38,6 +40,7 @@ def to_id(uc: ICU, tag: String) raises -> String:
     var count = bytes_for(tag)
     var parsed = Int32(0)
     var status = Int32(0)
+    # The native calls borrow addresses from live storage (input, result).
     var length = read(input.as_bytes().unsafe_ptr(), Int(0), Int32(0), Pointer(to=parsed), Pointer(to=status))
     if count == 0 or parsed != count:
         raise invalid("Invalid language tag")
@@ -103,6 +106,7 @@ def _build(uc: ICU, builder: Int) raises -> String:
     var output = String()
     output.resize(size_for(status, len, "Invalid locale option"))
     status = 0
+    # ICU writes through the address of a sized output buffer.
     len = finish(builder, output.unsafe_ptr_mut(), Int32(output.byte_length()), Pointer(to=status))
     checked(status, "Invalid locale option")
     output.resize(Int(len))
@@ -114,6 +118,7 @@ def _set(uc: ICU, builder: Int, key: String, value: String) raises:
         raise invalid("Invalid locale option")
     if key == "Language" or key == "Script" or key == "Region":
         var set = uc.library[].get_function[NoneType]("ulocbld_set" + key + uc.suffix)
+        # The native calls borrow addresses from live storage (value, key).
         set(builder, value.as_bytes().unsafe_ptr(), bytes_for(value))
     else:
         var put = uc.library[].get_function[NoneType]("ulocbld_setUnicodeLocaleKeyword" + uc.suffix)
@@ -129,6 +134,7 @@ def nativeOverride(state: NativeIntl, locale: String, key: String, value: String
     if builder == 0:
         raise invalid("Locale option allocation")
     try:
+        # ICU needs the address of locale for the call.
         begin(builder, locale.as_bytes().unsafe_ptr(), bytes_for(locale))
         _set(uc, builder, key, value)
         return _build(uc, builder)
@@ -157,6 +163,7 @@ def nativeSystem(service: NativeIntl, locale: String) raises -> String:
     var read = lib.data.get_function[Int]("unumsys_getName" + lib.uc.suffix)
     var id = terminated(locale)
     var status = Int32(0)
+    # ICU needs the address of id for the call.
     var address = open(id.as_bytes().unsafe_ptr(), Pointer(to=status))
     checked(status, "Numbering system")
     if not address:

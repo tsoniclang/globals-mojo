@@ -160,6 +160,7 @@ struct Session(Movable):
             connect(self.ssl)
             if context.names:
                 var protocols = ssl.get_function[Int32]("SSL_set_alpn_protos")
+                # OpenSSL needs the address of context.names for the call.
                 if protocols(self.ssl, context.names.unsafe_ptr(), UInt32(len(context.names))) != 0:
                     raise Error("ERR_TLS_CONTEXT: ALPN")
         self.policy()
@@ -231,6 +232,7 @@ def tlsName(session: NativeSession, var identity: String, numeric: Bool, sni: St
     if sni:
         var set = ssl.get_function[Int]("SSL_ctrl")
         var name = sni + "\0"
+        # The native calls borrow addresses from live storage (name, address, identity).
         if set(state.ssl, Int32(55), Int(0), name.as_bytes().unsafe_ptr()) != 1:
             raise Error("ERR_TLS_CONTEXT: SNI")
     ref crypto = context.library.crypto()
@@ -308,6 +310,7 @@ def _check_resumed(mut state: Session) raises:
     elif state.numeric:
         var ip = context.library.crypto().get_function[Int32]("X509_check_ip_asc")
         var address = state.identity + "\0"
+        # The native calls borrow addresses from live storage (address, state.identity).
         state.mismatch = ip(peer, address.as_bytes().unsafe_ptr(), UInt32(0)) != 1
     else:
         var host = context.library.crypto().get_function[Int32]("X509_check_host")
@@ -349,6 +352,7 @@ def tlsRead(session: NativeSession, size: UInt32) raises -> Optional[List[UInt8]
     if limit == 0:
         raise Error("ERR_OUT_OF_RANGE: TLS read size must be positive")
     var data = List[UInt8](capacity=limit)
+    # OpenSSL writes into reserved storage and only the filled bytes are read.
     data.resize(unsafe_uninit_length=limit)
     var read = 0
     var result = state.api.read(state.ssl, Int(data.unsafe_ptr()), limit,
@@ -368,6 +372,7 @@ def tlsWrite(session: NativeSession, data: Span[UInt8, _], offset: UInt32) raise
     var part = data[Int(offset):]
     var count = min(16384, len(part))
     var written = 0
+    # OpenSSL needs the address of part for the call.
     var result = state.api.write(state.ssl, Int(part.unsafe_ptr()), count,
                                  Pointer(to=written))
     if result != 1:
@@ -381,6 +386,7 @@ def tlsTake(session: NativeSession) raises -> List[UInt8]:
     var count = state.api.pending(state.output)
     var data = List[UInt8](capacity=count)
     if count:
+        # OpenSSL writes into reserved storage and only the filled bytes are read.
         data.resize(unsafe_uninit_length=count)
         var got = 0
         if state.api.take(state.output, Int(data.unsafe_ptr()), count,
@@ -395,6 +401,7 @@ def tlsFeed(session: NativeSession, bytes: Span[UInt8, _]) raises:
         _ = state.api.control(state.input, 130, 0, 0)  # EOF after remaining bytes
         return
     var written = 0
+    # OpenSSL needs the address of bytes for the call.
     if state.api.feed(state.input, Int(bytes.unsafe_ptr()), len(bytes),
                       Pointer(to=written)) != 1 or written != len(bytes):
         raise Error("ERR_TLS_PROTOCOL: Cannot feed input BIO")
@@ -435,5 +442,6 @@ def tlsAlpn(session: NativeSession) raises -> String:
     get(state.ssl, Pointer(to=address), Pointer(to=count))
     if not count:
         return ""
+    # OpenSSL supplies the selected protocol and length for this connection.
     var raw = Pointer[UInt8, ImmUnsafeAnyOrigin](unsafe_from_address=address)
     return String(from_utf8_lossy=Span[UInt8, ImmUnsafeAnyOrigin](unsafe_ptr=raw, length=Int(count)))

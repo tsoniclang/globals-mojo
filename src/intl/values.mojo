@@ -27,6 +27,7 @@ def _enumeration(service: International, key: String) raises -> Int:
         var calendars = data.get_function[Int]("ucal_getKeywordValuesForLocale" + suffix)
         var calendar = String("calendar\0")
         var root = String("und\0")
+        # The native calls borrow addresses from live storage (calendar, root, collation).
         result = calendars(calendar.as_bytes().unsafe_ptr(), root.as_bytes().unsafe_ptr(), Int8(0), Pointer(to=status))
     elif key == "collation":
         var collations = data.get_function[Int]("ucol_getKeywordValues" + suffix)
@@ -55,6 +56,7 @@ def _decimal(service: International, value: String) raises -> Bool:
     var test = service.data.get_function[Int8]("unumsys_isAlgorithmic" + service.uc.suffix)
     var name = terminated(value)
     var status = Int32(0)
+    # ICU needs the address of name for the call.
     var id = create(name.as_bytes().unsafe_ptr(), Pointer(to=status))
     checked(status, "Numbering system")
     if id == 0:
@@ -71,6 +73,7 @@ def _item(service: International, key: String, value: String) raises -> Optional
         var convert = service.uc.library[].get_function[Int]("uloc_toUnicodeLocaleType" + service.uc.suffix)
         var label = terminated(key)
         var name = terminated(value)
+        # The native calls borrow addresses from live storage (label, name).
         var address = convert(label.as_bytes().unsafe_ptr(), name.as_bytes().unsafe_ptr())
         if address == 0:
             return None

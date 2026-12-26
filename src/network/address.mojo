@@ -77,6 +77,7 @@ def addressText(address: NativeAddress) raises -> String:
         return endpoint.name()
     var offset = 4 if family == INET else 8
     var text = Array[UInt8, 46](fill=0)
+    # The socket API receives the offset into live storage with the remaining length.
     if not external_call["inet_ntop", Int](
         family, endpoint.data.unsafe_ptr().unsafe_offset(offset), text.unsafe_ptr(), UInt32(46)
     ):
@@ -112,6 +113,7 @@ def _terminated(text: String) raises -> String:
 
 def scopeIndex(zone: String) raises -> UInt32:
     var name = _terminated(zone)
+    # if_nametoindex needs the address of name for the call.
     var index = external_call["if_nametoindex", UInt32](name.as_bytes().unsafe_ptr())
     if index == 0:
         var saved = errno()
@@ -126,6 +128,7 @@ def numericAddress(host: String, port: UInt16, scope: UInt32) raises -> Optional
     if not ipv6 and scope != 0:
         return None
     var terminated = _terminated(host)
+    # The socket API receives the offset into live storage with the remaining length.
     var result = external_call["inet_pton", Int32](
         family, terminated.as_bytes().unsafe_ptr(), endpoint.data.unsafe_ptr().unsafe_offset(8 if ipv6 else 4)
     )
@@ -180,6 +183,7 @@ def _addresses(first: Int) raises -> List[NativeAddress]:
     var found = List[NativeAddress]()
     var at = first
     while at != 0:
+        # The resolver keeps the linked records alive until freeaddrinfo.
         var words = Pointer[Int, ImmUnsafeAnyOrigin](unsafe_from_address=at)
         var length = Pointer[UInt32, ImmUnsafeAnyOrigin](unsafe_from_address=at + 16)[]
         if length < 2 or length > 128 or words[unsafe_offset=_ADDR] == 0:
@@ -211,6 +215,7 @@ struct Resolve(Work):
         hints[1] = INET if self.family == 4 else INET6 if self.family == 6 else 0
         hints[2] = 2 if self.datagram else 1
         var first = 0
+        # The native calls borrow addresses from live storage (name, service, hints).
         var result = external_call["getaddrinfo", Int32](
             name.as_bytes().unsafe_ptr(), service.as_bytes().unsafe_ptr(),
             hints.unsafe_ptr(), Pointer(to=first)
@@ -242,6 +247,7 @@ struct Reverse(Work):
     def _run(self) raises -> Self.Result:
         var hostname = Array[UInt8, 1025](fill=0)
         var service = Array[UInt8, 32](fill=0)
+        # The native calls borrow addresses from live storage (self.data, hostname, service).
         var result = external_call["getnameinfo", Int32](
             self.data.unsafe_ptr(), self.length,
             hostname.unsafe_ptr(), UInt32(1025), service.unsafe_ptr(), UInt32(32),

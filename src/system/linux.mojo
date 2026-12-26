@@ -35,6 +35,7 @@ def _masked(descriptor: Int32, vectors: Span[Int, _], count: Int32) -> Int:
     var only = _SignalSet(fill=0)
     var before = _SignalSet(fill=0)
     var pending = _SignalSet(fill=0)
+    # The system call takes a raw address while the backing storage is live.
     _ = external_call["sigaddset", Int32](only.unsafe_ptr(), _SIGPIPE)
     var status = external_call["pthread_sigmask", Int32](_BLOCK, only.unsafe_ptr(), before.unsafe_ptr())
     if status != 0:
@@ -57,6 +58,7 @@ def _masked(descriptor: Int32, vectors: Span[Int, _], count: Int32) -> Int:
 
 
 def write_once(descriptor: Int32, vectors: Span[Int, _], count: Int32) -> Int:
+    # pwritev2 needs the address of vectors for the call.
     var sent = external_call["pwritev2", Int](
         descriptor, vectors.unsafe_ptr(), count, Int64(-1), _RWF_NOSIGNAL
     )

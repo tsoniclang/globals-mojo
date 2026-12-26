@@ -81,6 +81,7 @@ struct _Cipher(Work):
             bytes.resize(size, 0)
             return bytes^
         except err:
+            # OpenSSL needs the address of bytes for the call.
             wipe(bytes.unsafe_ptr(), len(bytes))
             raise err^
         finally:
@@ -94,6 +95,7 @@ struct _Cipher(Work):
         var mode = String("WRAP") if spec.mode == "AES-KW" else String(spec.mode[byte=4:])
         var name = String("AES-", len(self.key.key[].secret.value().data) * 8, "-", mode, "\0")
         clear_errors(lib)
+        # The native calls borrow addresses from live storage (name, spec.vector, .data).
         var algorithm = find(Int(0), name.as_bytes().unsafe_ptr(), Int(0))
         if not algorithm:
             _ = take_error(lib)
@@ -117,6 +119,7 @@ struct _Cipher(Work):
 
     def _transform(self, lib: OwnedDLHandle, ctx: Int, mut result: List[UInt8]) raises -> Int:
         ref spec = self.options.spec[]
+        # The native calls borrow addresses from live storage (result, self.input.data).
         var at = Int(result.unsafe_ptr())
         var end = len(self.input.data)
         var tag = 0
@@ -148,6 +151,7 @@ struct _Cipher(Work):
             vector[15 - i // 8] &= ~UInt8(1 << (i % 8))
         var init = lib.get_function[Int32]("EVP_CipherInit_ex2")
         clear_errors(lib)
+        # EVP_CipherInit_ex2 needs the address of vector for the call.
         var code = init(ctx, Int(0), Int(0), vector.unsafe_ptr(), Int32(self.encrypt), Int(0))
         require_success(lib, code, "Cipher counter reset")
 

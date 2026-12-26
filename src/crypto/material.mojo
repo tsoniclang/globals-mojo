@@ -43,6 +43,7 @@ struct Secret(Movable):
         if len(self.data) != 0:
             try:
                 var wipe = self.owner.crypto().get_function[NoneType]("OPENSSL_cleanse")
+                # OpenSSL cleanses the live buffer before it is discarded.
                 wipe(self.data.unsafe_ptr(), len(self.data))
             except:
                 abort()
@@ -100,4 +101,5 @@ def generate(lib: OwnedDLHandle, data: MutSpan[UInt8, _]) raises:
     var random = lib.get_function[Int32]("RAND_bytes")
     if len(data) != 0:
         clear_errors(lib)
+        # RAND_bytes needs the address of data for the call.
         require_success(lib, random(data.unsafe_ptr(), Int32(len(data))), "Random generation failed")

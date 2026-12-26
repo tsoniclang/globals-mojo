@@ -64,6 +64,7 @@ def _is_socket(info: Array[UInt64, 18]) -> Bool:
 
 
 def _stat(folder: Int32, path: String, mut info: Array[UInt64, 18]) -> Int32:
+    # The native calls borrow addresses from live storage (path, info).
     return external_call["fstatat", Int32](
         folder, path.as_bytes().unsafe_ptr(), info.unsafe_ptr(), _NOFOLLOW
     )
@@ -78,6 +79,7 @@ struct _Bound(Movable):
     def __init__(out self, var path: String) raises:
         var folder = _HERE
         if not path.startswith("/"):
+            # The socket API needs a byte address while the string is live.
             folder = external_call["open", Int32, num_fixed_args=2](
                 ".\0".as_bytes().unsafe_ptr(), _DIRECTORY
             )
@@ -106,6 +108,7 @@ struct _Bound(Movable):
         var info = Array[UInt64, 18](fill=0)
         if self.inode and _stat(self.folder, self.path, info) == 0:
             if self.device == _device(info) and self.inode == info[1] and _is_socket(info):
+                # unlinkat needs the address of self.path for the call.
                 _ = external_call["unlinkat", Int32](self.folder, self.path.as_bytes().unsafe_ptr(), Int32(0))
         _close(self.folder)
 
@@ -193,6 +196,7 @@ def socketBind(sock: NativeSocket, address: NativeAddress) raises:
     var path: Optional[_Bound] = None
     if addr.family() == UNIX and addr.data[2] != 0:
         path = _Bound(addr.name())
+    # bind needs the address of addr.data for the call.
     if external_call["bind", Int32](fd, addr.data.unsafe_ptr(), addr.length) != 0:
         var saved = errno()
         raise failure("bind", saved)
@@ -206,6 +210,7 @@ def socketName(sock: NativeSocket, peer: Bool) raises -> NativeAddress:
     var addr = Endpoint()
     var status: Int32
     if peer:
+        # The socket API needs the address of addr.data for the call.
         status = external_call["getpeername", Int32](fd, addr.data.unsafe_ptr(), Pointer(to=addr.length))
     else:
         status = external_call["getsockname", Int32](fd, addr.data.unsafe_ptr(), Pointer(to=addr.length))
@@ -242,6 +247,7 @@ def socketAccept(sock: NativeSocket) raises -> Optional[NativeSocket]:
 
 def socketStart(sock: NativeSocket, address: NativeAddress) raises -> Bool:
     ref addr = address.state[]
+    # connect needs the address of addr.data for the call.
     if external_call["connect", Int32](sock.descriptor(), addr.data.unsafe_ptr(), addr.length) == 0:
         return True
     var saved = errno()
@@ -267,6 +273,7 @@ def socketDisconnect(sock: NativeSocket) raises:
     var addr = Array[UInt8, 16](fill=0)
     comptime if not _linux:
         addr[0] = 16
+    # The native calls borrow addresses from live storage (addr, peer.data).
     if external_call["connect", Int32](fd, addr.unsafe_ptr(), UInt32(16)) != 0:
         var saved = errno()
         comptime if not _linux:
@@ -307,6 +314,7 @@ struct StreamBuffer(Defaultable, Movable):
 
 def received(mut data: List[UInt8], count: Int) -> List[UInt8]:
     var short = count * 2 < len(data)
+    # The received count limits the initialized prefix of the packet.
     data.resize(unsafe_uninit_length=count)
     if short:
         var result = List[UInt8](capacity=count)
@@ -332,6 +340,7 @@ def socketRead(
 def _read(mut data: List[UInt8], fd: Int32, count: Int, closing: Bool) raises -> Optional[List[UInt8]]:
     if data.capacity() != count:
         data = List[UInt8](capacity=count)
+    # The socket API writes into reserved storage and only the filled bytes are read.
     data.resize(unsafe_uninit_length=count)
     while True:
         var got = external_call["recv", Int](fd, data.unsafe_ptr(), len(data), Int32(0))
@@ -354,6 +363,7 @@ def socketWrite(sock: NativeSocket, bytes: Span[UInt8, _], offset: UInt32) raise
     if not rest:
         return 0
     while True:
+        # send needs the address of rest for the call.
         var result = external_call["send", Int](fd, rest.unsafe_ptr(), len(rest), MSG_NOSIGNAL)
         if result > 0:
             return UInt32(result)
@@ -404,6 +414,7 @@ def socketKeepAlive(sock: NativeSocket, enabled: Bool, milliseconds: UInt32) rai
 def socketReset(sock: NativeSocket) raises:
     var linger = Array[UInt8, 8](fill=0)
     linger[0] = 1
+    # The socket API needs the address of linger for the call.
     _set(sock, _SOCKET, _LINGER, linger.unsafe_ptr(), 8)
 
 
@@ -458,6 +469,7 @@ def socketMembership(
             bytes[i] = group.state[].data[4 + i]
             if local:
                 bytes[4 + i] = local.value().state[].data[4 + i]
+        # The socket API needs the address of bytes for the call.
         _set(sock, 0, _IP_JOIN if add else _IP_LEAVE, bytes.unsafe_ptr(), 8)
     else:
         for i in range(16):
@@ -508,6 +520,7 @@ struct _Message[o: Origin](Movable):
 
 # Keep the receiving storage borrowed for the entire recvmsg call.
 def _receive(fd: Int32, mut bytes: List[UInt8], mut sender: Endpoint) raises -> Int:
+    # recvmsg borrows the writable vector and sender storage for this call.
     var vector: Array[Int, 2] = [Int(bytes.unsafe_ptr()), len(bytes)]
     var message = _Message(Int(sender.data.unsafe_ptr()), 128, Pointer(to=vector), 1, 0, 0, 0)
     while True:
@@ -529,6 +542,7 @@ def socketReceive(mut buffer: StreamBuffer, sock: NativeSocket) raises -> Option
     var sender = Endpoint()
     if buffer.data.capacity() < 65536:
         buffer.data = List[UInt8](capacity=65536)
+    # The socket API writes into reserved storage and only the filled bytes are read.
     buffer.data.resize(unsafe_uninit_length=65536)
     var count = _receive(fd, buffer.data, sender)
     if count < 0:
@@ -545,6 +559,7 @@ def socketSend(sock: NativeSocket, bytes: Span[UInt8, _], var destination: Optio
 
 def _send(sock: NativeSocket, bytes: Span[UInt8, _], destination: Optional[NativeAddress]) raises -> Bool:
     var fd = sock.descriptor()
+    # sendmsg borrows the vector and optional destination until it returns.
     var vector: Array[Int, 2] = [Int(bytes.unsafe_ptr()), len(bytes)]
     var message = _Message(0, 0, Pointer(to=vector), 1, 0, 0, 0)
     if destination:

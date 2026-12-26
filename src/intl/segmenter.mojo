@@ -27,6 +27,7 @@ def _segments(
     var rule = uc.library[].get_function[Int32]("ubrk_getRuleStatus" + uc.suffix)
     var tag = terminated(locale)
     var status = Int32(0)
+    # The native calls borrow addresses from live storage (tag, units).
     var breaks = open(mode, tag.as_bytes().unsafe_ptr(), units.unsafe_ptr(), Int32(len(units)), Pointer(to=status))
     checked(status, "Cannot segment text")
     if not breaks:

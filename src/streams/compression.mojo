@@ -107,6 +107,7 @@ struct DeflateCodec(Movable):
     def dictionary(self, data: Span[UInt8, _]) raises:
         var name = String("inflate" if self.options.decompress else "deflate") + "SetDictionary"
         var install = self.library.get_function[Int32](name)
+        # The codec needs the address of data for the call.
         var status = install(Pointer(to=self.stream[]), data.unsafe_ptr(), UInt32(len(data)))
         if status != 0:
             raise Error("Z_NEED_DICT: Bad dictionary")
@@ -132,6 +133,7 @@ struct DeflateCodec(Movable):
         var call = self.library.get_function[Int32](name)
         var mode = self.options.finish if self.input.final else self.options.flush
         var size = self.options.chunk
+        # The codec writes into reserved storage and only the filled bytes are read.
         var block = List[UInt8](unsafe_uninit_length=size)
         while True:
             if self.boundary and not self._another(data[self.input.offset]):
