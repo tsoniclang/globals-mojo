@@ -14,6 +14,7 @@ and `Math.round(-2.5)` gives −2 on both targets. A direct call to Mojo’s
 | HTTP/1.0 transfer coding | The parser rejects a Transfer-Encoding field under RFC 9112 section 6.1. | Node 26.13.1 accepts a chunked HTTP/1.0 response. |
 | TLS trust | OpenSSL uses the system trust locations, including SSL_CERT_FILE and SSL_CERT_DIR. An explicit ca replaces those locations. | Node uses its configured trust roots. An explicit ca replaces them. |
 | Numeric operations | Native arithmetic and math. For example, `min(1, NaN)` gives 1. | ECMAScript math. The same call gives NaN. |
+| `Math.pow(-1, Infinity)` | Native power gives 1. | ECMAScript power gives NaN. |
 | Reading a number | `atol` and `atof` read a complete value or fail. `parseInt("12px")` gives null. | Numeric prefixes are accepted. The same call gives 12. |
 | Time values | A Date uses whole days of signed 64-bit milliseconds with a day reserved at each end for offsets. | The host Date range is 100,000,000 days before and after the epoch. |
 | Text | `encodeInto` counts consumed UTF-8 bytes. Search parameters sort by UTF-8 with equal keys stable. | Consumed text and key order use UTF-16 units. |
