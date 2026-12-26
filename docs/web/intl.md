@@ -81,7 +81,11 @@ entire formatted text while its result is alive and convert it once
 to UTF-8. Only a request for parts enumerates and splits fields.
 ICU can report errors during both formatting and conversion. The
 program thread owns the formatter and no callback can run in either
-operation. Check that a number and a range each give the same text as
+operation. Each number formatter has one reusable result per operation
+(single number or range). The same pair serves plural selection.
+The program thread finishes reading the result before any reuse. No
+returned text or part holds a view of the ICU allocation.
+Check that a number and a range each give the same text as
 the concatenated parts, including signs and localized currency.
 
 Use unsigned magnitudes for duration fields so the smallest signed
