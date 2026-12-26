@@ -93,8 +93,9 @@ required size from SSL_CTX_ctrl and pass that exact number of opaque bytes
 to its get and set calls. Reject a different size before changing state.
 The native provider owns ticket protection and resumption.
 
-For each server set the [OpenSSL session id context](https://docs.openssl.org/3.5/man3/SSL_CTX_set_session_id_context/)
-before the first SSL object is created or the context is selected.
+In `context.mojo`, `for_session` sets the [OpenSSL session id context](https://docs.openssl.org/3.5/man3/SSL_CTX_set_session_id_context/)
+for a server before `Session.create` calls `SSL_new` or `tlsSelect` calls
+`SSL_set_SSL_CTX`. Both paths use the same context policy.
 Use the 32 bytes of SHA-256 over one byte each for requesting and
 requiring client authentication (0 or 1), then the DER of each explicit
 client authority in supplied order. Discard the input after setup.

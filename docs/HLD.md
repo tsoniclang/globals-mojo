@@ -41,7 +41,7 @@ and verification.
    to the compiler loop.
 3. Services provide output, web streams and the network APIs.
    [Network operations](network/design.md) use the same runtime loop.
-   The [shared TLS context](network/tls.md) binds server resumption to
+   The [shared TLS context](network/tls.md#context-lifetime) binds server resumption to
    the client certificate policy, including a context selected by name.
    OpenSSL owns ticket protection and the handshake.
 4. Exports assemble `js:globals` without adding operations.
