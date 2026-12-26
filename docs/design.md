@@ -327,6 +327,11 @@ errors independently of the shared declaration count.
 Mac controls use one compilation thread per build and the two build slots
 of the shared Darwin supervisor. Runtime controls use its execution slots.
 
+Print the host, program and mode for each native control. On macOS repeat
+the optimized socket program with the shared supervisor's `--leaks` mode,
+including MallocScribble and MallocStackLogging. Require zero leaked
+allocations at exit. The full address checks run on Linux only.
+
 - `test/native/base64.mojo`
 - `test/native/blob.mojo`
 - `test/native/brotli.mojo`
