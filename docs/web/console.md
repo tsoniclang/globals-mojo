@@ -32,6 +32,11 @@ valid host clock id and writes to a local timespec.
 
 `src/system/write.mojo` owns write completion and chooses the native call
 in `src/system/linux.mojo` or `src/system/macos.mojo`. Both packages use these files.
+The same `system/write.mojo` defines `Poll` and the only call to `poll`.
+Pass a mutable span of records containing the descriptor, requested
+events and ready events. Use its length as the descriptor count. The
+native count is unsigned and uses 64 bits on Linux x86-64 and 32 bits
+on macOS arm64. The caller chooses the timeout and handles interruptions.
 Read errno and report a system failure through `src/system/errno.mojo`.
 On macOS set `F_SETNOSIGPIPE` on the open file description before
 a cursor write. Keep the flag on for other writers on this description.
