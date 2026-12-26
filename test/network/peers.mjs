@@ -2,7 +2,8 @@ import { strict as assert } from "node:assert";
 import { execFile } from "node:child_process";
 import { connect as tcp } from "node:net";
 import { once } from "node:events";
-import { readFileSync } from "node:fs";
+import { createHash, X509Certificate } from "node:crypto";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { connect, createServer } from "node:tls";
 import { installed } from "./check.mjs";
@@ -26,6 +27,12 @@ export async function preparePeers(run, folder) {
     for (const args of commands) {
         const result = await run("openssl", args, folder);
         if (!result.ok) throw new Error("Local TLS setup failed. " + result.errors);
+    }
+    const der = path => new X509Certificate(readFileSync(join(folder, path))).raw;
+    for (const strict of [0, 1]) {
+        const id = createHash("sha256").update(Buffer.from([1, strict]))
+            .update(der("ca.pem")).update(der("cert.pem")).digest();
+        writeFileSync(join(folder, "policy-" + strict), id);
     }
 }
 

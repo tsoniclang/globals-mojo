@@ -178,6 +178,54 @@ def clientAuth(version: Int32, present: Bool) raises:
             check(String(problem).startswith("ERR_TLS_PROTOCOL"), String(problem))
 
 
+def checkPolicy(server: NativeSession, strict: Bool) raises:
+    ref lib = server.state[].active.state[].library.tls()
+    var session = lib.get_function[Int]("SSL_get_session")
+    var get = lib.get_function[Int]("SSL_SESSION_get0_id_context")
+    var current = session(server.state[].ssl)
+    check(current != 0, "server session")
+    var length = UInt32(0)
+    var address = get(current, Pointer(to=length))
+    check(address != 0 and length == 32, "session id context length")
+    var bytes = Pointer[UInt8, ImmUnsafeAnyOrigin](unsafe_from_address=address)
+    with open("policy-1" if strict else "policy-0", "r") as file:
+        var expected = file.read_bytes()
+        for i in range(32):
+            check(bytes[unsafe_offset=i] == expected[i], "selected client certificate policy")
+
+
+def reconnect(version: Int32, strict: Bool) raises:
+    var initial = tlsContext(True, False, False, version, version)
+    var server = tlsContext(True, True, strict, version, version)
+    trust(server, "ca.pem")
+    trust(server, "cert.pem")
+    credentials(server, "signed.pem")
+    var peer = context(False, version)
+    trust(peer, "ca.pem")
+    credentials(peer, "signed.pem")
+    var first = tlsSession(peer, False)
+    tlsName(first, "localhost", False, "localhost")
+    var accepted = tlsSession(initial, True)
+    handshake(accepted, first, server)
+    check(tlsAuthorized(first) and tlsAuthorized(accepted), "first mutual verification")
+    checkPolicy(accepted, strict)
+    _ = tlsRead(first, 1)  # Process post-handshake tickets.
+    _ = tlsShutdown(first)
+    transfer(first, accepted)
+    _ = tlsShutdown(accepted)
+    transfer(accepted, first)
+    _ = tlsShutdown(first)
+    var again = tlsSession(peer, False)
+    tlsName(again, "localhost", False, "localhost")
+    resume_from(again, first)
+    var next = tlsSession(initial, True)
+    handshake(next, again, server)
+    check(tlsAuthorized(again) and tlsAuthorized(next), "second mutual verification")
+    var reused = peer.state[].library.tls().get_function[Int32]("SSL_session_reused")
+    check(reused(again.state[].ssl) == 1, "expected authenticated resumption")
+    checkPolicy(next, strict)
+
+
 def bundles() raises:
     var c = tlsContext(True, False, True, 0x303, 0x304)
     var d = tlsContext(True, False, True, 0x303, 0x304)
@@ -426,6 +474,8 @@ def main() raises:
         refused(version, "cert.pem", "", "localhost", "DEPTH_ZERO_SELF_SIGNED_CERT")
         refused(version, "cert.pem", "cert.pem", "wrong.example", "ERR_TLS_CERT_ALTNAME_INVALID")
         refused(version, "expired.pem", "expired.pem", "localhost", "CERT_HAS_EXPIRED")
+        reconnect(version, False)
+        reconnect(version, True)
         clientAuth(version, True)
         clientAuth(version, False)
         optional(version)
