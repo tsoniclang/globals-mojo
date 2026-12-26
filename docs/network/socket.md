@@ -9,7 +9,12 @@ Numeric address conversion uses inet_pton and inet_ntop and never starts
 a resolver. Preserve IPv6 scope identifiers on link-local addresses.
 An invalid numeric address fails validation, and a predicate returns false.
 
-`address.mojo` uses glibc (tested with 2.43 on Linux x86-64).
+`address.mojo` selects the Linux or Darwin libc layout at compile time.
+Linux stores the address family in the first two bytes. Darwin stores a
+length byte followed by a family byte. Both use the same IP address,
+port and scope offsets. The native boundary translates the shared
+V4MAPPED, ALL and ADDRCONFIG bits to host flags and reads the correct
+address pointer from each addrinfo. Translate errors in host order.
 Forward lookup calls getaddrinfo, reverse lookup calls getnameinfo.
 Transfer the names or numeric address into one owned loop.work item.
 Supply address family, socket kind, flags and port without speculative
@@ -22,29 +27,38 @@ cache of results. A late result releases all its storage.
 `NativeAddress` is immutable after construction. A copy keeps one
 binary address alive. Its family, port and scope are fixed-width fields,
 so their accessors cannot fail. Formatting an IP address can fail in
-inet_ntop. A Unix path has at most 107 pathname bytes plus the trailing
+inet_ntop. A Unix path on Linux has at most 107 pathname bytes plus the trailing
 zero, or one initial zero and at most 107 further bytes in the Linux
 abstract namespace. The abstract marker is part of the address.
+Darwin has room for 103 bytes and a terminator. A leading NUL on
+Darwin gives EAFNOSUPPORT, since no abstract namespace exists.
 For a scoped IPv6 literal, separate the zone before inet_pton. Resolve a
 name with if_nametoindex and retain the index. Unknown zones fail.
 
 ## Socket operations
 
 `socket.ts` owns the addresses, operations and options exposed to
-`connection.ts`. The native handle in `socket.mojo` owns one Linux
+`connection.ts`. The native handle in `socket.mojo` owns one host
 descriptor. An accepted handle starts with its own lifetime. Aliases
 observe shutdown and close on that handle. An invalidated handle cannot
 start another operation. No global handle map.
 
-| Operation | Linux implementation |
+| Operation | Host implementation |
 | --- | --- |
-| Creation and bind | socket with SOCK_CLOEXEC and SOCK_NONBLOCK. Set reuse and IPv6-only options before bind. Use sockaddr_in, sockaddr_in6 or sockaddr_un with the exact active length. |
-| Listen and accept | Supply the requested backlog. Use accept4 with both flags. Wait for read readiness after EAGAIN. |
+| Creation and bind | Linux uses SOCK_CLOEXEC and SOCK_NONBLOCK. Darwin sets both via fcntl before handing out the descriptor. Set reuse and IPv6-only options before bind. Use sockaddr_in, sockaddr_in6 or sockaddr_un with the exact active length. |
+| Listen and accept | Supply the requested backlog. Linux uses accept4 with both flags. Darwin uses accept and the same setup as socket. Wait for read readiness after EAGAIN. |
 | Connect | On EINPROGRESS wait for write readiness, then read SO_ERROR. Propagate a refused connection even when the wait succeeded. |
 | Read and write | recv and send with MSG_NOSIGNAL. Retry EINTR. On EAGAIN retain the cursor and wait. Write all accepted bytes in order. An empty stream read from the system ends input. An empty write is already complete. |
 | Datagram | recvmsg and sendmsg preserve the message boundary, zero-length payload and peer address. Never retry part of a datagram as a second one. |
 | Names and options | getsockname and getpeername give the live endpoints. Apply getsockopt or setsockopt only for the requested option and family. |
 | End and abort | shutdown of output leaves input live. Abort wakes both directions. A released descriptor is closed exactly once. Never retry close on EINTR on Linux. |
+
+Select the host option numbers, message flags and field sizes in
+`socket.mojo`. A failed descriptor setup closes that descriptor and
+reports the original failure. For UDP disconnect, Darwin may report
+a family or length error after disconnecting. Accept this only when
+getpeername confirms the peer is gone. The multicast TTL and loop
+controls on IPv4 use a byte on Darwin.
 
 On Linux accept4 can report an aborted peer before returning an accepted
 descriptor. Retry ECONNABORTED or EPROTO immediately, like EINTR. Propagate
@@ -74,8 +88,8 @@ The socket test retains 10,000 ten-byte stream messages read with a
 checker. Check the actual combined list capacity, reuse across EAGAIN
 and short reads, and transfer of ownership on a full read.
 
-Linux only details include descriptor flags, socket structures, option
-numbers, MSG_NOSIGNAL and accept4. A filesystem socket has an owned path
+Use the host's device, inode and file type fields with a no-follow
+directory lookup. A filesystem socket has an owned path
 only after successful binding. Remove only that entry and only when
 the server still owns it. Keep the directory descriptor for a relative
 name, since the current directory can change. Save the device and inode

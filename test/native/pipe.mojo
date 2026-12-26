@@ -1,7 +1,8 @@
 from std.ffi import external_call
 from std.sys.info import CompilationTarget
 from src.system.errno import errno
-from src.system.write import _masked, write_all, write_once
+from src.system.linux import _masked
+from src.system.write import write_all, write_once
 
 comptime _linux = CompilationTarget.is_linux()
 comptime SignalSet = Array[UInt64, 16] if _linux else Array[UInt32, 1]

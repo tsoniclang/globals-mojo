@@ -30,7 +30,8 @@ valid host clock id and writes to a local timespec.
 
 ## Output
 
-`src/system/write.mojo` owns the write operation, also copied by node-mojo.
+`src/system/write.mojo` owns write completion and chooses the native call
+in `src/system/linux.mojo` or `src/system/macos.mojo`. Both packages use these files.
 Read errno and report a system failure through `src/system/errno.mojo`.
 On macOS set `F_SETNOSIGPIPE` on the open file description before
 a cursor write. Keep the flag on for other writers on this description.

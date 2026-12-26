@@ -141,8 +141,8 @@ library mapped avoids loading it again for the next operation.
 Compression and decompression use the same endpoints. Validate the
 format in Tsonic before creating native state. The format selects
 gzip, zlib or raw DEFLATE framing. A private native context owns the
-state of one zlib stream at a stable address. On Linux x86-64 the native
-file loads `libz.so.1` and checks the structure size with the initialization
+state of one zlib stream at a stable address. The native file loads
+[the host zlib library](../design.md#native-library-names) and checks the structure size with the initialization
 call. A short final input and bytes after the end are errors. Supply chunks in order. Finish on flush,
 release on error, cancellation or dropping the final owner. Never
 retain a borrowed buffer after the native operation returns.

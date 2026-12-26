@@ -129,7 +129,9 @@ system's message. Capture the number before another host call.
 `system/clock.mojo` owns the process age in seconds and monotonic
 nanoseconds. Both packages use these clocks for elapsed time. The
 [performance timeline](web/performance.md) owns the conversion
-to an origin and millisecond readings.
+to an origin and millisecond readings. The two host implementations
+of process start and descriptor writes live in `system/linux.mojo`
+and `system/macos.mojo`. Select the implementation at compile time.
 
 ### Native library names
 
@@ -210,9 +212,11 @@ calling program code. Tsonic owns listener arguments and dispatch.
 | `system/libraries.mojo` | File names for native library handles |
 | `system/openssl.mojo` | Lazy OpenSSL 3 initialization before crypto or TLS, thread-local errors |
 | `text/cstring.mojo` | Copies of terminated C strings and bounded byte buffers |
-| `system/clock.mojo` | Monotonic time, real time and process age from Linux procfs or macOS proc_pidinfo |
+| `system/clock.mojo` | Monotonic time, real time and process age |
+| `system/linux.mojo` | Linux procfs, pwritev2 and masked write fallback |
+| `system/macos.mojo` | macOS proc_pidinfo, F_SETNOSIGPIPE and writev |
 | `system/errno.mojo` | Error names, thread-local errno and strerror |
-| `system/write.mojo` | Linux `pwritev2` and masked fallback, macOS `F_SETNOSIGPIPE` and `writev` |
+| `system/write.mojo` | Write completion, short transfers and polling |
 | `subscriptions/report.mojo` | A failed listener scheduled on the current loop |
 | `timers/__init__.mojo` and `timers/handles.mojo` | Loop registration with the runtime timer token |
 | `console/__init__.mojo` | Backtrace and monotonic clock |
@@ -280,6 +284,8 @@ errors independently of the shared declaration count.
 - `src/system/clock.mojo`
 - `src/system/errno.mojo`
 - `src/system/libraries.mojo`
+- `src/system/linux.mojo`
+- `src/system/macos.mojo`
 - `src/system/openssl.mojo`
 - `src/system/write.mojo`
 

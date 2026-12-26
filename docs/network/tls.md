@@ -2,9 +2,10 @@
 
 ## Provider and context
 
-On first TLS use `src/system/openssl.mojo` makes sure `libcrypto.so.3` is
-[initialized](design.md) before opening `libssl.so.3` locally. Tested with OpenSSL 3.5.5.
-Linux only uses RTLD_NOW and RTLD_NODELETE to keep the matching symbols
+On first TLS use `src/system/openssl.mojo` makes sure libcrypto is
+[initialized](../design.md#openssl-loader) before opening libssl locally.
+Use the [host file names](../design.md#native-library-names) for OpenSSL 3.
+Use RTLD_NOW and RTLD_NODELETE to keep the matching symbols
 available until shutdown. Report the exact missing library or symbol.
 A digest needs only libcrypto. Plain sockets need neither. No native
 function marked infallible performs a library load. An established

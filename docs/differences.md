@@ -8,7 +8,7 @@ The libraries share rounding rules. For example, `Math.round(2.5)` gives 3
 and `Math.round(-2.5)` gives −2 on both targets. A direct call to Mojo’s
 `round(2.5)` gives 2.
 
-| Operation | Linux x64 with Mojo | JavaScript |
+| Operation | Mojo on Linux x64 or macOS arm64 | JavaScript |
 | --- | --- | --- |
 | A compressed Fetch body cut short | Reading an incomplete gzip, deflate or Brotli body fails. | Node 26.13.1 returns the bytes decoded so far. |
 | HTTP/1.0 transfer coding | The parser rejects a Transfer-Encoding field under RFC 9112 section 6.1. | Node 26.13.1 accepts a chunked HTTP/1.0 response. |

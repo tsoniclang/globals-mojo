@@ -49,7 +49,7 @@ one millisecond beyond each end, and dates outside the JavaScript range.
 
 ## Rules
 
-The clock writes to a local timespec using a valid Linux clock id.
+The clock writes to a local timespec using a valid host clock id.
 In-range dates fit the 64-bit time and the year field of `struct tm`.
 The reentrant conversion writes to the caller's local buffer. These
 queries cannot fail and work on any thread. The text queries use the

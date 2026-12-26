@@ -1,4 +1,5 @@
 from std.ffi import external_call
+from std.sys.info import CompilationTarget
 from src.network.socket import (
     StreamBuffer, NativeSocket, socketOpen, socketClosed, socketClose, socketBind, socketName, socketListen,
     socketAccept, socketStart, socketConnected, socketReadable, socketWritable, socketRead,
@@ -30,13 +31,20 @@ def finish[T: Deinitable & Movable](mut loop: Loop, var pending: Pending[T]) rai
 def addresses(mut loop: Loop) raises:
     var v4 = numericAddress("127.0.0.1", 80, 0).value().copy()
     check(addressText(v4) == "127.0.0.1" and addressFamily(v4) == 4, "IPv4")
-    var zone = scopeIndex("lo")
+    var zone = scopeIndex("lo" if CompilationTarget.is_linux() else "lo0")
     var v6 = numericAddress("fe80::1", 65535, zone).value().copy()
     check(addressText(v6) == "fe80::1" and addressFamily(v6) == 6, "IPv6")
     check(addressScope(v6) == zone and addressPort(v6) == 65535, "scope and port")
     check(not numericAddress("127.1", 0, 0) and not numericAddress("::g", 0, 0), "invalid IP")
     check(addressText(unixAddress("/tmp/name")) == "/tmp/name", "Unix file")
-    check(addressText(unixAddress("\0abstract")) == "\0abstract", "Unix abstract")
+    comptime if CompilationTarget.is_linux():
+        check(addressText(unixAddress("\0abstract")) == "\0abstract", "Unix abstract")
+    else:
+        try:
+            _ = unixAddress("\0abstract")
+            raise Error("abstract address accepted")
+        except problem:
+            check(String(problem).startswith("EAFNOSUPPORT"), "no abstract namespace")
     try:
         _ = unixAddress("/tmp/abc\0def")
         raise Error("NUL accepted")
@@ -117,7 +125,11 @@ def tcp(mut loop: Loop, address: NativeAddress) raises:
 
 
 def shortReads(mut loop: Loop) raises:
-    var address = unixAddress(String("\0kept-", external_call["gettid", Int32]()))
+    var address: NativeAddress
+    comptime if CompilationTarget.is_linux():
+        address = unixAddress(String("\0kept-", external_call["gettid", Int32]()))
+    else:
+        address = unixAddress(String("kept-", external_call["pthread_self", UInt64]()))
     var listener = server(address)
     var client = socketOpen(0, False)
     start(loop, client, address)
@@ -316,7 +328,8 @@ def main() raises:
         addresses(loop)
         tcp(loop, numericAddress("127.0.0.1", 0, 0).value().copy())
         tcp(loop, numericAddress("::1", 0, 0).value().copy())
-        tcp(loop, unixAddress(String("\0client-test-", external_call["getpid", Int32]())))
+        comptime prefix = "\0client-test-" if CompilationTarget.is_linux() else "client-test-"
+        tcp(loop, unixAddress(String(prefix, external_call["getpid", Int32]())))
         datagram(loop, numericAddress("127.0.0.1", 0, 0).value().copy())
         datagram(loop, numericAddress("::1", 0, 0).value().copy())
         pathOwnership(loop)

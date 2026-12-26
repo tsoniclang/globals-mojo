@@ -1,8 +1,8 @@
 # Crypto
 
 The [common crypto contract](https://github.com/tsoniclang/globals-js/blob/main/docs/web/crypto.md)
-defines the algorithms, signatures, failures and field order. Linux
-provides OpenSSL 3. The [shared system loader](../design.md#openssl-loader) opens
+defines the algorithms, signatures, failures and field order. The Pixi
+environment supplies OpenSSL 3 on both hosts. The [shared system loader](../design.md#openssl-loader) opens
 libcrypto only when needed. No crypto operation requires libssl.
 
 ## Shared provider operations
