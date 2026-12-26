@@ -166,9 +166,9 @@ with an unread request body. A local queue with no more room for a
 connection tests a timeout followed by a successful address.
 
 Mojo 1.3.0 emits a release decrement and a final acquire fence on
-both ArcPointer counts before freeing storage, so a TSan report solely
-between such a decrement and the free reflects libtsan.so.2 failing
-to track that fence (`mojo build --emit llvm`, `ArcPointer.__deinit__`).
+both ArcPointer counts before freeing storage (`mojo build --emit llvm`,
+`ArcPointer.__deinit__`). ThreadSanitizer with libtsan.so.2 reported
+a race between a decrement and the free.
 
 The native test runner uses the runtime built alongside the selected
 `TSONIC_DRIVER`, just like an installed client. It adds a private package
