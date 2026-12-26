@@ -38,6 +38,14 @@ first half of that mark leaves the decision open. An end of input or
 fatal decoding error resets both the pending bytes and that decision.
 The same decoder is then ready for a new text.
 
+At a UTF-8 character boundary, strip a complete initial mark when
+required and pass the remaining slice to `string.fromBytes`. A valid
+piece is validated once and copied as a whole. If a previous piece
+ends inside a character or the new piece is incomplete or malformed,
+use the streaming decoder with the original bytes. This preserves
+replacement boundaries, fatal errors and split marks. Test an invalid
+continuation between two valid pieces and a fatal error across calls.
+
 ### Clock and date text
 
 `src/text/clock.mojo` supplies the real-time clock, the glibc calendar

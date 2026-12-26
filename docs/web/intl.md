@@ -75,6 +75,15 @@ until the checked conversion to ICU's UDate. NumberFormat retains the
 public float64 inputs. Date locale entry points delegate to the date
 formatter with the respective date, time or combined defaults.
 
+`nativeFormatNumber` and `nativeFormatRange` use the same ICU
+formatters and range checks as the parts operations. They borrow the
+entire formatted text while its result is alive and convert it once
+to UTF-8. Only a request for parts enumerates and splits fields.
+ICU can report errors during both formatting and conversion. The
+program thread owns the formatter and no callback can run in either
+operation. Check that a number and a range each give the same text as
+the concatenated parts, including signs and localized currency.
+
 Use unsigned magnitudes for duration fields so the smallest signed
 64-bit value can be formatted without overflow. Carry the lower groups
 of three digits in the same unsigned type. Accept all component ranges
