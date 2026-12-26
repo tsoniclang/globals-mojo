@@ -44,7 +44,7 @@ and [applies it to pipe writes](https://github.com/torvalds/linux/blob/v6.18/fs/
 This preserves the descriptor cursor behavior of `write` and
 suppresses SIGPIPE on a closed reader. Use the same operation for regular
 files and pipes without checking descriptor kind. A socket uses
-`MSG_NOSIGNAL`. Write directly from borrowed UTF-8 or byte spans.
+`MSG_NOSIGNAL` from `system/write.mojo`. Write directly from borrowed UTF-8 or byte spans.
 `write_once` returns the transferred count or the negative saved errno.
 The console and whole-file writer continue at the first unwritten byte
 on a short result. A file handle can return that short count. Both

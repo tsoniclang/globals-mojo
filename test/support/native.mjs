@@ -17,7 +17,8 @@ import { root, taken } from "../../scripts/take-form.mjs";
 
 const mojo = process.env.TSONIC_MOJO ?? process.env.MOJO ?? "mojo";
 const limits = ["--user", "--scope", "-q", "-p", "MemoryMax=6G", "-p", "MemorySwapMax=0", "-p", "TasksMax=200", "-p", "CPUQuota=300%", "timeout", "300"];
-const local = process.env.TSONIC_MOJO_SCOPE === "inherit";
+const mac = process.platform === "darwin";
+const local = !mac && process.env.TSONIC_MOJO_SCOPE === "inherit";
 if (local) {
     const path = readFileSync("/proc/self/cgroup", "utf8").trim().split("::")[1];
     const limit = file => Number(readFileSync(join("/sys/fs/cgroup", path, file), "utf8"));
@@ -31,8 +32,10 @@ if (local) {
         throw new Error("Inherited scope requires a task limit, no swap and at most eight cores and 14 GiB");
     }
 }
-const launcher = local ? "timeout" : "systemd-run";
-const prefix = local ? ["300"] : limits;
+const driver = resolve(process.env.TSONIC_DRIVER ?? join(root, "../tsonic-mojo/test/support/client.mjs"));
+const mojoRoot = process.env.TSONIC_MOJO_ROOT ?? resolve(dirname(driver), "../..");
+const launcher = mac ? process.execPath : local ? "timeout" : "systemd-run";
+const prefix = mac ? [join(mojoRoot, "test/support/darwin.mjs"), "300", "6144"] : local ? ["300"] : limits;
 const recorded = path => taken(`contract/cases/${path}`).toString();
 
 function localLabel(line) {
@@ -118,7 +121,6 @@ if (names.includes("tls") || selected("exchange") || selected("fetch") || select
     await preparePeers((command, args, cwd) => run(launcher, [...prefix, command, ...args], {}, cwd), folder);
 }
 if (names.includes("socket") || names.includes("tls") || names.includes("performance") || names.includes("pool")) {
-    const driver = resolve(process.env.TSONIC_DRIVER ?? join(root, "../tsonic-mojo/test/support/client.mjs"));
     const runtime = resolve(dirname(driver), "../../dist/mojo/tsonic_runtime");
     const target = join(folder, "tsonic_runtime");
     mkdirSync(target);

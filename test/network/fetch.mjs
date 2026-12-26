@@ -2,12 +2,12 @@ import { gzipSync, deflateSync, deflateRawSync, brotliCompressSync, createBrotli
 import { strict as assert } from "node:assert";
 import { execFile } from "node:child_process";
 import { once } from "node:events";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { createServer as plain } from "node:http";
 import { createServer as secure } from "node:https";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import { installed } from "./check.mjs";
+import { installed, peakCommand, peakKiB } from "./check.mjs";
 
 async function compressed() {
     const stream = createBrotliCompress({ params: { [constants.BROTLI_PARAM_QUALITY]: 2 } });
@@ -119,14 +119,13 @@ async function exercise(folder, prefix, app, mode) {
     try {
         const url = (tls ? "https" : "http") + "://127.0.0.1:" + server.address().port;
         const peak = join(folder, mode + ".peak");
-        const measured = (mode === "large" || mode === "upload") && existsSync("/usr/bin/time");
-        const timer = measured ? ["/usr/bin/time", "-o", peak, "-f", "%M"] : [];
+        const timer = mode === "large" || mode === "upload" ? peakCommand(peak) : [];
         const [command, ...args] = [...prefix, ...timer, app, mode, url];
         const env = { ...process.env, SSL_CERT_FILE: join(folder, "ca.pem") };
         const { stdout, stderr } = await promisify(execFile)(command, args, { cwd: folder, env, timeout: 20000 });
         assert.equal(stdout + stderr, "");
-        if (measured) {
-            const kib = Number(readFileSync(peak, "utf8"));
+        if (timer.length) {
+            const kib = peakKiB(peak);
             console.log(mode + " peak " + kib + " KiB");
             assert.ok(kib > 0 && kib < (mode === "large" ? 65536 : 175000), "excessive retained bytes");
         }

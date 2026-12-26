@@ -216,7 +216,7 @@ calling program code. Tsonic owns listener arguments and dispatch.
 | `system/linux.mojo` | Linux procfs, pwritev2 and masked write fallback |
 | `system/macos.mojo` | macOS proc_pidinfo, F_SETNOSIGPIPE and writev |
 | `system/errno.mojo` | Error names, thread-local errno and strerror |
-| `system/write.mojo` | Write completion, short transfers and polling |
+| `system/write.mojo` | Write completion, short transfers, polling and MSG_NOSIGNAL |
 | `subscriptions/report.mojo` | A failed listener scheduled on the current loop |
 | `timers/__init__.mojo` and `timers/handles.mojo` | Loop registration with the runtime timer token |
 | `console/__init__.mojo` | Backtrace and monotonic clock |
@@ -251,12 +251,15 @@ measurements separate from declaration coverage and ordinary tests.
 Use the globals-js client with the native provider. Compare UTF-8
 encoding and decoding to Mojo byte copies and validated string
 construction. Compare the same en-US numbers to one ICU formatter
-from libicui18n.so.78. Require the same strings and total sizes.
+from ICU 78. Require the same strings and total sizes.
 
 ### Contract checks
 
 `test/support/form.mjs` verifies the revision and the bytes of every shared file.
-The native programs exercise the platform directly. The portable probes
+The native programs exercise the platform directly. On Linux the runner
+uses a bounded systemd scope or a checked inherited scope. On macOS use
+the Mojo driver’s `test/support/darwin.mjs` supervisor for each native
+build and run, with 300 seconds and 6 GiB per command. The portable probes
 compare larger tables with Node. The [shared runner](https://github.com/tsoniclang/globals-js/blob/main/docs/design.md#6-tests)
 runs the installed clients through the Mojo driver and checks output,
 error output and exit status. Use `TSONIC_DRIVER` for the client driver,

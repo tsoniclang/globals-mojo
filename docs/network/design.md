@@ -261,6 +261,10 @@ reuse. `test/network/tls.mojo` checks the native session.
 connections with the OpenSSL tools and Node. It starts no remote service.
 `test/network/check.mjs` takes an isolated copy of the provider. Only
 that copy re-exports the private modules used by an installed test.
+The same runner reads peak resident memory for Fetch and WebSocket
+from the system `time` command. Linux reports KiB from `%M`.
+On macOS read maximum resident set size in bytes from `-l` and
+convert to KiB before checking the same limits.
 `test/network/peer.ts` uses its native companion and rules for command
 arguments and the current run’s local certificate fixtures. It uses the
 same socket delay as the implementation.

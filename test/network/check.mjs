@@ -34,3 +34,17 @@ export async function installed(folder, name, modules, native = name) {
     }
     return result.command[0];
 }
+
+// Both commands measure the child process with getrusage. Darwin reports bytes.
+export function peakCommand(path) {
+    if (!existsSync("/usr/bin/time")) return [];
+    return ["/usr/bin/time", "-o", path, ...(process.platform === "darwin" ? ["-l"] : ["-f", "%M"])];
+}
+
+export function peakKiB(path) {
+    const text = readFileSync(path, "utf8");
+    if (process.platform !== "darwin") return Number(text);
+    const line = text.match(/^\s*(\d+)\s+maximum resident set size\s*$/m);
+    if (!line) throw new Error("Missing maximum resident set size in " + path);
+    return Number(line[1]) / 1024;
+}

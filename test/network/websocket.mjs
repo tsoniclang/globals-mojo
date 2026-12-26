@@ -2,12 +2,12 @@ import { createHash } from "node:crypto";
 import { strict as assert } from "node:assert";
 import { execFile } from "node:child_process";
 import { once } from "node:events";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { createServer as plain } from "node:http";
 import { createServer as secure } from "node:https";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import { installed } from "./check.mjs";
+import { installed, peakCommand, peakKiB } from "./check.mjs";
 
 const invalid = [
     ["split ping", "0900", 1002],
@@ -128,8 +128,7 @@ async function exercise(folder, prefix, app, mode, { name = mode, hex, code } = 
     const upgrade = once(server, "upgrade");
     const address = (tls ? "wss://" : "ws://") + "127.0.0.1:" + server.address().port + "/path?query";
     const peak = join(folder, "fragments.peak");
-    const measured = mode === "large" && existsSync("/usr/bin/time");
-    const timer = measured ? ["/usr/bin/time", "-o", peak, "-f", "%M"] : [];
+    const timer = mode === "large" ? peakCommand(peak) : [];
     const [command, ...args] = [...prefix, ...timer, app, mode, address];
     const env = { ...process.env, SSL_CERT_FILE: join(folder, "ca.pem") };
     let client;
@@ -147,8 +146,8 @@ async function exercise(folder, prefix, app, mode, { name = mode, hex, code } = 
             const elapsed = performance.now() - start;
             assert.ok(elapsed >= 4700 && elapsed < 9000, "close deadline missed");
         }
-        if (measured) {
-            const kib = Number(readFileSync(peak, "utf8"));
+        if (timer.length) {
+            const kib = peakKiB(peak);
             console.log("one million fragments peak " + kib + " KiB");
             assert.ok(kib > 0 && kib < 32768, "excessive retained fragments");
         }
