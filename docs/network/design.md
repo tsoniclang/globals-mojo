@@ -7,6 +7,11 @@ Neither package uses the other at run time.
 
 ## Interfaces
 
+Declare a Mojo operation in Tsonic only when the Tsonic layer calls it.
+The socket implementation reads the IPv6 scope in Mojo. The native Node
+HTTP agent clears its idle pool in Mojo. Neither operation crosses the
+language boundary.
+
 | Module in `src/network` | Responsibility |
 | --- | --- |
 | `address.ts`, `address.mojo`, `address.rules.json` | Address records, numeric addresses, forward and reverse lookup |
