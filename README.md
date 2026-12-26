@@ -55,6 +55,7 @@ export function main(): void {
 ```
 
 Build the program and run it.
+On Apple silicon, if the linker warns that an object was built for a newer macOS version, add `--target-triple "arm64-apple-macosx$(xcrun --sdk macosx --show-sdk-version)"` immediately after `mojo build` to target the installed SDK.
 
 ```sh
 pixi run npx tsonic check
