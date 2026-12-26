@@ -94,6 +94,7 @@ function run(program, inputs, environment = {}, cwd = root) {
 }
 
 async function check(name, folder) {
+    console.log(process.platform, name, "optimized");
     const binary = join(folder, name);
     const source = name === "socket" || name === "tls" ? join(root, "test/network", name + ".mojo") : join(root, "test/native", name + ".mojo");
     const built = await run(launcher, [...prefix, mojo, "build", ...(mac ? ["-j", "1"] : []), "-I", root, "-I", folder, source, "-o", binary]);
@@ -109,6 +110,11 @@ async function check(name, folder) {
         if (!result.ok || output !== expected || (errors !== undefined && result.errors !== errors)) {
             wrong.push(`${zone ?? ""} wanted:\n${expected}is:\n${result.output}${result.errors}`);
         }
+    }
+    if (mac && name === "socket") {
+        console.log(process.platform, name, "leaks with MallocScribble and MallocStackLogging");
+        const result = await run(launcher, [...prefix, "--leaks", binary], {}, folder);
+        if (!result.ok) wrong.push("leaks\n" + result.output + result.errors);
     }
     return wrong.length === 0 ? null : wrong.join("\n");
 }
