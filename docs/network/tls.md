@@ -93,6 +93,16 @@ required size from SSL_CTX_ctrl and pass that exact number of opaque bytes
 to its get and set calls. Reject a different size before changing state.
 The native provider owns ticket protection and resumption.
 
+For each server set the [OpenSSL session id context](https://docs.openssl.org/3.5/man3/SSL_CTX_set_session_id_context/)
+before the first SSL object is created or the context is selected.
+Use the 32 bytes of SHA-256 over one byte each for requesting and
+requiring client authentication (0 or 1), then the DER of each explicit
+client authority in supplied order. Discard the input after setup.
+Equivalent policies must agree across processes using shared ticket
+keys. A policy change requires fresh authentication. Keep the SSL
+object's inherited id unchanged so SSL_set_SSL_CTX installs the selected
+context's id during ClientHello processing, before resumption.
+
 ## Server selection
 
 `selection.mojo` handles the OpenSSL ClientHello and ALPN calls.
@@ -209,7 +219,11 @@ the close alert without a reset. Test each role against Node and the local
 OpenSSL s_server and s_client peers with TLS 1.2 and 1.3. Cover expiry,
 self-signing, explicit trust, client certificates, ALPN with and without
 a match, a suspended selector, and switching between contexts with
-different client-certificate policies. Exercise one byte and 16 KiB
+different client-certificate policies. With a trusted client certificate
+check a second connection under both optional and required verification
+for both versions. Compare the selected server's session id context
+against an independent digest of the policy and authority.
+Exercise one byte and 16 KiB
 records and close after each handshake flight.
 Verify that failure releases the listener, connection,
 BIOs and credentials.
