@@ -119,7 +119,8 @@ fixes land here first. No process-global table bridges the packages.
 
 `system/errno.mojo` owns the ordered name and number rows of
 `node:os.constants.errno`. Each row selects a number at compile time.
-Keep aliases as separate rows. `errno_count()` gives the number of
+Keep aliases as separate rows. Borrow the immutable table in static
+storage for runtime iteration. `errno_count()` gives the number of
 rows and `errno_row(index)` gives a name and number for a valid index.
 The native constants come from these rows. `code_name(code)` takes
 the first matching name. For other codes use a host name where
