@@ -132,6 +132,16 @@ handles. A TLS context or session can retain a resolved call using
 type of the named symbol. The containing owner must retain the loader
 until the last call, including closure. A missing symbol fails before
 acquiring any resource whose cleanup would need it.
+For repeated digest work the system loader can supply a `DigestCalls`
+table. It owns one initialized crypto handle and the typed addresses
+for digest context creation, copy, update, finalization and release,
+including the HMAC operations. Resolve the complete group before
+handing it out. The first consumer on a loop may retain the table.
+Each active context also retains it until the last native call. Keep
+the table immutable. Never share a mutable digest context or its
+thread-local error state. TLS and other users pay no cost for this
+group when they do not request it.
+
 The two providers use this same module and the same thread
 error discipline. Resolve operations first. Call `clear_errors(crypto)`
 before starting an operation. On failure call `take_error(crypto)` on
