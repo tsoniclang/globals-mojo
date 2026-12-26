@@ -96,7 +96,7 @@ function run(program, inputs, environment = {}, cwd = root) {
 async function check(name, folder) {
     const binary = join(folder, name);
     const source = name === "socket" || name === "tls" ? join(root, "test/network", name + ".mojo") : join(root, "test/native", name + ".mojo");
-    const built = await run(launcher, [...prefix, mojo, "build", "-I", root, "-I", folder, source, "-o", binary]);
+    const built = await run(launcher, [...prefix, mojo, "build", ...(mac ? ["-j", "1"] : []), "-I", root, "-I", folder, source, "-o", binary]);
     if (!built.ok) return built.output + built.errors;
     const wrong = [];
     for (const { zone, expected, errors, args = [] } of programs[name]) {
