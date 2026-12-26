@@ -1,6 +1,5 @@
-# An input remains owned until its codec needs more, finishes or fails.
+# The caller holds the bytes. No input pointer outlives a pull.
 struct CodecInput(Defaultable, Movable):
-    var data: List[UInt8]
     var offset: Int
     var final: Bool
     var pending: Bool
@@ -8,7 +7,6 @@ struct CodecInput(Defaultable, Movable):
     var failure: String
 
     def __init__(out self):
-        self.data = []
         self.offset = 0
         self.final = False
         self.pending = False
@@ -20,21 +18,19 @@ struct CodecInput(Defaultable, Movable):
             raise Error(self.failure)
         return self.pending
 
-    def put(mut self, var data: List[UInt8], finish: Bool) raises:
+    def begin(mut self, size: Int, finish: Bool) raises:
         if self.ready():
             raise Error("Still processing the previous input")
         if self.ended:
-            if data:
+            if size:
                 self.fail("Unexpected bytes after compressed data")
                 raise Error(self.failure)
             return
-        self.data = data^
         self.offset = 0
         self.final = finish
-        self.pending = finish or len(self.data) > 0
+        self.pending = finish or size > 0
 
     def consumed(mut self, ended: Bool):
-        self.data = []
         self.pending = False
         self.ended = ended
 

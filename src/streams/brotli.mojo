@@ -5,7 +5,7 @@ from std.os import abort
 from .input import CodecInput
 
 
-struct BrotliDecoder(Movable):
+struct BrotliCodec(Movable):
     var library: OwnedDLHandle
     var state: Int
     var chunk: Int
@@ -40,30 +40,20 @@ struct BrotliDecoder(Movable):
         var release = self.library.get_function[NoneType]("BrotliDecoderDestroyInstance")
         release(self.state)
 
-    def put(mut self, var data: List[UInt8], finish: Bool) raises:
-        self.input.put(data^, finish)
-
-    def next(mut self) raises -> Optional[List[UInt8]]:
+    def pull(mut self, data: Span[UInt8, _]) raises -> Optional[List[UInt8]]:
         if not self.input.ready():
             return None
-        try:
-            return self._pull()
-        except problem:
-            self.input.fail(String(problem))
-            raise problem^
-
-    def _pull(mut self) raises -> Optional[List[UInt8]]:
         var decode = self.library.get_function[Int32]("BrotliDecoderDecompressStream")
         ref input = self.input
-        var available = len(input.data) - input.offset
-        var source = input.data.unsafe_ptr().unsafe_offset(input.offset)
+        var available = len(data) - input.offset
+        var source = data.unsafe_ptr().unsafe_offset(input.offset)
         var buffer = List[UInt8](unsafe_uninit_length=self.chunk)
         var room = self.chunk
         var dest = buffer.unsafe_ptr()
         var status = decode(self.state, Pointer(to=available), Pointer(to=source),
                             Pointer(to=room), Pointer(to=dest), Int(0))
         var written = self.chunk - room
-        input.offset = len(input.data) - available
+        input.offset = len(data) - available
         if status == 0:
             raise Error("Invalid Brotli data")
         if status == 1:
@@ -80,6 +70,30 @@ struct BrotliDecoder(Movable):
             return None
         buffer.shrink(written)
         return buffer^
+
+
+struct BrotliDecoder(Movable):
+    var codec: BrotliCodec
+    var data: List[UInt8]
+
+    def __init__(out self, chunkSize: UInt32) raises:
+        self.codec = BrotliCodec(chunkSize)
+        self.data = []
+
+    def put(mut self, var data: List[UInt8], finish: Bool) raises:
+        self.codec.input.begin(len(data), finish)
+        self.data = data^
+
+    def next(mut self) raises -> Optional[List[UInt8]]:
+        try:
+            var value = self.codec.pull(Span(self.data))
+            if not self.codec.input.pending:
+                self.data = []
+            return value^
+        except problem:
+            self.codec.input.fail(String(problem))
+            self.data = []
+            raise problem^
 
 
 @fieldwise_init

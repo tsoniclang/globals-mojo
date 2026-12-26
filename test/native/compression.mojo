@@ -1,4 +1,4 @@
-from src.streams.compression import NativeCodec, nativeCodec, nativePut, nativeNext
+from src.streams.compression import DeflateCodec, DeflateOptions, NativeCodec, nativeCodec, nativePut, nativeNext
 
 
 def drain(codec: NativeCodec, label: String) raises -> List[UInt8]:
@@ -110,7 +110,52 @@ def members() raises:
     reject(joined^, False)
 
 
+def configured() raises:
+    var options = DeflateOptions(15, False, False)
+    options.level = 7
+    options.memory = 3
+    options.strategy = 1
+    options.chunk = 64
+    var dictionary: List[UInt8] = [1, 2, 3, 4]
+    var encoder = DeflateCodec(options^)
+    encoder.dictionary(Span(dictionary))
+    var original = List[UInt8]()
+    for i in range(4000):
+        original.append(UInt8(i % 251))
+    encoder.input.begin(len(original), True)
+    var encoded = List[UInt8]()
+    while True:
+        var block = encoder.pull(Span(original), Span(dictionary), True)
+        if not block:
+            break
+        if len(block.value()) > 64:
+            raise Error("chunk size")
+        encoded.extend(block.take())
+    var config = DeflateOptions(15, True, False)
+    config.chunk = 64
+    var decoder = DeflateCodec(config^)
+    decoder.input.begin(len(encoded), True)
+    var decoded = List[UInt8]()
+    while True:
+        var block = decoder.pull(Span(encoded), Span(dictionary), True)
+        if not block:
+            break
+        decoded.extend(block.take())
+    if decoded != original:
+        raise Error("dictionary round trip")
+    var bad = DeflateCodec(DeflateOptions(15, True, False))
+    bad.input.begin(len(encoded), True)
+    try:
+        _ = bad.pull(Span(encoded), Span(dictionary), False)
+    except error:
+        if String(error) == "Z_NEED_DICT: Missing dictionary":
+            return
+        raise error^
+    raise Error("missing dictionary accepted")
+
+
 def main() raises:
+    configured()
     members()
     var original = List[UInt8]()
     for i in range(250000):
