@@ -321,6 +321,9 @@ errors independently of the shared declaration count.
 
 ### Files of native
 
+Mac controls use one compilation thread per build and the two build slots
+of the shared Darwin supervisor. Runtime controls use its execution slots.
+
 - `test/native/base64.mojo`
 - `test/native/blob.mojo`
 - `test/native/brotli.mojo`
