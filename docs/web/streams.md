@@ -22,7 +22,9 @@ files belong to `src/streams`.
 | `pipe` | Copying to another stream, signal cancellation and propagation of failure |
 | `branches` | A single reader supplying the two branches of a tee |
 | `transform` | The writable and readable sides of a transform |
+| `input` | Position and completion of one input to a codec |
 | `compression` | Streaming compression and expansion through zlib |
+| `brotli` | Brotli expansion |
 
 ## State, access and suspension
 
@@ -154,8 +156,9 @@ closed wait does not leave a registration in the loop.
 
 The private decoder for HTTP uses the same zlib contexts as the public
 streams. The Brotli streaming decoder in `streams/brotli.mojo` owns
-its lazy library and each native state. Feed each owned input once with `put`. The shared native
-`streams/input.mojo` holds the input, offset and completion or failure.
+its lazy library and each native state. Feed each owned input once with `put`. The web adapter
+holds the bytes. The shared native `streams/input.mojo` records the
+offset, completion or failure. Each pull borrows the current input.
 A call of `next` returns one nonempty piece or null when the input has
 been consumed. Repeating a call after a terminal result preserves that
 result. Never retain a pointer to either buffer between calls. Check
