@@ -4,7 +4,7 @@ from src.network.socket import (
     socketAccept, socketStart, socketConnected, socketReadable, socketWritable, socketRead,
     socketWrite, socketIdle, socketEnd, socketKeepAlive, socketNoDelay, socketReuse, socketOnlyV6, socketReset,
     socketTTL, socketFlag, socketMembership, socketDisconnect, socketReceive, socketSend,
-    packetAddress, packetData
+    packetAddress, packetData, socketSetBuffer, socketGetBuffer
 )
 from src.network.address import (
     NativeAddress, addressFamily, addressPort, addressScope, addressText,
@@ -221,6 +221,10 @@ def datagram(mut loop: Loop, address: NativeAddress) raises:
     var receiver = socketOpen(addressFamily(address), True)
     socketBind(receiver, address)
     socketBind(sender, address)
+    socketSetBuffer(sender, True, 65536)
+    socketSetBuffer(receiver, False, 65536)
+    check(socketGetBuffer(sender, True) > 0, "send buffer")
+    check(socketGetBuffer(receiver, False) > 0, "receive buffer")
     socketTTL(sender, 2, False)
     socketTTL(sender, 1, True)
     socketFlag(sender, False, True)
@@ -229,7 +233,9 @@ def datagram(mut loop: Loop, address: NativeAddress) raises:
         var group = numericAddress("239.255.0.1", 0, 0).value().copy()
         socketMembership(receiver, group, address, True)
         socketMembership(receiver, group, address, False)
-    check(not socketReceive(receiver), "empty datagram queue")
+    var buffer = state[StreamBuffer](loop, 0)
+    check(not socketReceive(buffer[], receiver), "empty datagram queue")
+    var storage = Int(buffer[].data.unsafe_ptr())
     var addr = socketName(receiver, False)
     var data = Array[UInt8, 3](fill=37)
     check(socketSend(sender, Span(data)[:0], addr), "send empty packet")
@@ -237,13 +243,15 @@ def datagram(mut loop: Loop, address: NativeAddress) raises:
     check(socketSend(sender, Span(data), None), "send connected")
     var wait = socketReadable(loop, receiver)
     finish(loop, wait^)
-    var empty = socketReceive(receiver).value().copy()
+    var empty = socketReceive(buffer[], receiver).value().copy()
     check(addressPort(packetAddress(empty)) == addressPort(socketName(sender, False)), "datagram source")
     check(len(packetData(empty)) == 0, "empty datagram received")
-    var packet = socketReceive(receiver).value().copy()
+    var packet = socketReceive(buffer[], receiver).value().copy()
     var bytes = packetData(packet)
     check(len(bytes) == 3 and bytes[2] == 37, "datagram payload")
-    check(not socketReceive(receiver), "boundary")
+    check(not socketReceive(buffer[], receiver), "boundary")
+    check(Int(buffer[].data.unsafe_ptr()) == storage, "one persistent receive buffer")
+    check(bytes.capacity() == 3, "exact packet size")
     socketDisconnect(sender)
     socketClose(loop, sender)
     socketClose(loop, receiver)
