@@ -19,8 +19,9 @@ Forward lookup calls getaddrinfo, reverse lookup calls getnameinfo.
 Transfer the names or numeric address into one owned loop.work item.
 Supply address family, socket kind, flags and port without speculative
 lookups. Read the returned list in order, transfer its address values,
-then freeaddrinfo once, including on conversion failure. Preserve
-EAI codes and capture errno immediately for EAI_SYSTEM. The service's
+then freeaddrinfo once, including on conversion failure. Map EAI_NONAME
+and EAI_NODATA to ENOTFOUND for both operations. Capture errno immediately
+for EAI_SYSTEM. Preserve the other EAI codes. The service's
 Tsonic wrapper owns ordering and first-result selection. No unbounded
 cache of results. A late result releases all its storage.
 

@@ -363,6 +363,7 @@ allocations at exit. The full address checks run on Linux only.
 - `test/mojo/icu/duration.ts`
 - `test/mojo/icu/growth.ts`
 - `test/mojo/icu/parts.ts`
+- `test/mojo/lookup.ts`
 - `test/mojo/observer-error.ts`
 - `test/mojo/observer.ts`
 - `test/mojo/release.ts`

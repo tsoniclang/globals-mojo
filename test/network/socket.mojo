@@ -63,7 +63,7 @@ def addresses(mut loop: Loop) raises:
         _ = finish(loop, invalid^)
         raise Error("AI_NUMERICHOST ignored")
     except problem:
-        check(String(problem).startswith("EAI_NONAME"), "resolver code")
+        check(String(problem).startswith("ENOTFOUND:"), "resolver code")
     resolveHost(loop, "localhost", 80, 0, False, 0).close(loop)
 
 
