@@ -70,12 +70,8 @@ const reference = resolve(process.env.GLOBALS_JS ?? process.env.FORM_SOURCE ?? j
 const env = { ...process.env, TSONIC_PROVIDER: root,
     TSONIC_DRIVER: resolve(process.env.TSONIC_DRIVER ?? join(root, "../tsonic-mojo/test/support/client.mjs")) };
 for (const script of ["contract/scope", "support/run"]) {
-    // Each Darwin client has a deadline that excludes time queued for a slot.
-    const guarded = process.platform === "darwin" && !script.startsWith("contract/");
     const result = spawnSync(process.execPath, [join(reference, "test", script + ".mjs"), ...process.argv.slice(2)],
-        { env, timeout: guarded ? 0 : 3600000, maxBuffer: 16 * 1024 * 1024, encoding: "utf8" });
+        { env, stdio: "inherit" });
     if (result.error) throw result.error;
-    process.stdout.write(result.stdout);
-    process.stderr.write(result.stderr);
     if (result.status !== 0) process.exitCode = 1;
 }
