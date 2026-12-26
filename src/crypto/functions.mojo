@@ -50,3 +50,26 @@ def finish(lib: OwnedDLHandle, ctx: Int, to: Int) raises -> Int:
     clear_errors(lib)
     require_success(lib, finish(ctx, to, Pointer(to=written)), "Cipher finish")
     return Int(written)
+
+
+def sign_value(lib: OwnedDLHandle, ctx: Int, data: Span[UInt8, _]) raises -> List[UInt8]:
+    var compute = lib.get_function[Int32]("EVP_DigestSign")
+    var count = UInt(0)
+    clear_errors(lib)
+    var status = compute(ctx, Int(0), Pointer(to=count), data.unsafe_ptr(), len(data))
+    require_success(lib, status, "Signature length")
+    var signature = List[UInt8](length=Int(count), fill=0)
+    clear_errors(lib)
+    status = compute(ctx, signature.unsafe_ptr(), Pointer(to=count), data.unsafe_ptr(), len(data))
+    require_success(lib, status, "Signing failed")
+    signature.resize(Int(count), 0)
+    return signature^
+
+
+def verify_value(lib: OwnedDLHandle, ctx: Int, signature: Span[UInt8, _], data: Span[UInt8, _]) raises -> Bool:
+    var check = lib.get_function[Int32]("EVP_DigestVerify")
+    clear_errors(lib)
+    var result = check(ctx, signature.unsafe_ptr(), len(signature), data.unsafe_ptr(), len(data))
+    if result != 1:
+        _ = take_error(lib)
+    return result == 1

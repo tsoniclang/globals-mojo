@@ -1,3 +1,4 @@
+from .functions import sign_value, verify_value
 from std.memory import ArcPointer
 from .pkey import address, field_size, integer_bytes, from_bytes, require_pointer, encode_der, decode_der
 from .material import require_success
@@ -168,19 +169,10 @@ struct _Signer(Work):
 
     def _sign(self, lib: OwnedDLHandle) raises -> List[UInt8]:
         var close = lib.get_function[NoneType]("EVP_MD_CTX_free")
-        var compute = lib.get_function[Int32]("EVP_DigestSign")
         var ctx = _context(lib)
         try:
             self.input.settings[].start(lib, ctx, "EVP_DigestSignInit_ex")
-            var count = UInt(0)
-            clear_errors(lib)
-            var status = compute(ctx, Int(0), Pointer(to=count), self.data.unsafe_ptr(), len(self.data))
-            require_success(lib, status, "Signature length")
-            var signature = List[UInt8](length=Int(count), fill=0)
-            clear_errors(lib)
-            status = compute(ctx, signature.unsafe_ptr(), Pointer(to=count), self.data.unsafe_ptr(), len(self.data))
-            require_success(lib, status, "Signing failed")
-            signature.resize(Int(count), 0)
+            var signature = sign_value(lib, ctx, Span(self.data))
             ref details = self.input.settings[].key.key[].info
             if details.name == "ECDSA":
                 return _fixed(lib, signature, field_size(details))
@@ -209,15 +201,10 @@ struct _Verifier(Work):
 
     def _verify(self, lib: OwnedDLHandle, signature: List[UInt8]) raises -> Bool:
         var close = lib.get_function[NoneType]("EVP_MD_CTX_free")
-        var check = lib.get_function[Int32]("EVP_DigestVerify")
         var ctx = _context(lib)
         try:
             self.input.settings[].start(lib, ctx, "EVP_DigestVerifyInit_ex")
-            clear_errors(lib)
-            var result = check(ctx, signature.unsafe_ptr(), len(signature), self.data.unsafe_ptr(), len(self.data))
-            if result != 1:
-                _ = take_error(lib)
-            return result == 1
+            return verify_value(lib, ctx, Span(signature), Span(self.data))
         finally:
             close(ctx)
 
