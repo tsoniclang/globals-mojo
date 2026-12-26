@@ -15,6 +15,9 @@ export async function installed(folder, name, modules, native = name) {
         cpSync(join(root, file), join(provider, file), { recursive: true });
     }
     for (const module of modules) {
+        if (module === "http") {
+            appendFileSync(join(provider, "src/network/http.ts"), "\nexport { exchange };\n");
+        }
         const bindings = module === "http" ? "{ Request as HttpRequest, Response as HttpResponse, request, exchange, Body, Upgrade, Information }" : "*";
         appendFileSync(join(provider, "src/globals.ts"), `\nexport ${bindings} from "./network/${module}";\n`);
     }
