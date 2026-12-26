@@ -48,6 +48,7 @@ to this target and the source copier have their own rows.
 | tests | mojo | Installed clients | — | `test/mojo`, `test/mojo/icu` | — | `docs/design.md` | `test/mojo` |
 | tests | peers | Network peers and exchanges | form, network | `test/network` | — | `docs/design.md` | `test/network` |
 | tests | form | Copy from the pinned source | — | `scripts` | — | `docs/design.md` | `test/support` |
+| tests | cost | Paired measurements | — | `test/cost` | — | `docs/design.md` | `test/cost` |
 
 ### Structure check
 
@@ -209,6 +210,19 @@ program that uses both.
 
 ## 6. Tests
 
+### Paired measurements
+
+Run the [paired measurements](https://github.com/tsoniclang/node-js/blob/main/docs/design.md#paired-measurements)
+on one core. Require identical results before comparing times. Keep
+measurements separate from declaration coverage and ordinary tests.
+
+Use the globals-js client with the native provider. Compare UTF-8
+encoding and decoding to Mojo byte copies and validated string
+construction. Compare the same en-US numbers to one ICU formatter
+from libicui18n.so.78. Require the same strings and total sizes.
+
+### Contract checks
+
 `test/support/form.mjs` verifies the revision and the bytes of every shared file.
 The native programs exercise the platform directly. The portable probes
 compare larger tables with Node. The [shared runner](https://github.com/tsoniclang/globals-js/blob/main/docs/design.md#6-tests)
@@ -329,3 +343,7 @@ errors independently of the shared declaration count.
 ### Files of form
 
 - `scripts/take-form.mjs`
+
+### Files of cost
+
+- `test/cost/web.mojo`
