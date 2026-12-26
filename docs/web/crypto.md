@@ -5,6 +5,26 @@ defines the algorithms, signatures, failures and field order. Linux
 provides OpenSSL 3. The [shared loader](../network/design.md) opens
 libcrypto only when needed. No crypto operation requires libssl.
 
+## Shared provider operations
+
+The Node and web libraries use the same loader. They also share
+the following private operations in `src/crypto`.
+
+- `material.mojo` owns secret bytes and EVP key pointers. The handle
+  in `handles.mojo` keeps a key alive through each operation.
+- `pkey.mojo` creates keys through OpenSSL and imports or exports
+  their public and private representations. The caller selects the
+  accepted families, key sizes and curves.
+- `functions.mojo` computes one digest and advances or finishes a
+  cipher context. Each library owns its context and framing rules.
+- `derivation.mojo` implements PBKDF2, HKDF and key agreement with
+  the provider. Each call borrows input only until it returns and
+  raises the provider failure to the caller.
+
+Web key usages, length checks, bit masking and the rule for releasing
+authenticated plaintext stay with the web API. Neither caller loads
+the library or creates contexts when imported.
+
 ## Ownership
 
 The entry in `crypto.ts` implements the public classes in Tsonic.
