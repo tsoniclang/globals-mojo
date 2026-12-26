@@ -1,6 +1,6 @@
 # The timeline: times that advance, entries in order, and clearing by type and name.
 
-from src.performance import *
+from src.performance.clock import *
 from tsonic_runtime.loop import Loop
 
 

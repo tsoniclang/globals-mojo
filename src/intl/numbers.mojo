@@ -50,9 +50,7 @@ struct Numbers(Movable):
         var write = lib.data.get_function[NoneType]("unumf_formatDouble" + lib.uc.suffix)
         var result = result_owner(self.single.service, "unumf")
         var status = Int32(0)
-        # Intl treats NaN as unsigned even when a hardware operation sets its sign bit.
-        var number = bitcast[DType.float64](UInt64(0x7ff8000000000000)) if isnan(value) else value
-        write(self.single.address, number, result.address, Pointer(to=status))
+        write(self.single.address, value, result.address, Pointer(to=status))
         checked(status, "Formatting number")
         return result^
 
@@ -88,7 +86,7 @@ def _kind(id: Int, unit: Bool, value: Float64) raises -> String:
             return "nan"
         return "infinity"
     if id == 10:
-        if value < 0 or (value == 0 and bitcast[DType.uint64](value) >> 63 != 0):
+        if bitcast[DType.uint64](value) >> 63 != 0:
             return "minusSign"
         return "plusSign"
     if id == 8 and unit:

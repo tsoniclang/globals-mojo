@@ -1,3 +1,4 @@
+import { Duration, DurationFormat, DurationFormatOptions, NumberFormat } from "js:intl";
 import { Date, Math, parseFloat, parseInt, TextEncoder, URLSearchParams } from "js:globals";
 
 function checkInstant(ms: int64): void {
@@ -50,7 +51,37 @@ function text(): void {
     if (sorted.count !== 3 || sorted[0] !== "b" || sorted[1] !== "a" || sorted[2] !== "c") throw new Error("UTF-8 order");
 }
 
+function durations(): void {
+    const format = new DurationFormat("en-US");
+    let largest = new Duration();
+    largest.years = 9223372036854775807;
+    let digits = "";
+    for (const part of format.formatToParts(largest)) {
+        if (part.type === "integer") digits += part.value;
+    }
+    if (digits !== "9223372036854775807") throw new Error("largest duration component");
+
+    let options = new DurationFormatOptions();
+    options.style = "digital";
+    let earliest = new Duration();
+    const negative: int64 = -9223372036854775807;
+    earliest.seconds = negative - 1;
+    earliest.milliseconds = -1001;
+    const combined = new DurationFormat("en-US", options).format(earliest);
+    if (combined !== "-0:00:9223372036854775809.001") throw new Error("duration carry " + combined);
+    const value = Math.sqrt(-1.0);
+    const numbers = new NumberFormat("en-US");
+    let parts = "";
+    for (const part of numbers.formatToParts(value)) {
+        if (part.value === "-" && part.type !== "minusSign") throw new Error("NaN sign");
+        if (part.value === "NaN" && part.type !== "nan") throw new Error("NaN type");
+        parts += part.value;
+    }
+    if (parts !== numbers.format(value)) throw new Error("NaN formatting");
+}
+
 export function main(): void {
+    durations();
     numbers();
     text();
     calendar();

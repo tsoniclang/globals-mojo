@@ -12,19 +12,15 @@ export class Component {
     readonly always: boolean;
 
     constructor(name: string, value: int64 | null, style: string, display: string) {
-        const limit: int64 = 9_007_199_254_740_991;
-        if (value !== null && (value < -limit || value > limit)) {
-            throw new Error("ERR_INVALID_ARG_VALUE: " + name + "s must be a safe integer");
-        }
         this.name = name;
         this.value = value;
         this.style = style;
         this.always = display === "always";
     }
 
-    magnitude(): int64 {
+    magnitude(): uint64 {
         const n = this.value ?? 0;
-        return n < 0 ? -n : n;
+        return n < 0 ? uint64(-(n + 1)) + 1 : uint64(n);
     }
 
     numeric(): boolean {
@@ -50,22 +46,6 @@ function negative(values: Slice<Component>): boolean {
     return negative;
 }
 
-function limits(v: Slice<Component>): void {
-    if (v[0].magnitude() >= 4_294_967_296 || v[1].magnitude() >= 4_294_967_296
-        || v[2].magnitude() >= 4_294_967_296) {
-        throw new Error("ERR_INVALID_ARG_VALUE: Duration calendar unit out of range");
-    }
-    const limit: int64 = 9_007_199_254_740_991;
-    if (v[3].magnitude() > limit / 86400 || v[4].magnitude() > limit / 3600 || v[5].magnitude() > limit / 60) {
-        throw new Error("ERR_INVALID_ARG_VALUE: Duration time out of range");
-    }
-    const seconds = v[3].magnitude() * 86400 + v[4].magnitude() * 3600 + v[5].magnitude() * 60;
-    const ms = v[7].magnitude() + (v[8].magnitude() + v[9].magnitude() / 1000) / 1000;
-    if (seconds + v[6].magnitude() + ms / 1000 > limit) {
-        throw new Error("ERR_INVALID_ARG_VALUE: Duration time out of range");
-    }
-}
-
 function separator(locale: string): string {
     let options = new DateTimeFormatOptions();
     options.timeZone = "UTC";
@@ -88,7 +68,7 @@ class Value {
         let number = values[at].magnitude();
         let fraction = "";
         if (at >= 6 && at < 9 && values[at + 1].numeric()) {
-            let carry: int64 = 0;
+            let carry: uint64 = 0;
             let i: uint32 = 9;
             while (i > at) {
                 const digit = carry + values[i].magnitude();
@@ -158,7 +138,6 @@ export function formatDuration(
     values: Slice<Component>, id: string, locale: string, style: string, digits: int32 | null
 ): IntlPart[] {
     let minus = negative(values);
-    limits(values);
     let groups: Group[] = [];
     let started = false;
     for (let i: uint32 = 0; i < values.count; i += 1) {
