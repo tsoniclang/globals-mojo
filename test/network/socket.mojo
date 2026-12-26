@@ -239,6 +239,14 @@ def interruption(mut loop: Loop) raises:
     socketClose(loop, listener)
 
 
+def invalidTTL(sender: NativeSocket, ttl: UInt32, multicast: Bool) raises:
+    try:
+        socketTTL(sender, ttl, multicast)
+        raise Error("invalid TTL accepted")
+    except problem:
+        check(String(problem).startswith("EINVAL:"), "TTL out of range")
+
+
 def datagram(mut loop: Loop, address: NativeAddress) raises:
     var sender = socketOpen(addressFamily(address), True)
     var receiver = socketOpen(addressFamily(address), True)
@@ -248,15 +256,13 @@ def datagram(mut loop: Loop, address: NativeAddress) raises:
     socketSetBuffer(receiver, False, 65536)
     check(socketGetBuffer(sender, True) > 0, "send buffer")
     check(socketGetBuffer(receiver, False) > 0, "receive buffer")
-    socketTTL(sender, 2, False)
-    if addressFamily(address) == 4:
-        socketTTL(sender, 0, True)
-        socketTTL(sender, 255, True)
-        try:
-            socketTTL(sender, 256, True)
-            raise Error("invalid multicast TTL accepted")
-        except problem:
-            check(String(problem).startswith("EINVAL:"), "multicast TTL out of range")
+    socketTTL(sender, 1, False)
+    socketTTL(sender, 255, False)
+    socketTTL(sender, 0, True)
+    socketTTL(sender, 255, True)
+    invalidTTL(sender, 0, False)
+    invalidTTL(sender, 256, False)
+    invalidTTL(sender, 256, True)
     socketTTL(sender, 1, True)
     socketFlag(sender, False, True)
     socketFlag(sender, True, False)
