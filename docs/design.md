@@ -27,7 +27,7 @@ to this target and the source copier have their own rows.
 | values | intl | Locale selection, calendars, presentation and segmentation | text | `src`, `src/intl` | `src/intl.ts` | `docs/web/intl.md` | `contract/cases/intl` |
 | values | date | Calendar and time zone | intl, text | `src`, `src/date` | `src/date.ts` | `docs/web/date.md` | `contract/cases/date` |
 | values | url | Address and search parameter state | intl, text | `src`, `src/url` | `src/url.ts` | `docs/web/url.md` | `contract/cases/url` |
-| values | system | Linux error text and descriptor writes | text | `src/system` | — | `docs/design.md` | `test/native` |
+| values | system | OpenSSL loader, Linux errors and descriptor writes | text | `src/system` | — | `docs/design.md` | `test/native` |
 | values | package | Native package initializer | — | `src` | — | `docs/design.md` | `test/support` |
 | delivery | events | Event dispatch, subscriptions and private task signals | abort, performance, subscriptions | `src`, `src/events` | `src/events.ts` | `docs/web/events.md` | `contract/cases/events` |
 | delivery | abort | Cancellation and linked signals | subscriptions, timers | `src`, `src/abort` | `src/abort.ts` | `docs/web/abort.md` | `contract/cases/abort` |
@@ -37,7 +37,7 @@ to this target and the source copier have their own rows.
 | services | streams | Byte streams and transforms | abort, events, subscriptions | `src`, `src/streams` | `src/streams.ts` | `docs/web/streams.md` | `contract/cases/streams` |
 | services | fetch | HTTP requests, responses, body lifetime and form data | abort, crypto, events, network, streams, subscriptions, text, url | `src`, `src/fetch` | `src/fetch.ts` | `docs/web/fetch.md` | `contract/cases/fetch` |
 | services | websocket | Connection, framing and listener lifetime | crypto, network, streams, subscriptions, text, timers, url | `src`, `src/websocket` | `src/websocket.ts` | `docs/web/websocket.md` | `contract/cases/websocket` |
-| services | crypto | Key ownership, Web Crypto operations and random bytes | network, text | `src`, `src/crypto` | `src/crypto.ts` | `docs/web/crypto.md` | `contract/cases/crypto` |
+| services | crypto | Key ownership, Web Crypto operations and random bytes | system, text | `src`, `src/crypto` | `src/crypto.ts` | `docs/web/crypto.md` | `contract/cases/crypto` |
 | services | console | Output and groups | system | `src`, `src/console` | `src/console.ts` | `docs/web/console.md` | `contract/cases/console` |
 | services | network | Sockets, TLS and HTTP transport | events, streams, subscriptions, system, text | `src/network` | — | `docs/network/design.md` | `test/network` |
 | exports | globals | Re-exports of global operations | abort, base64, clone, console, crypto, date, events, fetch, math, number, performance, streams, text, timers, uri, url, websocket | `src` | `src/globals.ts` | `docs/design.md` | `contract/cases/globals` |
@@ -114,6 +114,37 @@ The private loop signal in `events/wake.mojo` serves stream and network
 waiters in both packages. The node-mojo form consumes the private modules it uses. Shared source
 fixes land here first. No process-global table bridges the packages.
 
+### OpenSSL loader
+
+`OpenSSL` starts with two empty slots. Its `crypto()` and `tls()` methods
+lend their respective handles under the [provider rules](network/tls.md).
+The first request for either library opens libcrypto. Call
+[`OPENSSL_init_crypto`](https://docs.openssl.org/3.0/man3/OPENSSL_init_crypto/)
+with `OPENSSL_INIT_NO_ATEXIT` before exposing the handle or opening libssl.
+A worker may be active when the program returns. No process exit handler
+may release OpenSSL globals while the worker uses them. Leave those
+globals to process exit. An embedding application that initializes OpenSSL
+first must arrange this lifetime itself. A crypto request alone leaves
+libssl unopened. Each owner keeps the borrowed handle alive for
+the whole operation, including final release. A worker opens its own
+handles. A TLS context or session can retain a resolved call using
+`symbol[F](library, name)` in `src/system/openssl.mojo`. F is the C ABI function
+type of the named symbol. The containing owner must retain the loader
+until the last call, including closure. A missing symbol fails before
+acquiring any resource whose cleanup would need it.
+The two providers use this same module and the same thread
+error discipline. Resolve operations first. Call `clear_errors(crypto)`
+before starting an operation. On failure call `take_error(crypto)` on
+the same thread to take its first error code and empty the queue. TLS
+classifies its return with SSL_get_error first. Never include a native
+decryption error in the public failure.
+
+`test/native/openssl.mojo` checks the lazy load order, version,
+reuse, symbol errors and the empty queue following an error.
+The installed shutdown client starts a derivation or key generation
+and returns with the task unawaited. Repeat each exit one hundred times
+and require status zero and no program output.
+
 ## 5. Native files
 
 Use the [target's native file rules](https://github.com/tsoniclang/tsonic-mojo/blob/main/docs/design/lld/06-libraries.md#8-native-files).
@@ -139,7 +170,7 @@ calling program code. Tsonic owns listener arguments and dispatch.
 | --- | --- |
 | `text/base64.mojo` | Base64 for Latin-1 text, JWK and Node buffers |
 | `crypto/` | OpenSSL 3 EVP operations, RAND_bytes and secret buffer disposal |
-| `network/openssl.mojo` | Lazy OpenSSL 3 initialization before crypto or TLS, thread-local errors |
+| `system/openssl.mojo` | Lazy OpenSSL 3 initialization before crypto or TLS, thread-local errors |
 | `text/cstring.mojo` | Copies of terminated C strings and bounded byte buffers |
 | `system/errno.mojo` | Thread-local errno, `strerrorname_np` and `strerror` |
 | `system/write.mojo` | `pwritev2`, `RWF_NOSIGNAL`, signal masks and `sigtimedwait` |
@@ -195,6 +226,7 @@ errors independently of the shared declaration count.
 
 - `src/system/__init__.mojo`
 - `src/system/errno.mojo`
+- `src/system/openssl.mojo`
 - `src/system/write.mojo`
 
 ### Files of package

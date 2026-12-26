@@ -2,7 +2,7 @@
 
 The [common crypto contract](https://github.com/tsoniclang/globals-js/blob/main/docs/web/crypto.md)
 defines the algorithms, signatures, failures and field order. Linux
-provides OpenSSL 3. The [shared loader](../network/design.md) opens
+provides OpenSSL 3. The [shared system loader](../design.md#openssl-loader) opens
 libcrypto only when needed. No crypto operation requires libssl.
 
 ## Shared provider operations
