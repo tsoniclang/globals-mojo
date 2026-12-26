@@ -18,7 +18,7 @@ declare function nativeDisconnect(observer: NativeObserver): void;
 declare function nativeEnd(observer: NativeObserver): void;
 declare function nativeNow(): float64;
 declare function nativeTimeOrigin(): float64;
-declare function nativeRecord(name: string, entryType: string, startTime: float64, duration: float64): void;
+declare function nativeRecord(name: string, entryType: string, startTime: float64, duration: float64, detail: owned<string | null>): void;
 declare function nativeCount(source: NativeEntries): uint32;
 declare function nativeName(source: NativeEntries, index: uint32): string;
 declare function nativeType(source: NativeEntries, index: uint32): string;
@@ -80,7 +80,7 @@ function markTime(name: string): float64 {
 }
 
 function record(name: string, entryType: string, startTime: float64, duration: float64): PerformanceEntry {
-    nativeRecord(name, entryType, startTime, duration);
+    nativeRecord(name, entryType, startTime, duration, null);
     return new PerformanceEntry(name, entryType, startTime, duration);
 }
 

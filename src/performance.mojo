@@ -42,12 +42,14 @@ struct _Entry(Copyable, Movable):
     var kind: String
     var start: Float64
     var duration: Float64
+    var detail: Optional[String]
 
-    def __init__(out self, name: String, kind: String, start: Float64, duration: Float64):
+    def __init__(out self, name: String, kind: String, start: Float64, duration: Float64, detail: Optional[String]):
         self.name = name
         self.kind = kind
         self.start = start
         self.duration = duration
+        self.detail = detail.copy()
 
 
 @fieldwise_init
@@ -116,9 +118,10 @@ def nativeTimeOrigin(mut timeline: Timeline) -> Float64:
 
 
 def nativeRecord(
-    mut loop: Loop, mut timeline: Timeline, name: String, entryType: String, startTime: Float64, duration: Float64
+    mut loop: Loop, mut timeline: Timeline, name: String, entryType: String,
+    startTime: Float64, duration: Float64, var detail: Optional[String]
 ):
-    var entry = _Entry(name, entryType, startTime, duration)
+    var entry = _Entry(name, entryType, startTime, duration, detail)
     for observer in timeline.active:
         ref state = observer.state[]
         if state.marks if entryType == "mark" else state.measures:
@@ -136,6 +139,10 @@ def nativeCount(source: NativeEntries) -> UInt32:
 
 def nativeName(source: NativeEntries, index: UInt32) raises -> String:
     return source.entries[][_checked(source, index)].name
+
+
+def nativeDetail(source: NativeEntries, index: UInt32) raises -> Optional[String]:
+    return source.entries[][_checked(source, index)].detail.copy()
 
 
 def nativeType(source: NativeEntries, index: UInt32) raises -> String:
@@ -177,7 +184,7 @@ def nativeObserve(
     types: Span[String, _], single: Bool, buffered: Bool
 ) raises:
     ref state = observer.state[]
-    if state.single and state.single.value() != single:
+    if Bool(state.single) and state.single.value() != single:
         raise Error("ERR_INVALID_ARG_VALUE: Cannot switch observation mode")
     if not state.single:
         timeline.active.append(observer)

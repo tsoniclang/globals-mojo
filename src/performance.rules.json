@@ -1,7 +1,7 @@
 {
     "nativeNow": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": []},
     "nativeTimeOrigin": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": []},
-    "nativeRecord": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}, {}, {}]},
+    "nativeRecord": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}, {}, {}, {}]},
     "nativeCount": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}]},
     "nativeName": {"fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}]},
     "nativeType": {"fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}]},
