@@ -2,7 +2,7 @@ from tsonic_runtime.shared import weakof, upgradeweak
 from tsonic_runtime.loop import Loop, now
 from src.network.socket import socketOpen, socketClosed, socketClose
 from src.fetch.pool import Pool, fetchPool
-from src.network.pool import NativePool, takeIdle, saveIdle, idleSocket, clearIdle, makeRoom
+from src.network.pool import contents, NativePool, takeIdle, saveIdle, idleSocket, clearIdle, makeRoom
 
 
 def check(found: Bool, message: String) raises:
@@ -21,7 +21,7 @@ def check_agents(mut loop: Loop) raises:
     saveIdle(loop, pool, "k", excess, None)
     saveIdle(loop, pool, "other", global_excess, None)
     check(socketClosed(excess) and socketClosed(global_excess), "Agent limits")
-    pool.state.block[].value.expire(loop, now() + 60_000_000_000)
+    contents(pool.state).expire(loop, now() + 60_000_000_000)
     check(not takeIdle(loop, NativePool(2, 2, 0, False, False), "k"), "Agent isolation")
     var taken = takeIdle(loop, pool, "k")
     check(taken and idleSocket(taken.value()) is first, "Agent FIFO")
@@ -78,7 +78,7 @@ def check_capacity(mut loop: Loop) raises:
     saveIdle(loop, kp, "k", newest, None)
     check(socketClosed(oldest), "socketClosed(oldest)")
     check(not socketClosed(newest), "not socketClosed(newest)")
-    kp.state.block[].value.expire(loop, now() + 5_000_000_000)
+    contents(kp.state).expire(loop, now() + 5_000_000_000)
     check(socketClosed(newest), "socketClosed(newest)")
 
     var big = Pool().idle
@@ -90,7 +90,7 @@ def check_capacity(mut loop: Loop) raises:
     saveIdle(loop, big, "k64", last, None)
     check(socketClosed(first), "socketClosed(first)")
     check(not socketClosed(last), "not socketClosed(last)")
-    big.state.block[].value.expire(loop, now() + 5_000_000_000)
+    contents(big.state).expire(loop, now() + 5_000_000_000)
     check(socketClosed(last), "socketClosed(last)")
 
 
@@ -113,9 +113,9 @@ def main() raises:
         dropped(loop)
         var t = socketOpen(4, False)
         saveIdle(loop, state, "t", t, None)
-        state.state.block[].value.expire(loop, now())
+        contents(state.state).expire(loop, now())
         check(not socketClosed(t), "not socketClosed(t)")
-        state.state.block[].value.expire(loop, now() + 5_000_000_000)
+        contents(state.state).expire(loop, now() + 5_000_000_000)
         check(socketClosed(t), "socketClosed(t)")
         check(not takeIdle(loop, state, "t"), "not takeIdle(loop, state, 't')")
         saveIdle(loop, state, "end", at_exit, None)
@@ -124,5 +124,5 @@ def main() raises:
             loop^.end()
         except problem:
             raise Error(problem.text)
-    check(not state.state.block[].value.entries, "idle store not cleared at loop shutdown")
+    check(not contents(state.state).entries, "idle store not cleared at loop shutdown")
     check(socketClosed(at_exit), "loop shutdown left an idle socket open")
