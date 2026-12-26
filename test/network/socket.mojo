@@ -179,14 +179,16 @@ def refusal(mut loop: Loop) raises:
     var addr = numericAddress("127.0.0.1", 0, 0).value().copy()
     var bound = socketOpen(4, False)
     socketBind(bound, addr)
+    var target = socketName(bound, False)
+    # Darwin leaves a connection to a bound, non-listening socket pending. Use a closed port.
+    socketClose(loop, bound)
     var client = socketOpen(4, False)
     try:
-        start(loop, client, socketName(bound, False))
+        start(loop, client, target)
         raise Error("unexpected connect")
     except problem:
         check(String(problem).startswith("ECONNREFUSED"), "connect SO_ERROR")
     socketClose(loop, client)
-    socketClose(loop, bound)
 
 
 def interruption(mut loop: Loop) raises:
