@@ -5,7 +5,7 @@ from src.system.linux import _masked
 from src.system.write import write_all, write_once
 
 comptime _linux = CompilationTarget.is_linux()
-comptime SignalSet = Array[UInt64, 16] if _linux else Array[UInt32, 1]
+comptime SignalSet = Array[UInt32, 32 if _linux else 1]
 comptime BLOCK = Int32(0 if _linux else 1)
 comptime RESTORE = Int32(2 if _linux else 3)
 
