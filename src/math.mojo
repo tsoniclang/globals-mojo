@@ -25,7 +25,8 @@ def nativeTrunc(x: Float64) -> Float64:
 
 
 def nativeRound(x: Float64) -> Float64:
-    return round(x)
+    var lower = floor(x)
+    return ceil(x) if x - lower >= 0.5 else lower
 
 
 def nativeSign(x: Float64) -> Float64:

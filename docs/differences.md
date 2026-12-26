@@ -3,13 +3,17 @@
 Portable programs should rely on the common types and operations. The
 following results depend on the target. The language specification
 still defines operators, conversions and the text of numbers in templates.
+The last digits of math functions can vary by target.
+The libraries share rounding rules. For example, `Math.round(2.5)` gives 3
+and `Math.round(-2.5)` gives −2 on both targets. A direct call to Mojo’s
+`round(2.5)` gives 2.
 
 | Operation | Linux x64 with Mojo | JavaScript |
 | --- | --- | --- |
 | A compressed Fetch body cut short | Reading an incomplete gzip, deflate or Brotli body fails. | Node 26.13.1 returns the bytes decoded so far. |
 | HTTP/1.0 transfer coding | The parser rejects a Transfer-Encoding field under RFC 9112 section 6.1. | Node 26.13.1 accepts a chunked HTTP/1.0 response. |
 | TLS trust | OpenSSL uses the system trust locations, including SSL_CERT_FILE and SSL_CERT_DIR. An explicit ca replaces those locations. | Node uses its configured trust roots. An explicit ca replaces them. |
-| Numeric operations | Native arithmetic and math. For example `round(2.5)` is 2 and `min(1, NaN)` is 1. | ECMAScript math, giving 3 and NaN respectively. |
+| Numeric operations | Native arithmetic and math. For example, `min(1, NaN)` gives 1. | ECMAScript math. The same call gives NaN. |
 | Reading a number | `atol` and `atof` read a complete value or fail. `parseInt("12px")` gives null. | Numeric prefixes are accepted. The same call gives 12. |
 | Time values | A Date uses whole days of signed 64-bit milliseconds with a day reserved at each end for offsets. | The host Date range is 100,000,000 days before and after the epoch. |
 | Text | `encodeInto` counts consumed UTF-8 bytes. Search parameters sort by UTF-8 with equal keys stable. | Consumed text and key order use UTF-16 units. |

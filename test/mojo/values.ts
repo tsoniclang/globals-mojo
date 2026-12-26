@@ -32,7 +32,7 @@ function calendar(): void {
 }
 
 function numbers(): void {
-    if (Math.round(2.5) !== 2.0) throw new Error("round");
+    if (Math.round(2.5) !== 3.0) throw new Error("round");
     if (Math.min(1.0, Math.sqrt(-1.0)) !== 1.0) throw new Error("min");
     if (parseInt("12px") !== null || parseFloat("1.5meters") !== null) throw new Error("suffix");
     if (parseInt("9223372036854775808") !== null || parseInt("-9223372036854775809") !== null) throw new Error("overflow");

@@ -37,9 +37,13 @@ def limits():
 
 
 def rounding():
-    var ties: Array[Float64, 6] = [-0.5, 0.5, 1.5, -1.5, 2.5, -2.5]
-    for value in ties:
-        check("round", nativeRound(value), round(value))
+    check("round", nativeRound(-0.5), -0.0)
+    check("round", nativeRound(0.5), 1.0)
+    check("round", nativeRound(1.5), 2.0)
+    check("round", nativeRound(-1.5), -1.0)
+    check("round", nativeRound(2.5), 3.0)
+    check("round", nativeRound(-2.5), -2.0)
+    check("round control", round(Float64(2.5)), 2.0)
     check("sign", nativeSign(-0.0), -0.0)
     check("sign", nativeSign(0.0), 0.0)
     check("sign", nativeSign(0.25), 1.0)
@@ -76,3 +80,9 @@ def main():
     check("cosh", nativeCosh(0.0), 1.0)
     check("tanh", nativeTanh(0.0), 0.0)
     check("round half", nativeRound(0.49999999999999994), 0.0)
+    check("round large", nativeRound(4503599627370497.0), 4503599627370497.0)
+    var nan = nativeSqrt(-1.0)
+    var inf = Float64.max * 2.0
+    check("round nan", nativeRound(nan), nan)
+    check("round inf", nativeRound(inf), inf)
+    check("round -inf", nativeRound(-inf), -inf)
