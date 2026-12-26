@@ -51,11 +51,12 @@ descriptor. Retry ECONNABORTED or EPROTO immediately, like EINTR. Propagate
 resource exhaustion to the listening service which owns notification
 and retry timing.
 
-A short read should keep only its received data. For fewer than half
+A short stream read should keep only its received data. For fewer than half
 the reserved bytes, move a new list of precisely that length to the
 caller. This small copy avoids holding a full read buffer for every
 kept message. Return the original allocation for larger reads.
-Apply this rule after recv and recvmsg, including empty datagrams.
+For `recvmsg`, copy exactly the received bytes at every size, including
+empty datagrams. Keep the receiving buffer for the next call.
 Try recv first. On 100 local connections a wait after a short read gives 64,567 replies/s against 62,117 with recv first, below the 5% threshold for extra state and poller calls.
 
 For nonblocking stream reads the loop owns one `StreamBuffer` through
@@ -174,4 +175,5 @@ The native test runner uses the runtime built alongside the selected
 initializer in its own temporary directory. The source runtime and the
 installed library stay unchanged. The address tests in
 `test/network/socket.mojo` include IPv6 scope, the abstract Unix namespace,
-ordered lookup results and the service name returned by a reverse lookup.
+the family and port of each lookup result and the service name returned
+by a reverse lookup.

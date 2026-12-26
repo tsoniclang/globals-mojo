@@ -133,7 +133,7 @@ the final CRLF with the payload. For a fixed length, pass each data
 buffer directly to the connection. A continued
 upload uses the same connection without holding a guard across a wait.
 
-`http.ts` owns the task of writing the request and the list of
+`http.ts` owns the task of writing the request and delivery of
 informational heads. Deliver provisional heads to the service as they
 arrive before asking for more bytes. The default entry ignores them.
 The producer and reader share one small record for the final-head

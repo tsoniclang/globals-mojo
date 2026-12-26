@@ -10,7 +10,7 @@ A digest needs only libcrypto. Plain sockets need neither. No native
 function marked infallible performs a library load. An established
 handle stores the resolved operations it needs for use and cleanup.
 
-`tls.ts` owns role, server name, verification policy, trusted authorities,
+`context.ts` owns role, server name, verification policy, trusted authorities,
 client credentials, protocol versions and ALPN bytes. The native context
 in `context.mojo` configures OpenSSL 3 and owns every reference it acquires.
 The default client verifies the chain, validity dates and peer identity.
@@ -135,10 +135,13 @@ shared signal. The driver uses no outstanding loan while waiting.
    Set SSL_MODE_ACCEPT_MOVING_WRITE_BUFFER if the backing address can
    move. Advance only by the confirmed count after success, including
    partial success. See [SSL_write](https://docs.openssl.org/3.5/man3/SSL_write/).
-4. Process incoming post-handshake messages even during output. Run
-   SSL_read_ex for available records, including new session tickets,
-   and preserve application bytes in read order under backpressure.
-   A ticket does not constitute a read of application data.
+4. Leave incoming post-handshake messages in the socket receive buffer
+   until a reader or a write that needs input takes them. Reading beside
+   each write could also take application bytes and require a queue.
+   A writer that never takes input cannot use a ticket for later resumption.
+   An orderly close drains the socket to the peer's end within the
+   [close limit](socket.md#attempt-and-close-limits). This keeps unread
+   tickets from causing a reset that could cut off earlier writes.
 5. On orderly local end, send close_notify and flush. Follow the
    [shared bounded half-close](socket.md#attempt-and-close-limits).
    A successful SSL_shutdown result of one proves that the peer's alert
@@ -197,9 +200,11 @@ and releasing owned references require no load or system call that can
 change the result. They are total. No borrowed buffer survives a call.
 
 Use an ephemeral local certificate to test success, wrong name, missing
-trust, explicit rejection settings, split records, ALPN, session tickets
-on a writer, short writes with retries, alert EOF, abrupt EOF and abort
-during handshake. Test each role against Node and against the local
+trust, explicit rejection settings, split records, ALPN, short writes
+with retries, alert EOF, abrupt EOF and abort during handshake. With
+TLS 1.3 tickets enabled, write 1 MiB without reading and close in order.
+A peer that waits 200 ms before reading must receive every byte and
+the close alert without a reset. Test each role against Node and the local
 OpenSSL s_server and s_client peers with TLS 1.2 and 1.3. Cover expiry,
 self-signing, explicit trust, client certificates, ALPN with and without
 a match, a suspended selector, and switching between contexts with

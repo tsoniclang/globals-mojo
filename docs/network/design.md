@@ -18,16 +18,16 @@ language boundary.
 | `socket.ts`, `socket.mojo`, `socket.rules.json` | Descriptor, ownership, native operations, readiness and socket options |
 | `turns.ts` | Order the operations waiting for one direction and observe cancellation |
 | `connection.ts` | Transport, ordered writes, close and abort |
-| `context.ts`, `context.mojo`, `context.rules.json` | OpenSSL contexts, protocol bounds, trust and credentials |
+| `context.ts`, `context.mojo`, `context.rules.json` | TLS options, OpenSSL contexts, protocol bounds, trust and credentials |
 | `selection.mojo` | ClientHello suspension, chosen context and ALPN callbacks |
-| `tls.ts`, `tls.mojo`, `tls.rules.json` | TLS settings, handshake, records and shutdown |
+| `tls.ts`, `tls.mojo`, `tls.rules.json` | TLS handshake, records and shutdown |
 | `http.ts` | Request and response ordering, informational heads and the upload task |
 | `body.ts` | Consumption, trailers, upgrade and eligibility for keep-alive |
 | `write.ts` | Outgoing HTTP/1 head and body framing |
-| `headers.ts` | Request and response lines, headers and trailers |
+| `headers.ts` | Request and response lines, headers, trailers and parsing of lengths and chunk sizes |
 | `token.ts` | ASCII token predicate for the two providers and node-js |
 | `pool.ts`, `pool.mojo`, `pool.rules.json` | Idle pairs, limits, expiry and handoff |
-| `framing.ts`, `framing.mojo`, `framing.rules.json` | Content length, chunks, end of body and byte runs |
+| `framing.ts`, `framing.mojo`, `framing.rules.json` | Fixed and chunked body states, end of body and byte runs |
 | `__init__.mojo` | Native package boundary |
 
 A new `Connection()` owns no operating system resources. The handle is
@@ -130,7 +130,7 @@ same loop for the shutdown check.
 repeated pairs. The request constructor takes `method: string`,
 `target: string`, `headers: owned<Header[]>` and
 `body: owned<AsyncSequence<uint8[]> | null>`. The private entry
-`request(connection: Connection, request: owned<Request>): Task<Response>`
+`request(connection: Connection, input: owned<Request>): Task<Response>`
 returns as soon as the final head arrives. A response supplies
 `status: uint32`, `reason: string`, `headers: Header[]` and a movable
 `body` with `read(): Task<uint8[] | null>`, `abort(): void` and
