@@ -1,7 +1,8 @@
 import {
     console, NativeContext, Connection, TlsOptions, Selection, Selector, tlsContext,
     contextCertificates, contextKey, contextAlpn, tlsAuthorized, tlsAlpn, socketOpen,
-    socketClose, socketBind, socketName, socketListen, acceptFrom, literal, addressText, addressPort, connectTo, socketDelay, NativeSocket, NativeAddress
+    socketClose, socketBind, socketName, socketListen, acceptFrom, literal, addressText, addressPort,
+    connectTo, within, socketDelay, NativeSocket, NativeAddress
 } from "js:globals";
 
 declare function argument(index: uint32): string;
@@ -176,25 +177,48 @@ async function choices(first: NativeAddress, second: NativeAddress): Task<Native
 }
 
 async function fallback(): Task<void> {
-    const stalled = listen(0);
+    const stalled = listen(1);
     const working = listen(1);
     const a = socketName(stalled, false);
     const b = socketName(working, false);
-    const occupying = socketOpen(4, false);
-    await connectTo(occupying, a);
+    // Darwin and Linux admit different counts for the same backlog.
+    // Keep the queue full until the client has tried both addresses.
+    let occupying: NativeSocket[] = [];
+    while (true) {
+        const socket = socketOpen(4, false);
+        if (!await within(connectTo(socket, a), 40)) {
+            socketClose(socket);
+            break;
+        }
+        occupying.add(socket);
+        if (occupying.count > 4) throw new Error("listener queue did not fill");
+    }
     const client = new Connection();
     await client.connect(choices(a, b), null, 40);
     if (addressPort(socketName(client.socket(), true)) !== addressPort(b)) throw new Error("wrong address");
     client.abort();
-    socketClose(occupying);
+    for (const socket of occupying) socketClose(socket);
     socketClose(stalled);
     socketClose(working);
+}
+
+async function occupiedLocal(destination: NativeAddress): Task<void> {
+    const client = new Connection();
+    try {
+        await client.connect(choices(destination, destination), null, 100, destination);
+    } catch (error) {
+        if (error.message.startsWith("EADDRINUSE:")) return;
+        throw move(error);
+    }
+    client.abort();
+    throw new Error("ignored local bind");
 }
 
 async function halfClose(): Task<void> {
     const listener = listen(1);
     const destination = socketName(listener, false);
-    const local = literal("127.0.0.2", 0);
+    await occupiedLocal(destination);
+    const local = literal("127.0.0.1", 0);
     if (local === null) throw new Error("no local address");
     const client = new Connection();
     const pending = acceptFrom(listener);
@@ -203,7 +227,7 @@ async function halfClose(): Task<void> {
     const accepted = await move(pending);
     await server.accept(accepted, null);
     socketClose(listener);
-    if (addressText(socketName(server.socket(), true)) !== "127.0.0.2") throw new Error("local address");
+    if (addressText(socketName(server.socket(), true)) !== "127.0.0.1") throw new Error("local address");
     const sent = client.write([1, 2, 3]);
     const ended = client.end();
     await move(sent);

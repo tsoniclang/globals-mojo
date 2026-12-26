@@ -184,7 +184,7 @@ async function cancelledSelection(run, app, certs, version) {
 }
 
 export async function checkPeers(folder, prefix) {
-    const app = await installed(folder, "peer", ["address", "socket", "context", "tls", "connection"]);
+    const app = await installed(folder, "peer", ["address", "socket", "context", "tls", "connection", "turns"]);
     const run = (tool, args, input) => launch(folder, prefix, tool, args, input);
     for (const mode of ["silent", "continuous", "large"]) await closeCase(run, app, mode);
     assert.equal(await run(app, ["writer"]).output(), "received\n");
