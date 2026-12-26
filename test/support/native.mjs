@@ -34,6 +34,7 @@ if (local) {
 }
 const driver = resolve(process.env.TSONIC_DRIVER ?? join(root, "../tsonic-mojo/test/support/client.mjs"));
 const mojoRoot = process.env.TSONIC_MOJO_ROOT ?? resolve(dirname(driver), "../..");
+const { memoryCheck } = await import(join(mojoRoot, "test/support/build.mjs"));
 const launcher = mac ? process.execPath : local ? "timeout" : "systemd-run";
 const prefix = mac ? [join(mojoRoot, "test/support/darwin.mjs"), "300", "6144"] : local ? ["300"] : limits;
 const recorded = path => taken(`contract/cases/${path}`).toString();
@@ -111,7 +112,7 @@ async function check(name, folder) {
             wrong.push(`${zone ?? ""} wanted:\n${expected}is:\n${result.output}${result.errors}`);
         }
     }
-    if (mac && name === "socket") {
+    if (name === "socket" && memoryCheck().leaks) {
         console.log(process.platform, name, "leaks with MallocScribble and MallocStackLogging");
         const result = await run(launcher, [...prefix, "--leaks", binary], {}, folder);
         if (!result.ok) wrong.push("leaks\n" + result.output + result.errors);
