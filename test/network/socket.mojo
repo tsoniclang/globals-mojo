@@ -247,6 +247,17 @@ def invalidTTL(sender: NativeSocket, ttl: UInt32, multicast: Bool) raises:
         check(String(problem).startswith("EINVAL:"), "TTL out of range")
 
 
+def mismatchedInterface(receiver: NativeSocket, ipv4: Bool) raises:
+    var group = numericAddress("239.255.0.1" if ipv4 else "ff02::1", 0, 0).value().copy()
+    var other = numericAddress("::1" if ipv4 else "127.0.0.1", 0, 0).value().copy()
+    for add in [True, False]:
+        try:
+            socketMembership(receiver, group, other, add)
+            raise Error("mismatched multicast interface accepted")
+        except problem:
+            check(String(problem).startswith("EINVAL:"), "multicast interface family")
+
+
 def datagram(mut loop: Loop, address: NativeAddress) raises:
     var sender = socketOpen(addressFamily(address), True)
     var receiver = socketOpen(addressFamily(address), True)
@@ -266,6 +277,7 @@ def datagram(mut loop: Loop, address: NativeAddress) raises:
     socketTTL(sender, 1, True)
     socketFlag(sender, False, True)
     socketFlag(sender, True, False)
+    mismatchedInterface(receiver, addressFamily(address) == 4)
     if addressFamily(address) == 4:
         var group = numericAddress("239.255.0.1", 0, 0).value().copy()
         socketMembership(receiver, group, address, True)
