@@ -15,8 +15,8 @@ the following private operations in `src/crypto`.
 - `pkey.mojo` creates keys through OpenSSL and imports or exports
   their public and private representations. The caller selects the
   accepted families, key sizes and curves.
-- `functions.mojo` computes one digest and advances or finishes a
-  cipher context. Each library owns its context and framing rules.
+- `functions.mojo` computes one digest, signs or verifies on an initialized
+  key context and advances or finishes a cipher context. Each library owns its context and framing rules.
 - `derivation.mojo` implements PBKDF2, HKDF and key agreement with
   the provider. Each call borrows input only until it returns and
   raises the provider failure to the caller.
