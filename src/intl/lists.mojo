@@ -43,22 +43,24 @@ def _list(service: International, locale: String, kind: String, style: String) r
 
 
 def _items(service: International, formatter: Int, items: Span[String, _], result: Int) raises:
-    ref calls = once["icu_lists"](_load)[]
-    var write = calls.ulistfmt_formatStringsToResult
     if len(items) > 2147483647:
         raise invalid("Too many list elements")
     var strings = List[List[UInt16]](capacity=len(items))
-    var data = List[Int](capacity=len(items))
-    var counts = List[Int32](capacity=len(items))
     for item in items:
         strings.append(utf16(service.uc, item))
+    _write(formatter, strings, result)
+
+
+def _write(formatter: Int, strings: List[List[UInt16]], result: Int) raises:
+    var write = once["icu_lists"](_load)[].ulistfmt_formatStringsToResult
+    var data = List[Int](capacity=len(strings))
+    var counts = List[Int32](capacity=len(strings))
     for text in strings:
         # The list retains each UTF-16 string while ICU reads the pointer array.
         data.append(Int(text.unsafe_ptr()))
         counts.append(Int32(len(text)))
     var status = Int32(0)
-    write(formatter, data.unsafe_ptr(), counts.unsafe_ptr(), Int32(len(items)), result, Pointer(to=status))
-    _ = strings^
+    write(formatter, data.unsafe_ptr(), counts.unsafe_ptr(), Int32(len(strings)), result, Pointer(to=status))
     checked(status, "Formatting list")
 
 

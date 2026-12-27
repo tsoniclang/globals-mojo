@@ -233,8 +233,12 @@ def nativeUnitName(unit: String) raises:
 def nativeDecimal(service: NativeIntl, locale: String, spec: String, value: String) raises -> NativeParts:
     ref calls = _calls()[]
     var formatter = _formatter(calls, service, locale, spec, False)
-    var write = calls.unumf_formatDecimal
-    var result = result_owner["unumf"](service)
+    return _decimal_parts(formatter, value)
+
+
+def _decimal_parts(formatter: Formatter, value: String) raises -> NativeParts:
+    var write = _calls()[].unumf_formatDecimal
+    var result = result_owner["unumf"](formatter.service)
     var status = Int32(0)
     # unumf_formatDecimal needs the address of value for the call.
     write(formatter.address, value.as_bytes().unsafe_ptr(), bytes_for(value), result.address, Pointer(to=status))

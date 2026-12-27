@@ -100,22 +100,20 @@ def _decimal(service: International, value: String) raises -> Bool:
     return result
 
 
+def _unicode_type(label: String, name: String) raises -> Optional[String]:
+    var convert = once["icu_values"](_load)[].uloc_toUnicodeLocaleType
+    # ICU may return the input itself. Copy it within the caller's borrow.
+    var address = convert(label.as_bytes().unsafe_ptr(), name.as_bytes().unsafe_ptr())
+    if not address:
+        return None
+    return copied(address)
+
+
 def _item(service: International, key: String, value: String) raises -> Optional[String]:
-    ref calls = once["icu_values"](_load)[]
     if key == "calendar" or key == "collation":
         if key == "collation" and (value == "search" or value == "standard"):
             return None
-        var convert = calls.uloc_toUnicodeLocaleType
-        var label = terminated(key)
-        var name = terminated(value)
-        # The native calls borrow addresses from live storage (label, name).
-        var address = convert(label.as_bytes().unsafe_ptr(), name.as_bytes().unsafe_ptr())
-        if address == 0:
-            return None
-        # ICU may return the input if it is already a Unicode type.
-        var output = copied(address)
-        _ = name^
-        return output^
+        return _unicode_type(terminated(key), terminated(value))
     if key == "numberingSystem" and not _decimal(service, value):
         return None
     return value.copy()

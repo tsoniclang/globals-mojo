@@ -429,3 +429,10 @@ resolution and keep it loaded. On glibc add `RTLD_DEEPBIND` so internal
 calls use the library's own definitions even when LLVM exports a different
 Zlib or Zstd implementation. macOS uses two-level namespaces, and Linux
 sanitizer tests omit deep binding to preserve allocator interception.
+
+## Native resource lifetime
+
+A shared library keeps its functions available. It does not retain objects
+created by those functions. Borrow the resource owner in the helper that
+calls native code. Read its address there. Keep child pointers within the
+parent borrow and pass buffers as spans until the call.

@@ -154,13 +154,15 @@ def nativeFormat(handle: NativeDate, value: Int64) raises -> NativeParts:
 def nativeRange(handle: NativeDate, start: Int64, end: Int64) raises -> NativeParts:
     ref calls = once["icu_dates"](_load)[]
     ref pair = handle.data[].pair
-    ref lib = pair.service.get()
     var format = calls.udtitvfmt_formatToResult
     var result = result_owner["udtitvfmt"](pair.service)
     var status = Int32(0)
     format(pair.address, _time(start), _time(end), result.address, Pointer(to=status))
     checked(status, "Formatting date range")
+    return _interval_parts(result)
+
+
+def _interval_parts(result: Formatter) raises -> NativeParts:
+    ref lib = result.service.get()
     var value = result_value["udtitvfmt"](result)
-    var output = _parts(lib, formatted(lib, value), fields(lib, value), True)
-    _ = result^
-    return output^
+    return _parts(lib, formatted(lib, value), fields(lib, value), True)

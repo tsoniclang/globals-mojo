@@ -1,7 +1,7 @@
 from std.ffi import OwnedDLHandle
 from ..system.openssl import OpenSSL
 from .material import PKey
-from .pkey import accept, validate_import, address, from_der, to_pkcs8, to_spki
+from .pkey import accept, validate_import, from_der, to_pkcs8, to_spki
 from .pkey import generate as generate_pair
 from std.memory import ArcPointer
 from tsonic_runtime.loop import Loop
@@ -129,7 +129,7 @@ struct _GeneratePair(Work):
         var public = PKey()
         ref lib = private.owner.crypto()
         private.address = generate_pair(lib, self.private.info[], self.modulus, self.exponent)
-        var spki = to_spki(lib, private.address)
+        var spki = to_spki(lib, private)
         public.address = from_der(lib, spki, False)
         return NativePair(accept(public^, self.public.info[].copy()), accept(private^, self.private.info[].copy()))
 
@@ -170,8 +170,8 @@ struct _Export(Work):
         if not self.key.key[].info.extractable:
             raise Error("ERR_INVALID_ACCESS: Key is not extractable")
         if self.key.key[].info.kind == "private":
-            return to_pkcs8(lib, address(self.key))
-        return to_spki(lib, address(self.key))
+            return to_pkcs8(lib, self.key.key[].asymmetric.value())
+        return to_spki(lib, self.key.key[].asymmetric.value())
 
 
 def exportDer(mut loop: Loop, key: NativeCryptoKey) -> Pending[List[UInt8]]:

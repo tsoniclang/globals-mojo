@@ -129,7 +129,7 @@ def integer_bytes(lib: OwnedDLHandle, number: Int, width: Int = 0) raises -> Lis
     return result^
 
 
-def component(lib: OwnedDLHandle, key: Int, name: String, width: Int = 0) raises -> List[UInt8]:
+def component(lib: OwnedDLHandle, key: PKey, name: String, width: Int = 0) raises -> List[UInt8]:
     ref api = once["crypto_pkey"](_load_api)[]
     var get = api.EVP_PKEY_get_bn_param
     var release = api.BN_clear_free
@@ -137,14 +137,14 @@ def component(lib: OwnedDLHandle, key: Int, name: String, width: Int = 0) raises
     var label = name + "\0"
     clear_errors(lib)
     # OpenSSL needs the address of label for the call.
-    require_success(lib, get(key, label.as_bytes().unsafe_ptr(), Pointer(to=number)), "Missing key field")
+    require_success(lib, get(key.address, label.as_bytes().unsafe_ptr(), Pointer(to=number)), "Missing key field")
     try:
         return integer_bytes(lib, number, width)
     finally:
         release(number)
 
 
-def _check_group(lib: OwnedDLHandle, key: Int, details: Details) raises:
+def _check_group(lib: OwnedDLHandle, key: PKey, details: Details) raises:
     ref api = once["crypto_pkey"](_load_api)[]
     var read = api.EVP_PKEY_get_group_name
     var text = String()
@@ -152,7 +152,7 @@ def _check_group(lib: OwnedDLHandle, key: Int, details: Details) raises:
     var count = UInt(0)
     clear_errors(lib)
     # OpenSSL writes through the address of a sized output buffer.
-    require_success(lib, read(key, text.unsafe_ptr_mut(), Int(80), Pointer(to=count)), "Missing curve")
+    require_success(lib, read(key.address, text.unsafe_ptr_mut(), Int(80), Pointer(to=count)), "Missing curve")
     text.resize(Int(count))
     if text != group(details):
         raise invalid("Wrong curve")
@@ -191,9 +191,9 @@ def accept(var key: PKey, var details: Details) raises -> NativeCryptoKey:
         var measure = api.EVP_PKEY_get_bits
         clear_errors(lib)
         details.modulus = measure(key.address)
-        details.exponent = component(lib, key.address, "e")
+        details.exponent = component(lib, key, "e")
     elif family(details) == "EC":
-        _check_group(lib, key.address, details)
+        _check_group(lib, key, details)
     return NativeCryptoKey(ArcPointer(Key(details^, key^)))
 
 
@@ -225,16 +225,16 @@ def decode_der[name: StaticString](lib: OwnedDLHandle, data: List[UInt8]) raises
     return require_pointer(lib, value, "Invalid key data")
 
 
-def to_spki(lib: OwnedDLHandle, key: Int) raises -> List[UInt8]:
-    return encode_der["i2d_PUBKEY"](lib, key)
+def to_spki(lib: OwnedDLHandle, key: PKey) raises -> List[UInt8]:
+    return encode_der["i2d_PUBKEY"](lib, key.address)
 
 
-def to_pkcs8(lib: OwnedDLHandle, key: Int) raises -> List[UInt8]:
+def to_pkcs8(lib: OwnedDLHandle, key: PKey) raises -> List[UInt8]:
     ref api = once["crypto_pkey"](_load_api)[]
     var convert = api.EVP_PKEY2PKCS8
     var release = api.PKCS8_PRIV_KEY_INFO_free
     clear_errors(lib)
-    var record = require_pointer(lib, convert(key), "Private key encoding")
+    var record = require_pointer(lib, convert(key.address), "Private key encoding")
     try:
         return encode_der["i2d_PKCS8_PRIV_KEY_INFO"](lib, record)
     finally:

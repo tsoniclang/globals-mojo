@@ -6,7 +6,7 @@ from ..text.base64 import decodeText, encodeBytes
 from .handles import NativeCryptoKey
 from .keys import NativeSpec
 from .material import Details, PKey, Secret, invalid, require_success
-from .pkey import accept, validate_import, address, component, context, family, field_size, group, require_pointer
+from .pkey import accept, validate_import, component, context, family, field_size, group, require_pointer
 from ..system.loader import service as once
 from ..system.openssl import Function, crypto_handle
 
@@ -137,47 +137,57 @@ def _rsa(lib: OwnedDLHandle, builder: Int, spec: Details, fields: List[String], 
             free(number)
 
 
+@fieldwise_init
+struct _Parameters(Movable):
+    var names: List[String]
+    var curve: String
+
+    def push(
+        self, lib: OwnedDLHandle, builder: Int, spec: Details, public: List[UInt8], fields: List[String]
+    ) raises -> Int:
+        ref api = once["crypto_fields"](_load_api)[]
+        var set_group = api.OSSL_PARAM_BLD_push_utf8_string
+        var set_point = api.OSSL_PARAM_BLD_push_octet_string
+        var set_secret = api.OSSL_PARAM_BLD_push_BN
+        var free = api.BN_clear_free
+        ref names = self.names
+        ref curve = self.curve
+        clear_errors(lib)
+        # The native calls borrow addresses from live storage (curve, public).
+        var status = set_group(builder, names[0].as_bytes().unsafe_ptr(), curve.as_bytes().unsafe_ptr(), Int(0))
+        require_success(lib, status, "EC group")
+        clear_errors(lib)
+        status = set_point(builder, names[1].as_bytes().unsafe_ptr(), public.unsafe_ptr(), len(public))
+        require_success(lib, status, "Invalid EC point")
+        var n = 0
+        try:
+            if spec.kind == "private":
+                var value = _decode(fields[2], field_size(spec))
+                n = _integer(lib, value.data)
+                clear_errors(lib)
+                require_success(lib, set_secret(builder, names[2].as_bytes().unsafe_ptr(), n), "EC private component")
+            return _construct(lib, builder, spec)
+        finally:
+            if n:
+                free(n)
+
+
 def _ec(
     lib: OwnedDLHandle, builder: Int, spec: Details, public: List[UInt8], fields: List[String]
 ) raises -> Int:
-    ref api = once["crypto_fields"](_load_api)[]
-    var set_group = api.OSSL_PARAM_BLD_push_utf8_string
-    var set_point = api.OSSL_PARAM_BLD_push_octet_string
-    var set_secret = api.OSSL_PARAM_BLD_push_BN
-    var free = api.BN_clear_free
-    var names: List[String] = ["group\0", "pub\0", "priv\0"]
-    var curve = group(spec) + "\0"
-    clear_errors(lib)
-    # The native calls borrow addresses from live storage (curve, public).
-    var status = set_group(builder, names[0].as_bytes().unsafe_ptr(), curve.as_bytes().unsafe_ptr(), Int(0))
-    require_success(lib, status, "EC group")
-    clear_errors(lib)
-    status = set_point(builder, names[1].as_bytes().unsafe_ptr(), public.unsafe_ptr(), len(public))
-    require_success(lib, status, "Invalid EC point")
-    var n = 0
-    try:
-        if spec.kind == "private":
-            var value = _decode(fields[2], field_size(spec))
-            n = _integer(lib, value.data)
-            clear_errors(lib)
-            require_success(lib, set_secret(builder, names[2].as_bytes().unsafe_ptr(), n), "EC private component")
-        return _construct(lib, builder, spec)
-    finally:
-        # OSSL_PARAM_BLD borrows both parameter names and values until conversion.
-        _ = names^
-        _ = curve^
-        if n:
-            free(n)
+    # The builder retains the names and curve until parameter conversion.
+    var labels = _Parameters(["group\0", "pub\0", "priv\0"], group(spec) + "\0")
+    return labels.push(lib, builder, spec, public, fields)
 
 
-def _raw(lib: OwnedDLHandle, key: Int, private: Bool) raises -> List[UInt8]:
+def _raw(lib: OwnedDLHandle, key: PKey, private: Bool) raises -> List[UInt8]:
     ref api = once["crypto_fields"](_load_api)[]
     var get = api.EVP_PKEY_get_raw_private_key if private else api.EVP_PKEY_get_raw_public_key
     var count = UInt(32)
     var data = List[UInt8](length=32, fill=0)
     clear_errors(lib)
     # OpenSSL needs the address of data for the call.
-    require_success(lib, get(key, data.unsafe_ptr(), Pointer(to=count)), "Raw key export")
+    require_success(lib, get(key.address, data.unsafe_ptr(), Pointer(to=count)), "Raw key export")
     return data^
 
 
@@ -245,7 +255,7 @@ struct _Read(Work):
             if info.kind == "private":
                 var secret = _decode(self.fields[1], 32)
                 key.address = _compact(lib, info, secret.data)
-                if _raw(lib, key.address, False) != x.data:
+                if _raw(lib, key, False) != x.data:
                     raise invalid("Inconsistent public and private components")
             else:
                 key.address = _compact(lib, info, x.data)
@@ -275,12 +285,12 @@ struct _ExportPublic(Work):
         if not spec.extractable or spec.kind != "public" or family(spec) == "RSA":
             raise invalid("Invalid raw key export")
         if family(spec) != "EC":
-            return _raw(lib, address(self.key), False)
+            return _raw(lib, self.key.key[].asymmetric.value(), False)
         var width = field_size(spec)
         var point = List[UInt8](capacity=1 + 2 * width)
         point.append(4)
-        point.extend(component(lib, address(self.key), "qx", width))
-        point.extend(component(lib, address(self.key), "qy", width))
+        point.extend(component(lib, self.key.key[].asymmetric.value(), "qx", width))
+        point.extend(component(lib, self.key.key[].asymmetric.value(), "qy", width))
         return point^
 
 
@@ -300,7 +310,7 @@ struct _ExportFields(Work):
         if spec.kind == "secret":
             return [encodeBytes(Span(self.key.key[].secret.value().data), True)]
         var private = spec.kind == "private"
-        var key = address(self.key)
+        ref key = self.key.key[].asymmetric.value()
         var fields = List[String]()
         if family(spec) == "RSA":
             var names = _rsa_names()
