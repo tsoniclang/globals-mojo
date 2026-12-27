@@ -1,0 +1,29 @@
+{
+  "source": "globals-js",
+  "commit": "eeff4d26a74d7950f348f0f8feed48b1bd0dbfdf",
+  "files": [
+    "docs/differences.md",
+    "src/clone.ts",
+    "src/console.ts",
+    "src/crypto/handles.rules.json",
+    "src/crypto/handles.ts",
+    "src/crypto/model.ts",
+    "src/crypto/operations.ts",
+    "src/crypto/validation.ts",
+    "src/date/calendar.ts",
+    "src/date/iso.ts",
+    "src/date/local.ts",
+    "src/events.ts",
+    "src/fetch/model.ts",
+    "src/fetch/validation.ts",
+    "src/intl/options.ts",
+    "src/math.ts",
+    "src/streams/model.ts",
+    "src/subscriptions/handle.ts",
+    "src/timers.rules.json",
+    "src/timers.ts",
+    "src/timers/handles.rules.json",
+    "src/timers/handles.ts",
+    "src/uri/component.ts"
+  ]
+}
