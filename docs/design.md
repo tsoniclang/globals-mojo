@@ -41,13 +41,12 @@ to this target and the source copier have their own rows.
 | services | console | Output and groups | system | `src`, `src/console` | `src/console.ts` | `docs/web/console.md` | `contract/cases/console` |
 | services | network | Sockets, TLS and HTTP transport | events, streams, subscriptions, system, text | `src/network` | — | `docs/network/design.md` | `test/network` |
 | exports | globals | Re-exports of global operations | abort, base64, clone, console, crypto, date, events, fetch, math, number, performance, streams, text, timers, uri, url, websocket | `src` | `src/globals.ts` | `docs/design.md` | `contract/cases/globals` |
-| tests | contract | Reference controls for Crypto and Intl | — | `test/contract` | — | `docs/design.md` | `test/contract` |
-| tests | language | Portable checks and generated input | form | `test/language` | — | `docs/design.md` | `test/language` |
-| tests | support | Test runners | contract, form, language, peers | `test/support` | — | `docs/design.md` | `test/support` |
+| tests | architecture | Verify the pinned reference and shared source bytes | form | `test/architecture` | — | `docs/design.md` | `test/architecture` |
+| tests | platform | Installed clients, generated input and reference controls | form | `test/platform`, `test/platform/icu` | — | `docs/design.md` | `test/platform` |
+| tests | support | Test runners | form, peers, platform | `test/support` | — | `docs/design.md` | `test/support` |
 | tests | native | Native controls | console, date, fetch, intl, math, network, number, performance, streams, system, text, url, websocket | `test/native` | — | `docs/design.md` | `test/native` |
-| tests | mojo | Installed clients | — | `test/mojo`, `test/mojo/icu` | — | `docs/design.md` | `test/mojo` |
 | tests | peers | Network peers and exchanges | form, network | `test/network` | — | `docs/design.md` | `test/network` |
-| tests | form | Copy from the pinned source | — | `scripts` | — | `docs/design.md` | `test/support` |
+| tests | form | Copy from the pinned source | — | `scripts` | — | `docs/design.md` | `test/architecture` |
 | tests | cost | Paired measurements | — | `test/cost` | — | `docs/design.md` | `test/cost` |
 
 ### Structure check
@@ -259,7 +258,7 @@ from ICU 78. Require the same strings and total sizes.
 
 ### Contract checks
 
-`test/support/form.mjs` verifies the revision and the bytes of every shared file.
+`test/architecture/form.mjs` verifies the revision and the bytes of every shared file.
 The native programs exercise the platform directly. On Linux the runner
 uses a bounded systemd scope or a checked inherited scope. On macOS use
 the Mojo driver’s `test/support/darwin.mjs` supervisor for each native
@@ -280,7 +279,7 @@ the same for both targets. A missing or changed signature, a failed
 build or run, or a declaration without a passing client fails the
 check.
 
-The installed programs in `test/mojo` cover native results that a
+The installed programs in `test/platform` cover native results that a
 portable client cannot assume. `test/support/installed.mjs` builds and runs
 them with the same driver as the shared suite. Where present a
 client's companion native file and call rules supply an independent
@@ -307,20 +306,41 @@ errors independently of the shared declaration count.
 
 - `src/globals.ts`
 
-### Files of contract
+### Files of architecture
 
-- `test/contract/interchange.mjs`
-- `test/contract/intl.mjs`
+- `test/architecture/form.mjs`
 
-### Files of language
+### Files of platform
 
-- `test/language/groups.mjs`
-- `test/language/numbers.mjs`
-- `test/language/urls.mjs`
+- `test/platform/__init__.mojo`
+- `test/platform/abort.ts`
+- `test/platform/data.ts`
+- `test/platform/decoder.ts`
+- `test/platform/fetch.ts`
+- `test/platform/groups.mjs`
+- `test/platform/icu/duration.ts`
+- `test/platform/icu/growth.ts`
+- `test/platform/icu/parts.ts`
+- `test/platform/interchange.mjs`
+- `test/platform/intl.mjs`
+- `test/platform/lookup.ts`
+- `test/platform/numbers.mjs`
+- `test/platform/observer-error.ts`
+- `test/platform/observer.ts`
+- `test/platform/release.out`
+- `test/platform/release.ts`
+- `test/platform/shutdown.out`
+- `test/platform/shutdown.ts`
+- `test/platform/streams.ts`
+- `test/platform/timers.mojo`
+- `test/platform/timers.rules.json`
+- `test/platform/timers.ts`
+- `test/platform/urls.mjs`
+- `test/platform/values.ts`
+- `test/platform/wrapping.ts`
 
 ### Files of support
 
-- `test/support/form.mjs`
 - `test/support/installed.mjs`
 - `test/support/language.mjs`
 - `test/support/native.mjs`
@@ -355,30 +375,6 @@ allocations at exit. The full address checks run on Linux only.
 - `test/native/performance.mojo`
 - `test/native/pipe.mojo`
 - `test/native/pool.mojo`
-
-### Files of mojo
-
-- `test/mojo/__init__.mojo`
-- `test/mojo/abort.ts`
-- `test/mojo/data.ts`
-- `test/mojo/decoder.ts`
-- `test/mojo/fetch.ts`
-- `test/mojo/icu/duration.ts`
-- `test/mojo/icu/growth.ts`
-- `test/mojo/icu/parts.ts`
-- `test/mojo/lookup.ts`
-- `test/mojo/observer-error.ts`
-- `test/mojo/observer.ts`
-- `test/mojo/release.ts`
-- `test/mojo/release.out`
-- `test/mojo/shutdown.out`
-- `test/mojo/shutdown.ts`
-- `test/mojo/streams.ts`
-- `test/mojo/timers.mojo`
-- `test/mojo/timers.rules.json`
-- `test/mojo/timers.ts`
-- `test/mojo/values.ts`
-- `test/mojo/wrapping.ts`
 
 ### Files of peers
 
