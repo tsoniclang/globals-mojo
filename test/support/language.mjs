@@ -5,7 +5,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { copyFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { root, taken } from "../../scripts/take-form.mjs";
-import { groups } from "../language/groups.mjs";
+import { groups } from "../platform/groups.mjs";
 
 const compiler = resolve(process.env.TSONIC_JS ?? join(root, "..", "tsonic-js/dist/start.mjs"));
 
@@ -69,7 +69,7 @@ process.exitCode = failures === 0 ? 0 : 1;
 const reference = resolve(process.env.GLOBALS_JS ?? process.env.FORM_SOURCE ?? join(root, "../globals-js"));
 const env = { ...process.env, TSONIC_PROVIDER: root,
     TSONIC_DRIVER: resolve(process.env.TSONIC_DRIVER ?? join(root, "../tsonic-mojo/test/support/client.mjs")) };
-for (const script of ["contract/scope", "support/run"]) {
+for (const script of ["architecture/api/scope", "support/run"]) {
     const result = spawnSync(process.execPath, [join(reference, "test", script + ".mjs"), ...process.argv.slice(2)],
         { env, stdio: "inherit" });
     if (result.error) throw result.error;

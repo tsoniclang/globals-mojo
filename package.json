@@ -18,6 +18,6 @@
   },
   "scripts": {
     "take-form": "node scripts/take-form.mjs",
-    "test": "node test/support/form.mjs && node test/support/native.mjs && node test/support/installed.mjs && node test/support/language.mjs"
+    "test": "node test/architecture/form.mjs && node test/support/native.mjs && node test/support/installed.mjs && node test/support/language.mjs"
   }
 }

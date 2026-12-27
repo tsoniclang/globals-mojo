@@ -15,5 +15,5 @@ for (const path of different) console.log(`FAIL ${path} differs from ${form.comm
 console.log(`${form.files.length - different.length} of ${form.files.length} copied files are equal`);
 process.exitCode = different.length === 0 ? 0 : 1;
 if (!different.length) {
-    execFileSync(process.execPath, [join(reference, "test/contract/structure.mjs"), root], { stdio: "inherit" });
+    execFileSync(process.execPath, [join(reference, "test/architecture/structure.mjs"), root], { stdio: "inherit" });
 }
