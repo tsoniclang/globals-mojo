@@ -246,6 +246,12 @@ program that uses both.
 
 ### Source and dependency checks
 
+Use the shared source check in `libs/test/architecture/native.mjs`.
+Run `npm run check:native` with the libraries repository next to this
+one or set `TSONIC_LIBS` to that checkout. Freeze unapproved content by
+digest and line count. Never admit a new entry in the replacement list.
+The publication check rejects remaining files shipped by this package.
+
 Run the native source check from the architecture test. Inventory tracked
 and unignored new files across the repository, including tests. Compare
 each C#, Rust and Mojo source against one of two disjoint lists under
@@ -327,6 +333,8 @@ errors independently of the shared declaration count.
 
 ### Files of architecture
 
+- `test/architecture/native/approved.tsv`
+- `test/architecture/native/remaining.tsv`
 - `test/architecture/form.mjs`
 
 ### Files of platform
