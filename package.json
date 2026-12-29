@@ -17,7 +17,9 @@
     "access": "public"
   },
   "scripts": {
+    "check:native": "node test/architecture/native-files.test.mjs",
+    "prepublishOnly": "node test/architecture/native-files.test.mjs --publish",
     "take-form": "node scripts/take-form.mjs",
-    "test": "node test/support/form.mjs && node test/support/native.mjs && node test/support/installed.mjs && node test/support/language.mjs"
+    "test": "node test/architecture/native-files.test.mjs && node test/architecture/form.mjs && node test/support/native.mjs && node test/support/installed.mjs && node test/support/language.mjs"
   }
 }

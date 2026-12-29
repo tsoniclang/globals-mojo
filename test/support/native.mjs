@@ -11,8 +11,8 @@ import { checkFetch } from "../network/fetch.mjs";
 import { checkWebSocket } from "../network/websocket.mjs";
 import { installed } from "../network/check.mjs";
 import { preparePeers, checkPeers } from "../network/peers.mjs";
-import { checkIntl } from "../contract/intl.mjs";
-import { numbers } from "../language/numbers.mjs";
+import { checkIntl } from "../platform/intl.mjs";
+import { numbers } from "../platform/numbers.mjs";
 import { root, taken } from "../../scripts/take-form.mjs";
 
 const mojo = process.env.TSONIC_MOJO ?? process.env.MOJO ?? "mojo";

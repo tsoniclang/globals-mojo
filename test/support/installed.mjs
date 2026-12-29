@@ -2,8 +2,8 @@
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { cryptoClient } from "../contract/interchange.mjs";
-import { core } from "../language/groups.mjs";
+import { cryptoClient } from "../platform/interchange.mjs";
+import { core } from "../platform/groups.mjs";
 import { root } from "../../scripts/take-form.mjs";
 
 async function multipart(output) {
@@ -23,10 +23,10 @@ async function multipart(output) {
 
 const driver = resolve(process.env.TSONIC_DRIVER ?? join(root, "../tsonic-mojo/test/support/client.mjs"));
 const { runClient } = await import(pathToFileURL(driver));
-const cases = join(root, "test/mojo");
+const cases = join(root, "test/platform");
 async function releaseClient(folder, source) {
     const reference = process.env.GLOBALS_JS ?? process.env.FORM_SOURCE ?? join(root, "../globals-js");
-    const { withFetch } = await import(pathToFileURL(join(reference, "test/support/fetch.mjs")));
+    const { withFetch } = await import(pathToFileURL(join(reference, "test/network/fetch.mjs")));
     return withFetch(url => {
         writeFileSync(source, readFileSync(source, "utf8").replace("http://127.0.0.1:0", url));
         return runClient(folder, root);
